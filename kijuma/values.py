@@ -45,7 +45,9 @@ proposal_text = "Texte", (0.15, 0.15, 0.15)  # contenu du texte label et sa coul
 
 base = "Socle", (0.7, 0.7, 0.7)  # label et couleur (r, g, b) du socle
 rivet = "Rivet", (0.3, 0.3, 0.3)  # label et couleur du rivet
-card = "Carte graduée", (0.96, 0.94, 0.86)  # label et couleur de la carte graduée
+card_group_label = "Carte"  # label du groupe de la carte graduée
+card = "Papier", (0.96, 0.94, 0.86)  # label et couleur du papier de la carte graduée
+card_ticks = "Graduations", (0.15, 0.15, 0.15)  # label et couleur des traits gravés
 
 # === Socle ===
 
@@ -79,7 +81,7 @@ base_wrap_slot_drop = 20  # distance de la 1re fente horizontale sous le rivet
 base_wrap_slot_step = 20  # écart entre les 2 fentes horizontales
 base_wrap_slot_h_length = 110  # longueur des fentes horizontales, centrées sur le rivet
 base_wrap_slot_margin = 25, 20  # distance des fentes verticales aux côtés et au bas
-base_wrap_slot_v_length = 30  # longueur des fentes verticales
+base_wrap_slot_v_length = 35  # longueur des fentes verticales
 
 # === Cadran ===
 
@@ -118,9 +120,14 @@ rivet_head_hole = rivet_head[0] + 1  # diamètre du trou du rabat, pour la tête
 
 proposal_font = "Arial"  # police du texte du label, qui doit être installée
 proposal_font_size = 12  # taille du texte du label
+proposal_size = 180, 30  # largeur et hauteur du papier du label
 proposal_text_content = "Proposition"  # Contenu du texte par défaut à graver sur le label
 
 # --- Carte graduée ---
+card_tick_count = 5  # nombre de traits de la graduation, répartis sur les 180° du haut
+card_tick_length = 5  # longueur des traits, dirigés vers le rivet
+card_tick_margin = 3  # distance entre le bout extérieur des traits et le bord de la carte
+card_tick_width = 0.4  # largeur des traits dans le modèle 3D
 
 # === Export SVG ===
 

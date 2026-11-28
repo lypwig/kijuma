@@ -8,8 +8,8 @@ from .base import wrap_fold
 
 
 def label_size() -> tuple[float, float]:
-    """Retourne la largeur du label (celle du rabat) et sa hauteur (celle des fentes)."""
-    return v.base_wrap_length, v.base_wrap_slot_v_length
+    """Retourne la largeur et la hauteur du papier du label."""
+    return v.proposal_size
 
 
 def label_outline() -> Face:
@@ -36,15 +36,15 @@ def label_location() -> Location:
     fentes verticales, c'est-à-dire sur le rabat en largeur, et sur les fentes en hauteur.
     Il suit le rabat quand celui-ci est ouvert.
     """
-    width, height = label_size()
+    width, _ = label_size()
     _, bottom_margin = v.base_wrap_slot_margin
     # La carte graduée est entre le rabat et le label
     wrap_front = u.cover_offset + u.min_gap + v.cardboard_thickness + v.paper_thickness
     folded = Location(
         (
             v.base_size / 2 - width / 2,
-            -(wrap_front + v.paper_thickness / 2),
-            -v.base_size / 2 + bottom_margin + height / 2,
+            -wrap_front,
+            -v.base_size / 2 + bottom_margin + v.base_wrap_slot_v_length / 2,
         ),
     )
     return wrap_fold() * folded
@@ -52,9 +52,9 @@ def label_location() -> Location:
 
 def proposal() -> Compound:
     """Construit le label : le papier et son texte sur la face avant."""
-    # Le plan XZ a sa normale vers -Y, vers l'avant : le papier est centré sur y = 0
+    # Le plan XZ a sa normale vers -Y, vers l'avant : le papier va de y = -épaisseur à 0
     with BuildPart() as paper_builder:
-        with BuildSketch(Plane.XZ.offset(v.paper_thickness * 2)):
+        with BuildSketch(Plane.XZ.offset(v.paper_thickness)):
             insert(label_outline())
         extrude(amount=-v.paper_thickness)
     paper = paper_builder.part
@@ -63,7 +63,7 @@ def proposal() -> Compound:
 
     # Le texte est lu depuis l'avant
     with BuildPart() as text_builder:
-        with BuildSketch(Plane.XZ.offset(v.paper_thickness * 2)):
+        with BuildSketch(Plane.XZ.offset(v.paper_thickness)):
             Text(v.proposal_text_content, v.proposal_font_size, font=v.proposal_font)
         extrude(amount=v.paper_thickness / 10)
     text = text_builder.part

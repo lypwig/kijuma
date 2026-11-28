@@ -20,16 +20,16 @@ def paper(monkeypatch: pytest.MonkeyPatch) -> Solid:
     return paper_part()
 
 
-def test_label_has_wrap_width_and_slot_height() -> None:
-    """Le label est aussi large que le rabat, et aussi haut que les fentes."""
+def test_label_has_its_paper_size() -> None:
+    """Le label a la taille de son papier, indépendante de celle du rabat et des fentes."""
     size = label_outline().bounding_box().size
-    assert pytest.approx(v.base_wrap_length) == size.X
-    assert pytest.approx(v.base_wrap_slot_v_length) == size.Y
+    assert pytest.approx(v.proposal_size[0]) == size.X
+    assert pytest.approx(v.proposal_size[1]) == size.Y
 
 
 def test_label_is_thin_paper(paper: Solid) -> None:
     """Le label a l'épaisseur du papier, et le texte tient dedans."""
-    assert pytest.approx(v.proposal_thickness) == paper.bounding_box().size.Y
+    assert pytest.approx(v.paper_thickness) == paper.bounding_box().size.Y
     text = Compound(label_text()).bounding_box().size
     size = label_outline().bounding_box().size
     assert text.X < size.X
@@ -44,16 +44,15 @@ def test_label_is_centered_between_slots(paper: Solid) -> None:
     right = half - side_margin
     center = paper.bounding_box().center()
     assert pytest.approx((left + right) / 2) == center.X
-    # En hauteur, il a celle des fentes, qui sont à `bottom_margin` du bas du socle
-    box = paper.bounding_box()
-    assert pytest.approx(-half + bottom_margin) == box.min.Z
-    assert pytest.approx(-half + bottom_margin + v.base_wrap_slot_v_length) == box.max.Z
+    # En hauteur, il est centré sur les fentes, qui sont à `bottom_margin` du bas du socle
+    slot_center = -half + bottom_margin + v.base_wrap_slot_v_length / 2
+    assert pytest.approx(slot_center) == center.Z
 
 
 def test_label_rests_against_wrap(paper: Solid) -> None:
     """Le label est plaqué contre la carte graduée, elle-même contre le rabat."""
     front = base().bounding_box().min.Y
-    assert pytest.approx(front - v.card_thickness) == paper.bounding_box().max.Y
+    assert pytest.approx(front - v.paper_thickness) == paper.bounding_box().max.Y
     assert not paper.intersect(base())
 
 
@@ -64,4 +63,4 @@ def test_label_follows_open_wrap(monkeypatch: pytest.MonkeyPatch, angle: float) 
     paper = paper_part()
     assert not paper.intersect(base())
     # Contre le rabat : à l'épaisseur de la carte près
-    assert paper.distance_to(base()) < v.card_thickness + v.proposal_thickness
+    assert paper.distance_to(base()) < v.paper_thickness + v.paper_thickness
