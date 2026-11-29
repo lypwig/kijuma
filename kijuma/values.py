@@ -7,7 +7,7 @@ Unités exprimées en mm, sauf si indiqué.
 # === Rendu 3D ===
 
 animated_dial = 1  # numéro du cadran à animer, de 1 à len(dials)
-base_support_angle = 180  # angle du pli du support par rapport au panneau arrière
+base_support_angle = 10  # angle du pli du support par rapport au panneau arrière
 base_cover_angle = 180  # angle du pli du volet par rapport au panneau avant (180° = replié)
 base_wrap_angle = 180  # angle total des 2 plis du rabat (180° : replié, 0° : à plat)
 participants_amount = 25  # nombre de participants sur la carte, d'où un trait de plus
@@ -118,7 +118,7 @@ dial_flap_teeth_depth = 0.75  # profondeur des dents du bout de la languette int
 
 # --- Rivet ---
 rivet_diam = 5  # diamètre de la tige du rivet, et des trous qui la reçoivent
-# Longueur du rivet : volet, panneaux, cadrans, jeu et dépassement
+# Espace entre les 2 têtes du rivet : volet, panneaux, cadrans, jeu et dépassement
 rivet_length = (3 + len(dials)) * cardboard_thickness + 2 * bend_radius + 1
 rivet_head = 8, 1  # diamètre et épaisseur de la tête du rivet
 rivet_head_hole = rivet_head[0] + 1  # diamètre du trou du rabat, pour la tête du rivet

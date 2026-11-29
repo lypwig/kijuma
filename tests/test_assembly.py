@@ -7,7 +7,7 @@ from build123d import *
 from build123d.topology import Shape
 
 from kijuma import values as v
-from kijuma.assembly import assembly
+from kijuma.assembly import assembly, rivet
 
 # Seuil sous lequel on ignore le recouvrement : la tige du rivet et son trou ont le même
 # diamètre, leurs cylindres confondus donnent environ 0,03 mm³ de bruit de calcul.
@@ -60,3 +60,18 @@ def overlaps(parts: list[Shape], angles: tuple[float, ...]) -> list[str]:
 def test_parts_do_not_intersect(parts: list[Shape], angles: tuple[float, ...]) -> None:
     """Aucune pièce ne traverse une autre, quelle que soit la position des cadrans."""
     assert not overlaps(parts, angles)
+
+
+def test_rivet_has_an_identical_head_at_each_end() -> None:
+    """Le rivet a une tête à chaque bout, et `rivet_length` est l'espace entre les deux."""
+    head_diam, head_thickness = v.rivet_head
+    part = rivet(v.rivet_length)
+    box = part.bounding_box()
+    assert pytest.approx(head_thickness) == box.max.Z
+    assert pytest.approx(-v.rivet_length - head_thickness) == box.min.Z
+    assert pytest.approx(head_diam) == box.size.X
+    # Les deux têtes, de part et d'autre de la tige, ont le même volume
+    size = (head_diam, head_diam, head_thickness)
+    top = Pos(0, 0, head_thickness / 2) * Box(*size)
+    bottom = Pos(0, 0, -v.rivet_length - head_thickness / 2) * Box(*size)
+    assert (part & top).volume == pytest.approx((part & bottom).volume)
