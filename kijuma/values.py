@@ -79,7 +79,7 @@ base_cover_height = base_size / 2  # hauteur du volet
 base_cover_length = base_size / 2  # longueur du volet, depuis le bord droit du panneau
 base_cover_disc_diam = 91  # diamètre du disque du volet, centré sur le rivet
 notch_count = 120  # nombre de crans sur 180°, ceux des dents du disque et des cadrans
-teeth_depth = 0.5  # profondeur des dents, du disque du volet et des languettes des cadrans
+teeth_depth = 0.54  # profondeur des dents, du disque du volet et des languettes des cadrans
 
 # --- Rabat (contourne la tranche droite, recouvre le volet) ---
 base_wrap_height = base_size / 2  # hauteur du rabat

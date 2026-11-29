@@ -30,6 +30,8 @@ Lancer les tests (non-intersection des pièces, tôle dépliée sans superpositi
 
     uv run pytest
 
+Les tests s'exécutent en parallèle, un processus par cœur (`-n 0` pour les exécuter dans un seul processus, par exemple pour déboguer).
+
 Exporter en SVG pour la découpe :
 
     uv run python -m kijuma.export [dossier] [--cardboard | --paper] [--proposals A,B,C] [--cards 5,10-12]
