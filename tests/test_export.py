@@ -16,6 +16,7 @@ from kijuma.export import (
     flat_pieces,
     main,
     paper_pieces,
+    parse_proposals,
 )
 from kijuma.nest import Placement, nest
 
@@ -93,3 +94,32 @@ def test_main_paper_only(tmp_path: Path) -> None:
     folder = tmp_path / "sortie"
     main([str(folder), "--paper"])
     assert [f.name for f in folder.iterdir()] == [PAPER_FILE]
+
+
+def test_parse_proposals_splits_on_commas() -> None:
+    """Les propositions sont séparées par des virgules, sans espaces ni vides."""
+    assert parse_proposals(" Pierre, Paul ,,Jacques ") == ["Pierre", "Paul", "Jacques"]
+    assert parse_proposals("") == []
+
+
+def test_paper_has_a_label_per_proposal() -> None:
+    """Chaque proposition a son label, avec son texte, en plus de la carte graduée."""
+    pieces = paper_pieces(["Pierre", "Paul"])
+    assert len(pieces) == len(paper_pieces()) + 1
+    assert [p.label for p in pieces[:2]] == [
+        f"{v.proposal_sheet[0]} Pierre",
+        f"{v.proposal_sheet[0]} Paul",
+    ]
+    # Le texte gravé est celui de la proposition : deux textes différents, deux gravures
+    lengths = [sum(w.length for w in p.engravings) for p in pieces[:2]]
+    assert lengths[0] != pytest.approx(lengths[1])
+    default = sum(w.length for w in paper_pieces()[0].engravings)
+    assert default != pytest.approx(lengths[0])
+
+
+def test_main_proposals_option_overrides_the_default_label(tmp_path: Path) -> None:
+    """Avec `--proposals`, le SVG a un contour de découpe de plus par proposition."""
+    main([str(tmp_path), "--paper", "--proposals", "A,B,C"])
+    root = ET.parse(tmp_path / PAPER_FILE).getroot()  # noqa: S314
+    layers = {g.get("id"): list(g) for g in root.iter("{http://www.w3.org/2000/svg}g")}
+    assert len(layers["Decoupe"]) == len(paper_pieces(["A", "B", "C"]))

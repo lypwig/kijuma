@@ -22,9 +22,15 @@ def label_outline() -> Face:
     return sketch.sketch.face()
 
 
-def label_text() -> list[Wire]:
-    """Construit les traits du texte du label, d'une seule ligne, centrés sur l'origine."""
-    return text_strokes(v.proposal_text_content, v.proposal_font_size)
+def label_text(text: str | None = None) -> list[Wire]:
+    """
+    Construit les traits du texte du label, d'une seule ligne, centrés sur l'origine.
+
+    Sans `text`, c'est le texte défini dans les valeurs.
+    """
+    return text_strokes(
+        v.proposal_text_content if text is None else text, v.proposal_font_size,
+    )
 
 
 def label_location() -> Location:

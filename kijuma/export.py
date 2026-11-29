@@ -126,12 +126,25 @@ def paper_piece(outline: Face, label: str, engravings: list[Wire] | None = None)
     )
 
 
-def paper_pieces() -> list[Piece]:
-    """Retourne les patrons du label et de la carte graduée."""
-    return [
-        paper_piece(label_outline(), v.proposal_sheet[0], list(label_text())),
-        paper_piece(card_outline(), v.card[0], card_ticks() + card_digits()),
+def parse_proposals(text: str) -> list[str]:
+    """Retourne les propositions d'un texte séparé par des virgules, sans les vides."""
+    return [proposal for part in text.split(",") if (proposal := part.strip())]
+
+
+def paper_pieces(proposals: list[str] | None = None) -> list[Piece]:
+    """
+    Retourne les patrons d'un label par proposition et de la carte graduée.
+
+    Sans `proposals`, il n'y a qu'un label, avec le texte défini dans les valeurs.
+    """
+    texts = proposals or [v.proposal_text_content]
+    labels = [
+        paper_piece(
+            label_outline(), f"{v.proposal_sheet[0]} {text}", list(label_text(text)),
+        )
+        for text in texts
     ]
+    return [*labels, paper_piece(card_outline(), v.card[0], card_ticks() + card_digits())]
 
 
 def setup_logging() -> None:
@@ -157,9 +170,9 @@ def export_cardboard(path: Path) -> None:
     )
 
 
-def export_paper(path: Path) -> None:
-    """Range le label et la carte graduée sur la feuille de papier, et les écrit."""
-    placements = nest(paper_pieces(), sheet=v.export_paper_sheet_size)
+def export_paper(path: Path, proposals: list[str] | None = None) -> None:
+    """Range les labels et la carte graduée sur la feuille de papier, et les écrit."""
+    placements = nest(paper_pieces(proposals), sheet=v.export_paper_sheet_size)
     logger.info("Écriture de %s", path)
     export_svg(placements, str(path))
 
@@ -174,6 +187,13 @@ def main(argv: list[str] | None = None) -> None:
         type=Path,
         help="dossier de sortie",
     )
+    parser.add_argument(
+        "--proposals",
+        default="",
+        metavar="TEXTE",
+        help="noms des propositions, séparés par des virgules, un label chacune "
+        "(remplace le texte de `proposal_text_content`)",
+    )
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--cardboard", action="store_true", help="n'exporter que le carton")
     group.add_argument("--paper", action="store_true", help="n'exporter que le papier")
@@ -184,7 +204,7 @@ def main(argv: list[str] | None = None) -> None:
     if not args.paper:
         export_cardboard(args.folder / CARDBOARD_FILE)
     if not args.cardboard:
-        export_paper(args.folder / PAPER_FILE)
+        export_paper(args.folder / PAPER_FILE, parse_proposals(args.proposals))
 
 
 if __name__ == "__main__":
