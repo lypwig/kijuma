@@ -89,6 +89,18 @@ def flap_pocket(flap_start: float, end: float, depth: float) -> Sketch:
     return sketch.sketch_local
 
 
+def flap_teeth_step(start: float, end: float, depth: float) -> float:
+    """Retourne le pas des dents du bout rabattu, aligné sur celles du disque du volet."""
+    # Le bout rabattu est à `charnière - retrait` du centre. Ses dents sont creusées vers
+    # l'extérieur : sommets au bout, creux plus loin d'une profondeur de dent. Elles
+    # s'emboîtent dans celles du disque de la face avant, qui ont le même pas angulaire :
+    # à mi-hauteur des dents, leur pas est donc cet angle, pris à ce rayon.
+    _, _, hinge = flap_hinge(start, end)
+    _, reach = flap_span(depth)
+    radius = hinge - reach + v.dial_flap_teeth_depth / 2
+    return radius * radians(v.base_cover_teeth_step)
+
+
 def flap_teeth_points(start: float, end: float, depth: float) -> list[tuple[float, float]]:
     """Retourne les points (abscisse, profondeur) du zigzag des dents du bout rabattu."""
     # Le bout rabattu est un segment perpendiculaire à la direction médiane du secteur,
@@ -96,7 +108,7 @@ def flap_teeth_points(start: float, end: float, depth: float) -> list[tuple[floa
     _, half, hinge = flap_hinge(start, end)
     _, reach = flap_span(depth)
     width = 2 * (hinge - reach) * tan(half)
-    step, tooth = v.dial_flap_teeth_step, v.dial_flap_teeth_depth
+    step, tooth = flap_teeth_step(start, end, depth), v.dial_flap_teeth_depth
     # Dents entières, centrées, et à chaque bout une demi-dent descendante, qui se
     # prolonge à fond de dent jusqu'au bord de la languette, sans espace lisse
     count = max(0, floor(width / step) - 1)

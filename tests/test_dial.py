@@ -1,6 +1,6 @@
 """Vérifie que la tôle des cadrans, une fois dépliée, ne se superpose pas."""
 
-from math import hypot
+from math import hypot, radians
 
 import pytest
 from build123d import *
@@ -10,9 +10,12 @@ from kijuma.dial import (
     dial,
     dial_sheet,
     flap_angles,
+    flap_hinge,
     flap_pocket,
+    flap_span,
     flap_teeth,
     flap_teeth_points,
+    flap_teeth_step,
 )
 
 AREA_TOLERANCE = 1e-3  # mm²
@@ -76,7 +79,7 @@ def test_flap_tip_has_teeth(index: int) -> None:
     # Le bout rabattu est la face la plus avancée : la tôle y est à `depth + 2 e + r`
     tip_y = -(depth + 2 * v.cardboard_thickness + v.bend_radius)
     # Un côté de dent va du sommet au creux, un demi-pas plus loin et plus profond
-    side = hypot(v.dial_flap_teeth_step / 2, v.dial_flap_teeth_depth)
+    side = hypot(flap_teeth_step(start, end, depth) / 2, v.dial_flap_teeth_depth)
     sides = [
         e
         for e in part.edges()
@@ -87,3 +90,16 @@ def test_flap_tip_has_teeth(index: int) -> None:
     assert points
     # Les côtés sont les segments en pente du zigzag, hors les deux fonds prolongés
     assert len(sides) == len(points) - 3
+
+
+def test_flap_teeth_step_matches_the_cover_disc_teeth() -> None:
+    """Le pas des dents du bout rabattu est l'angle de celles du disque, à mi-hauteur."""
+    start, end = flap_angles(0)
+    _, _, hinge = flap_hinge(start, end)
+    _, reach = flap_span(v.dial_flap_depth)
+    middle = hinge - reach + v.dial_flap_teeth_depth / 2
+    # Le bout rabattu est entre le sommet des dents du disque et leur creux
+    cover = v.base_cover_disc_diam / 2
+    assert cover - v.base_cover_teeth_depth < middle < cover
+    step = flap_teeth_step(start, end, v.dial_flap_depth)
+    assert pytest.approx(radians(v.base_cover_teeth_step)) == step / middle

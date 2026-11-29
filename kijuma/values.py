@@ -77,7 +77,9 @@ base_support_tilt = 20  # inclinaison du socle, vers l'arrière, une fois posé 
 base_cover_height = base_size / 2  # hauteur du volet
 base_cover_length = base_size / 2  # longueur du volet, depuis le bord droit du panneau
 base_cover_disc_diam = 91  # diamètre du disque du volet, centré sur le rivet
-base_cover_teeth_step = 3  # pas angulaire des dents, en °
+base_cover_teeth_step = (
+    1.5  # pas angulaire des dents, en °, aussi celui des dents des cadrans
+)
 base_cover_teeth_depth = 0.75  # profondeur des dents de l'arc du disque
 
 # --- Rabat (contourne la tranche droite, recouvre le volet) ---
@@ -111,7 +113,6 @@ dial_stop_loc = 5  # position de la butée depuis l'extérieur du cadran
 dial_flap_depth = 0.6  # hauteur de la languette pliée vers l'avant, depuis le cadran
 dial_flap_fold = 5  # longueur du bout de la languette rabattu vers le centre
 dial_flap_gap = 0.3  # retrait de la pliure à chaque bout, pour éviter tout chevauchement
-dial_flap_teeth_step = 2.368  # pas des dents du bout de la languette intérieure
 dial_flap_teeth_depth = 0.75  # profondeur des dents du bout de la languette intérieure
 
 # === Fixations ===
