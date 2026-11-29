@@ -3,7 +3,7 @@
 import logging
 from dataclasses import dataclass, field
 from itertools import pairwise
-from math import ceil
+from math import ceil, hypot
 
 import numpy as np
 from build123d import *
@@ -60,7 +60,6 @@ class Spot:
     column: int
     row: int
     angle: float
-    piece: Piece
     grid: Grid
 
     @property
@@ -98,10 +97,30 @@ def rasterize(face: Face, resolution: float) -> Grid:
     return (np.cumsum(toggles, axis=1) % 2)[:, :width].astype(bool)
 
 
+def fast_length(length: int) -> int:
+    """Retourne la plus petite taille d'au moins `length` dont les facteurs sont 2, 3, 5."""
+    # Une transformée de Fourier est bien plus rapide sur de telles tailles que sur
+    # une taille quelconque, dont les facteurs premiers peuvent être grands
+    best = 1 << (length - 1).bit_length()
+    power5 = 1
+    while power5 < best:
+        power35 = power5
+        while power35 < best:
+            # Le plus petit multiple de `power35`, par une puissance de 2, au moins `length`
+            quotient = -(-length // power35)
+            best = min(best, power35 << (quotient - 1).bit_length())
+            power35 *= 3
+        power5 *= 5
+    return best
+
+
 def convolve(first: np.ndarray, second: np.ndarray) -> np.ndarray:
     """Retourne la convolution complète de deux tableaux, par transformée de Fourier."""
     shape = [a + b - 1 for a, b in zip(first.shape, second.shape, strict=True)]
-    return np.fft.irfft2(np.fft.rfft2(first, shape) * np.fft.rfft2(second, shape), shape)
+    # Le calcul est fait sur une taille rapide, plus grande : le surplus est écarté
+    fast = [fast_length(n) for n in shape]
+    full = np.fft.irfft2(np.fft.rfft2(first, fast) * np.fft.rfft2(second, fast), fast)
+    return full[: shape[0], : shape[1]]
 
 
 def dilate(grid: Grid, radius: int) -> Grid:
@@ -116,12 +135,37 @@ def dilate(grid: Grid, radius: int) -> Grid:
     )
 
 
-def overlaps(taken: Grid, piece: Grid) -> np.ndarray:
-    """Retourne, pour chaque position du coin de `piece`, le nombre de pixels superposés."""
-    # La corrélation est la convolution avec la grille de la pièce retournée
-    full = convolve(taken.astype(float), piece[::-1, ::-1].astype(float))
-    rows, columns = (a - b for a, b in zip(taken.shape, piece.shape, strict=True))
-    return full[piece.shape[0] - 1 :][: rows + 1, piece.shape[1] - 1 :][:, : columns + 1]
+@dataclass
+class Spectrum:
+    """La grille occupée et sa transformée de Fourier, pour chercher où poser une pièce."""
+
+    grid: Grid  # la grille occupée, coupée à droite : au-delà, tout est libre
+    fft: np.ndarray
+    shape: tuple[int, int]  # taille de la transformée
+    sheet: tuple[int, int]  # hauteur et largeur de la feuille entière
+
+    @classmethod
+    def of(cls, taken: Grid, reach: int) -> "Spectrum":
+        """Retourne le spectre de `taken`, pour des pièces de `reach` pixels au plus."""
+        # La feuille est remplie de gauche à droite : au-delà de la dernière colonne
+        # occupée, tout est libre, et une pièce n'y serait pas plus à gauche qu'à son bord
+        columns = np.flatnonzero(taken.any(axis=0))
+        used = int(columns[-1]) + 1 if columns.size else 0
+        grid = taken[:, : used + reach]
+        # Pour les seules positions où la pièce est entière dans la grille, la transformée
+        # n'a pas besoin d'être plus grande : le débordement circulaire n'y touche pas
+        shape = (fast_length(grid.shape[0]), fast_length(grid.shape[1]))
+        return cls(grid, np.fft.rfft2(grid.astype(float), shape), shape, taken.shape)
+
+    def overlaps(self, piece: Grid) -> np.ndarray:
+        """Retourne, pour chaque position du coin de `piece`, les pixels superposés."""
+        # La corrélation est la convolution avec la grille de la pièce retournée
+        flipped = piece[::-1, ::-1].astype(float)
+        full = np.fft.irfft2(self.fft * np.fft.rfft2(flipped, self.shape), self.shape)
+        rows, columns = (
+            a - b + 1 for a, b in zip(self.grid.shape, piece.shape, strict=True)
+        )
+        return full[piece.shape[0] - 1 :, piece.shape[1] - 1 :][:rows, :columns]
 
 
 def stamp(taken: Grid, mask: Grid, row: int, column: int) -> None:
@@ -135,15 +179,21 @@ def stamp(taken: Grid, mask: Grid, row: int, column: int) -> None:
     ]
 
 
-def best_spot(taken: Grid, piece: Piece, angle: float, margin: int) -> Spot | None:
+def turned_outline(piece: Piece, angle: float) -> Face:
+    """Retourne la surface du patron pivoté de `angle` degrés, recalée en (0, 0)."""
+    turned = piece.outline.moved(Rotation(0, 0, angle))
+    box = turned.bounding_box()
+    return turned.moved(Location((-box.min.X, -box.min.Y, 0)))
+
+
+def best_spot(taken: Spectrum, piece: Piece, angle: float, margin: int) -> Spot | None:
     """Retourne la place libre la plus à gauche pour le patron pivoté de `angle`."""
-    turned = piece.rotated(angle)
-    grid = rasterize(turned.outline, v.export_resolution)
-    height, width = taken.shape
+    grid = rasterize(turned_outline(piece, angle), v.export_resolution)
+    height, width = taken.sheet
     rows, columns = grid.shape
     if rows > height - 2 * margin or columns > width - 2 * margin:
         return None
-    free = overlaps(taken, grid) < THRESHOLD
+    free = taken.overlaps(grid) < THRESHOLD
     free[:margin, :] = False
     free[:, :margin] = False
     free[height - margin - rows + 1 :, :] = False
@@ -154,7 +204,7 @@ def best_spot(taken: Grid, piece: Piece, angle: float, margin: int) -> Spot | No
     # La feuille est remplie de gauche à droite : on minimise la longueur utilisée
     best = np.lexsort((free_rows, free_columns))[0]
     column, row = int(free_columns[best]), int(free_rows[best])
-    return Spot(column + columns, column, row, angle, turned, grid)
+    return Spot(column + columns, column, row, angle, grid)
 
 
 def nest(
@@ -180,7 +230,10 @@ def nest(
     for piece in sorted(pieces, key=lambda p: -p.outline.area):
         # Une pièce avec du texte garde son orientation, pour qu'il reste lisible
         angles = [0.0] if piece.engravings else np.arange(0, 360, step)
-        spots = (best_spot(taken, piece, float(a), border) for a in angles)
+        # Quel que soit son angle, le patron tient dans un carré de côté sa diagonale
+        size = piece.outline.bounding_box().size
+        spectrum = Spectrum.of(taken, ceil(hypot(size.X, size.Y) / resolution) + 1)
+        spots = (best_spot(spectrum, piece, float(a), border) for a in angles)
         spot = min((s for s in spots if s), key=lambda s: s.key, default=None)
         if spot is None:
             message = f"{piece.label} ne tient pas sur la feuille {sheet}"
@@ -188,5 +241,5 @@ def nest(
         logger.info("Rangement de %s : %.0f°", piece.label, spot.angle)
         stamp(taken, dilate(spot.grid, reach), spot.row - reach, spot.column - reach)
         position = spot.column * resolution, spot.row * resolution
-        placements.append(Placement(spot.piece, position))
+        placements.append(Placement(piece.rotated(spot.angle), position))
     return placements

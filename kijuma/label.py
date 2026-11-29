@@ -65,14 +65,10 @@ def proposal() -> Compound:
     paper.label = v.proposal_sheet[0]
     paper.color = Color(*v.proposal_sheet[1])
 
-    # Le texte est lu depuis l'avant, tracé d'un trait
-    with BuildPart() as text_builder:
-        with BuildSketch(Plane.XZ.offset(v.paper_thickness)):
-            # Chaque trait est épaissi à la largeur de la gravure, bouts arrondis
-            for stroke in label_text():
-                insert(stroke_face(stroke))
-        extrude(amount=v.paper_thickness / 10)
-    text = text_builder.part
+    # Le texte est lu depuis l'avant, tracé d'un trait, chaque trait épaissi à la largeur de
+    # la gravure, bouts arrondis
+    faces = [stroke_face(stroke) for stroke in label_text()]
+    text = u.engrave(faces, Plane.XZ.offset(v.paper_thickness), v.paper_thickness / 10)
     text.label = v.proposal_text[0]
     text.color = Color(*v.proposal_text[1])
 

@@ -100,3 +100,16 @@ def sketch_on(sheet: BuildSheet, mid: Plane, sketch: Shape, mode: Mode = Mode.AD
     # placée sur la face, puis ajoutée ou retirée directement
     placed = Plane(origin, x_dir=mid.x_dir, z_dir=normal) * drawn
     sheet._add_to_context(*placed.faces(), mode=mode)  # noqa: SLF001
+
+
+def engrave(faces: Itr[Face], plane: Plane, height: float) -> Part:
+    """
+    Extrude des faces tracées dans `plane`, de `height` vers sa normale, sans les fusionner.
+
+    Les faces d'une gravure ne se touchent pas : les laisser en solides séparés évite des
+    unions booléennes, très longues quand elles sont nombreuses.
+    """
+    solids = [
+        Solid.extrude(face.moved(Location(plane)), plane.z_dir * height) for face in faces
+    ]
+    return Part(Compound(solids))

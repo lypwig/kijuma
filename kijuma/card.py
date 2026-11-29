@@ -1,6 +1,6 @@
 """La carte graduée, en papier fin, en arc de cercle, plaquée contre le rabat."""
 
-from math import atan2, cos, degrees, hypot, inf, isclose, radians, sin
+from math import cos, hypot, inf, isclose, radians, sin
 
 from build123d import *
 
@@ -211,19 +211,20 @@ def card() -> Compound:
 
     # Chaque trait est un petit rectangle, de la largeur de la gravure, et chaque chiffre
     # est tracé d'un trait épaissi à cette largeur
-    with BuildPart() as ticks_builder:
-        with BuildSketch(Plane.XZ.offset(v.paper_thickness)):
-            for (x0, y0), (x1, y1) in tick_segments():
-                with Locations(((x0 + x1) / 2, (y0 + y1) / 2)):
-                    Rectangle(
-                        hypot(x1 - x0, y1 - y0),
-                        v.line_width,
-                        rotation=degrees(atan2(y1 - y0, x1 - x0)),
-                    )
-            for stroke in card_digits():
-                insert(stroke_face(stroke))
-        extrude(amount=v.paper_thickness / 10)
-    ticks = ticks_builder.part
+    faces = [
+        Face.make_rect(
+            hypot(x1 - x0, y1 - y0),
+            v.line_width,
+            Plane(
+                ((x0 + x1) / 2, (y0 + y1) / 2, 0),
+                x_dir=(x1 - x0, y1 - y0, 0),
+                z_dir=(0, 0, 1),
+            ),
+        )
+        for (x0, y0), (x1, y1) in tick_segments()
+    ]
+    faces += [stroke_face(stroke) for stroke in card_digits()]
+    ticks = u.engrave(faces, Plane.XZ.offset(v.paper_thickness), v.paper_thickness / 10)
     ticks.label = v.card_ticks[0]
     ticks.color = Color(*v.card_ticks[1])
 

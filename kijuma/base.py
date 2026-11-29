@@ -294,17 +294,21 @@ def shape_cover(sheet: BuildSheet) -> None:
     below = (0, -radius), (reach, -radius - reach), (0, -radius - reach)
     with BuildSketch(mode=Mode.PRIVATE) as disc:
         Circle(radius)
-    # Les dents ne touchent que le disque, hors du volet
-    with BuildSketch(mode=Mode.PRIVATE) as holes:
-        Polygon(*cover_teeth_outline(), align=None)
+    with BuildSketch(mode=Mode.PRIVATE) as slope:
         Polygon(*below, align=None)
-        Circle(v.rivet_diam / 2)
     u.sketch_on(sheet, mid, disc.sketch)
-    u.sketch_on(sheet, mid, holes.sketch, Mode.SUBTRACT)
-    # Congé de l'angle entre la pente et le bas du volet ; l'arc du disque reste vif
+    u.sketch_on(sheet, mid, slope.sketch, Mode.SUBTRACT)
+    # Congé de l'angle entre la pente et le bas du volet ; l'arc du disque reste vif. Il est
+    # fait avant les dents : la recherche de sommets et le congé coûtent d'autant plus cher
+    # que la tôle a d'arêtes.
     corner = Vector(v.base_size / 2 - radius, -v.base_size / 2, 0)
     corner = cast("Vector", mid.from_local_coords(corner))
     fillet(sheet.vertices().sort_by_distance(corner)[:1], v.fillet)
+    # Les dents ne touchent que le disque, hors du volet
+    with BuildSketch(mode=Mode.PRIVATE) as holes:
+        Polygon(*cover_teeth_outline(), align=None)
+        Circle(v.rivet_diam / 2)
+    u.sketch_on(sheet, mid, holes.sketch, Mode.SUBTRACT)
 
 
 def wrap_tab_edge() -> tuple[tuple[float, float], tuple[float, float]]:
@@ -383,12 +387,14 @@ def fold_wrap_tab(sheet: BuildSheet) -> None:
 
 def fold_sides(sheet: BuildSheet) -> None:
     """Plie les côtés du socle : support, volet de la face avant et rabat de la tranche."""
+    # Les pliages d'abord : chercher les bords libres de la tôle coûte d'autant plus
+    # cher qu'elle a d'arêtes, et les dents du disque en ajoutent beaucoup
     fold_support(sheet)
     fold_cover(sheet)
-    shape_cover(sheet)
     fold_wrap(sheet)
-    shape_wrap(sheet)
     fold_wrap_tab(sheet)
+    shape_wrap(sheet)
+    shape_cover(sheet)
 
 
 def cover_teeth_span() -> tuple[float, float]:

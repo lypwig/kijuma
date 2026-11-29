@@ -1,5 +1,6 @@
 """Le texte gravé d'un seul trait, avec une police Hershey, et son épaississement en 3D."""
 
+from functools import cache
 from itertools import combinations, pairwise
 from math import atan2, degrees, hypot
 from statistics import median
@@ -14,10 +15,17 @@ MIN_LOOP_POINTS = 2  # points au-delà desquels un retour sur un point referme u
 PERIODIC_MIN_POINTS = 4  # points minimum d'une courbe fermée : 3 distincts, plus le retour
 
 
+@cache
+def load_font(name: str) -> HersheyFonts:
+    """Charge la police Hershey `name`, une seule fois : sa lecture dure environ 1 s."""
+    font = HersheyFonts()
+    font.load_default_font(name)
+    return font
+
+
 def text_strokes(text: str, size: float) -> list[Wire]:
     """Construit les traits de `text`, d'une seule ligne, centrés sur l'origine."""
-    font = HersheyFonts()
-    font.load_default_font(v.text_font)
+    font = load_font(v.text_font)
     font.normalize_rendering(size)
     # La police donne des segments : on enchaîne ceux qui se suivent en un seul trait
     strokes: list[list[tuple[float, float]]] = []
