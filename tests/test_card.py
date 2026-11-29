@@ -16,6 +16,7 @@ from kijuma.card import (
     card_ticks,
     digit_groups,
     digit_step,
+    long_angles,
     tick_angles,
     tick_step,
 )
@@ -95,24 +96,94 @@ def test_card_follows_open_wrap(monkeypatch: pytest.MonkeyPatch, angle: float) -
     assert part.distance_to(base()) < v.paper_thickness
 
 
+ANGLE_TOLERANCE = 1e-6  # °
+
+
+def tilt_of(wire: Wire) -> float:
+    """Retourne l'angle, en °, de la droite radiale de `wire`, depuis l'horizontale."""
+    outer = max((wire.position_at(0), wire.position_at(1)), key=abs)
+    return degrees(atan2(outer.Y, outer.X))
+
+
 def test_ticks_are_radial_on_the_upper_half() -> None:
-    """La graduation est faite de traits radiaux, depuis le rivet, sur la carte."""
-    ticks = card_ticks()
-    assert len(ticks) == v.participants_amount + 1
+    """La graduation est faite de traits radiaux, depuis le rivet, aux angles des crans."""
     center = Vector(0, 0)
-    for tick in ticks:
+    angles = [*tick_angles(), long_angles()[1]]
+    for tick in card_ticks():
         inner, outer = sorted(
             (tick.position_at(0), tick.position_at(1)),
             key=lambda p: abs(p - center),
         )
-        assert pytest.approx(v.card_tick_length) == tick.length
-        assert pytest.approx(u.disc_radius - v.card_tick_margin) == abs(outer - center)
         # Les traits sont dans le prolongement du rayon
         assert (outer - inner).cross(outer - center).length == pytest.approx(0, abs=1e-6)
-    # Ils sont aux angles de la graduation, comptés depuis la verticale
-    outers = [max((t.position_at(0), t.position_at(1)), key=abs) for t in ticks]
-    tilts = sorted(degrees(atan2(-p.X, p.Y)) for p in outers)
-    assert tilts == pytest.approx([angle - 90 for angle in tick_angles()], abs=1e-6)
+        assert tilt_of(tick) == pytest.approx(
+            min(angles, key=lambda a: abs(a - tilt_of(tick))),
+        )
+
+
+def test_ordinary_ticks_have_the_tick_length() -> None:
+    """Chaque trait ordinaire part du bord de la carte, sur la longueur des traits."""
+    longs = long_angles()
+    ordinary = [
+        a for a in tick_angles() if all(abs(a - x) > ANGLE_TOLERANCE for x in longs)
+    ]
+    ticks = card_ticks()
+    on_tick = any(abs(long_angles()[1] - a) < ANGLE_TOLERANCE for a in tick_angles())
+    assert len(ordinary) == v.participants_amount - on_tick
+    for angle in ordinary:
+        found = [t for t in ticks if abs(tilt_of(t) - angle) < ANGLE_TOLERANCE]
+        assert len(found) == 1
+        assert pytest.approx(v.card_tick_length) == found[0].length
+        outer = max((found[0].position_at(0), found[0].position_at(1)), key=abs)
+        assert pytest.approx(u.disc_radius - v.card_tick_margin) == abs(outer)
+
+
+@pytest.mark.parametrize("participants", [10, 24, 25, 40])
+def test_maximum_and_median_lines_run_to_the_circular_slot(
+    monkeypatch: pytest.MonkeyPatch,
+    participants: int,
+) -> None:
+    """Le maximum et la médiane ont un grand trait du bord de la carte à la fente."""
+    monkeypatch.setattr(v, "participants_amount", participants)
+    angles = tick_angles()
+    maximum, median = long_angles()
+    assert maximum == pytest.approx(angles[0])
+    assert median == pytest.approx((angles[0] + angles[-1]) / 2)
+    slot = (v.base_wrap_slot_arc_diam + v.base_wrap_slot_width) / 2
+    for angle in (maximum, median):
+        pieces = [t for t in card_ticks() if abs(tilt_of(t) - angle) < ANGLE_TOLERANCE]
+        radii = [abs(p) for t in pieces for p in (t.position_at(0), t.position_at(1))]
+        assert max(radii) == pytest.approx(u.disc_radius - v.card_tick_margin)
+        assert min(radii) == pytest.approx(slot)
+
+
+@pytest.mark.parametrize("participants", [10, 24, 25, 40])
+def test_long_lines_stop_around_digits_instead_of_crossing_them(
+    monkeypatch: pytest.MonkeyPatch,
+    participants: int,
+) -> None:
+    """Les grands traits s'interrompent autour des chiffres, avec le jeu des chiffres."""
+    monkeypatch.setattr(v, "participants_amount", participants)
+    digits = Compound(card_digits())
+    for angle in long_angles():
+        pieces = [t for t in card_ticks() if abs(tilt_of(t) - angle) < ANGLE_TOLERANCE]
+        for piece in pieces:
+            assert piece.distance_to(digits) > 0
+
+
+def test_long_line_is_interrupted_where_it_passes_over_a_digit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Le grand trait du maximum passe sur son chiffre : il s'interrompt, en 2 morceaux."""
+    monkeypatch.setattr(v, "participants_amount", 24)
+    pieces = [
+        t for t in card_ticks() if abs(tilt_of(t) - long_angles()[0]) < ANGLE_TOLERANCE
+    ]
+    assert len(pieces) == 2  # noqa: PLR2004
+    # Le vide entre les morceaux englobe le chiffre, avec le jeu autour
+    first = Compound(digit_groups()[0])
+    assert max(p.distance_to(first) for p in pieces) > v.card_digit_gap - 1e-6
+    assert min(p.distance_to(first) for p in pieces) >= v.card_digit_gap - 1e-6
 
 
 def test_digits_are_engraved_inside_the_card_at_the_inner_end_of_ticks() -> None:
@@ -151,7 +222,6 @@ def test_one_digit_in_two_when_participants_are_many(
     assert digit_step() == step
     groups = digit_groups()
     assert len(groups) == shown
-    assert len(card_ticks()) == count + 1
     # Les traits de deux chiffres voisins ne se touchent pas, même avec 40 participants
     for a, b in pairwise(groups):
         assert Compound(a).distance_to(Compound(b)) > v.line_width
