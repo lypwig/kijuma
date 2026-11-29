@@ -64,8 +64,7 @@ base_size = 210  # largeur et hauteur du socle
 base_view_width = 10  # largeur de la fenêtre en arc de cercle
 
 # --- Languettes ---
-base_left_strip_width = 15  # largeur de la base de la languette de gauche
-base_right_strip_width = 20  # largeur de la base de la languette de droite
+base_right_strip_width = 20  # largeur de la base de la languette du socle
 base_strip_stop = 2.5  # largeur des butées des languettes, de part et d'autre de la tête
 base_strip_clearance = 0  # jeu entre la tête des languettes et des fenêtres
 

@@ -6,7 +6,7 @@ puis ajoutées à base() : un constructeur imbriqué n'agit sur son parent que s
 créé dans la même fonction que lui.
 """
 
-from math import asin, ceil, cos, degrees, floor, radians, sin, sqrt, tan
+from math import ceil, cos, degrees, floor, radians, sin, sqrt, tan
 from typing import NamedTuple, cast
 
 from build123d import *
@@ -40,24 +40,21 @@ def view_radii() -> tuple[float, float]:
 
 
 def window_bottom() -> tuple[float, float]:
-    """Construit le point le plus bas de la fenêtre en arc de cercle, congé compris."""
-    # Le congé du bout de la fenêtre est un cercle tangent à l'arc extérieur : son centre
-    # est à (rayon - congé) du centre du cadran, un peu avant le bout de la fenêtre.
-    ring = view_radii()[0] - v.fillet
-    angle = radians(base_view_angle) - asin(v.fillet / ring)
-    return -ring * cos(angle), -ring * sin(angle) - v.fillet
+    """Construit le point bas de la fenêtre en arc de cercle, au bout de son congé."""
+    # Le congé du coin intérieur du bout de la fenêtre est un cercle tangent à l'arc
+    # intérieur et au bord radial du bout, son centre est à (rayon intérieur + congé) du
+    # centre du cadran. Il quitte le bord radial à la distance `radius` de ce centre.
+    inner = view_radii()[1]
+    radius = sqrt((inner + v.fillet) ** 2 - v.fillet**2)
+    angle = radians(base_view_angle)
+    return -radius * cos(angle), -radius * sin(angle)
 
 
-def left_strip_edge_y() -> float:
-    """Construit la hauteur du bord de la languette de gauche."""
-    # Le bord est à hauteur du bas de la fenêtre, tangent à son congé : pas de ressaut.
-    return window_bottom()[1]
-
-
-def left_strip_pos() -> float:
-    """Construit l'abscisse du centre de la languette de gauche."""
-    # Centrée sur la partie plate du bord, entre le congé du coin et celui de la fenêtre.
-    return (-v.base_size / 2 + v.fillet + window_bottom()[0]) / 2
+def view_tip_end() -> tuple[float, float]:
+    """Construit le point où le bord, parti à 45° du bas de la fenêtre, rejoint le côté."""
+    # Depuis le point bas de la fenêtre, le bord descend vers la gauche à 45°
+    x, y = window_bottom()
+    return -v.base_size / 2, y - (x + v.base_size / 2)
 
 
 def support_gaps(edge: Edge, height: float) -> tuple[float, float]:
@@ -348,21 +345,23 @@ def cover_teeth_outline() -> list[tuple[float, float]]:
 
 
 def view_tip() -> Sketch:
-    """Construit l'esquisse de la pointe de matière laissée par la fenêtre, à retirer."""
+    """Construit l'esquisse de la matière à retirer entre la fenêtre et le bord à 45°."""
     # La fenêtre sort du bord gauche du socle en laissant une pointe de matière effilée.
-    # On retire cette pointe jusqu'au bord de la languette de gauche, mais seulement
-    # hors du cercle extérieur de la fenêtre : on ne touche pas au panneau côté cadran.
+    # Le triangle va du point bas de la fenêtre à la sortie du bord à 45°, puis remonte
+    # côté fenêtre, où il ne touche que du vide : le bord radial du bout de la fenêtre
+    # est remplacé par le bord à 45°.
     half, outer = v.base_size / 2, view_radii()[0]
-    top = -sqrt(outer**2 - half**2) + 1  # un peu au-dessus de la pointe
-    bottom = left_strip_edge_y()
+    top = -sqrt(outer**2 - half**2) + 5  # au-dessus de la sortie de la fenêtre
+    (x, y), (end_x, end_y) = window_bottom(), view_tip_end()
+    # Le bord est prolongé d'un millimètre au-delà du côté, avec la même pente
+    overshoot = 1
     with BuildSketch() as sketch:
-        with Locations((-half / 2 - 0.5, (top + bottom) / 2)):
-            Rectangle(half + 1, top - bottom)
-        Circle(outer, mode=Mode.SUBTRACT)
-        # Prolongement du bord jusqu'au point le plus bas du congé de la fenêtre
-        left, right = -half - 1, window_bottom()[0]
-        with Locations(((left + right) / 2, bottom + 0.5)):
-            Rectangle(right - left, 1)
+        Polygon(
+            (x, y),
+            (end_x - overshoot, end_y - overshoot),
+            (end_x - overshoot, top),
+            align=None,
+        )
     return sketch.sketch_local
 
 
@@ -402,13 +401,9 @@ class Strip(NamedTuple):
 
 def strips() -> list[Strip]:
     """Construit les languettes du socle."""
-    # À droite juste sous l'axe du cadran, à gauche sur le bord plat sous la pointe de la
-    # fenêtre.
+    # Une seule, à droite juste sous l'axe du cadran
     drop = u.base_right_strip_drop
-    return [
-        Strip(u.base_right_strip_pos, -drop, drop, v.base_right_strip_width),
-        Strip(left_strip_pos(), left_strip_edge_y(), 0, v.base_left_strip_width),
-    ]
+    return [Strip(u.base_right_strip_pos, -drop, drop, v.base_right_strip_width)]
 
 
 def strip_fit(edge: Edge, x: float, width: float) -> tuple[float, float]:
@@ -481,16 +476,7 @@ def base_sheet() -> tuple[Part, BuildSheet]:
             # Chanfrein horizontal de la pointe de la fenêtre au bord gauche, avec congés
             with BuildSketch(mode=Mode.SUBTRACT):
                 insert(view_tip())
-            tip_y = left_strip_edge_y()
-            tip_corners = sheet.vertices().filter_by_position(
-                Axis.Y,
-                tip_y - v.tolerance,
-                tip_y + v.tolerance,
-            )
-            fillet(
-                tip_corners.filter_by_position(Axis.X, -v.base_size, -v.base_size / 2 + 1),
-                v.fillet,
-            )
+            fillet(u.point_vertices(sheet.vertices(), [view_tip_end()]), v.fillet)
 
             for x, edge_y, notch_height, width in strips():
                 # Le panneau avant est échancré pour abaisser la bande sous son bord

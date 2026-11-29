@@ -7,7 +7,7 @@ from build123d import *
 
 from kijuma import utils as u
 from kijuma import values as v
-from kijuma.base import base, cover_teeth_points, wrap_wall_length
+from kijuma.base import base, cover_teeth_points, strips, window_bottom, wrap_wall_length
 
 TOLERANCE = 0.01  # mm ou degrés
 FLAT_NORMAL = 0.99  # composante minimale de la normale d'une face orientée selon X
@@ -423,3 +423,27 @@ def test_cover_disc_arc_has_teeth(body: Solid) -> None:
     # Tous les sommets sont sur les multiples du pas
     peaks = [angle for angle, depth in points if depth == 0]
     assert all(angle % u.notch_step == pytest.approx(0, abs=1e-6) for angle in peaks)
+
+
+def test_view_edge_leaves_the_window_at_45_degrees_to_the_left_side(body: Solid) -> None:
+    """Du point bas de la fenêtre, le bord part à 45° vers la gauche, jusqu'au côté."""
+    x, z = window_bottom()
+    edges = [
+        e
+        for e in body.edges()
+        if e.geom_type == GeomType.LINE
+        and hypot(e.position_at(0).X - x, e.position_at(0).Z - z) < TOLERANCE
+    ]
+    assert edges, "bord à 45° introuvable au point bas de la fenêtre"
+    edge = edges[0]
+    direction = edge.position_at(1) - edge.position_at(0)
+    assert degrees(atan2(direction.Z, direction.X)) == pytest.approx(-135, abs=0.01)
+    # Il finit près du côté gauche du socle, où un congé le raccorde
+    assert pytest.approx(-v.base_size / 2, abs=v.fillet) == edge.position_at(1).X
+
+
+def test_base_has_a_single_strip() -> None:
+    """Le socle n'a plus que la languette de droite, sous l'axe du cadran."""
+    (strip,) = strips()
+    assert strip.x == pytest.approx(u.base_right_strip_pos)
+    assert strip.width == v.base_right_strip_width
