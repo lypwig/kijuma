@@ -2,47 +2,62 @@
 
 **Kit de jugement majoritaire**
 
-Un outil en carton permettant d'effectuer des scrutins au jugement majoritaire, pour 5 à 40 participant.es avec 1 à 7 propositions.
+Un outil en carton permettant d'effectuer des scrutins au [jugement majoritaire](https://fr.wikipedia.org/wiki/Jugement_majoritaire), pour 3 à 40 participant.es avec 1 à 7 propositions et 5 mentions.
 
-Ce dépôt contient un module Python basé sur build123d permetant de dessiner les pièces à découper.
+Ce dépôt contient un module Python basé sur [build123d](https://github.com/gumyr/build123d) permetant de dessiner les pièces à découper pour réaliser le kit.
+
+Il est possible de le paramétrer (taille, nombre de mentions, etc.) en modifiant les valeurs dans un fichier de config, ainsi que de visualiser le modèle 3D pour observer les changements.
+
+## Usage
+
+Une commande permet d'exporter en SVG pour la découpe :
+
+    uv run python -m kijuma.export [dossier]
+
+Le dossier de sortie (`export` par défaut) reçoit alors `carton.svg` et `papier.svg`. Si les pièces ne tiennent pas sur une feuille, elles seront placées sur plusieurs, et chacune a son fichier numéroté (`carton-1.svg`, `carton-2.svg`, etc.).
+
+### Options CLI
+
+- `--proposals TEXTE` : noms des propositions, séparés par des virgules, un label chacune (`config.proposal_text_content` par défaut)
+- `--cards PLAGE` : nombres de participants, une carte chacun, séparés par des virgules ou en plage avec un tiret, comme "5,10-12,25" (`config.participants_amount` par défaut)
+- `--cardboard-size LxL` : longueur et largeur des feuilles de carton en mm (`config.export_cardboard_sheet_size` par défaut)
+- `--paper-size LxL` : longueur et largeur des feuilles de papier en mm (remplace `config.export_paper_sheet_size`  par défaut)
+- `--cardboard` : n'exporter que le carton
+- `--paper` : n'exporter que le papier
+
+Tapez `uv run python -m kijuma.export --help` pour voir la liste complète des options disponibles.
 
 ## Développement
 
-Lancez le viewer (qui devrait apparaitre sur `http://127.0.0.1:3939/viewer`) :
+### Viewer
+
+Basé sous [OCP Viewer](https://github.com/bernhard-42/ocp_viewer)), il permet de visualiser le modèle en 3D (utile pour le développement et lorsqu'on change les valeurs du fichier de config) :
 
     nix-shell --run viewer
 
-Dans un autre terminal, lancez le watcher :
+Il devrait apparaitre sur `http://127.0.0.1:3939/viewer`. Si vous voyez le logo OCP, il ne vous reste plus qu'à lancer le watcher (voir plus bas). Si vous ne voyez rien, vous devez peut-être acceptez l'execution de canvas sur la page (bouton à gauche de la barre d'url).
+
+### Watcher
+
+Par commodité, un script permet de relancer l'appel au viewer dès qu'un fichier du module Python est sauvegardé. Dans un autre terminal :
 
     nix-shell --run watcher
+
+### Analyse statique
 
 Dans un autre terminal, lancez un shell nix :
 
     nix-shell
 
-De là vous pouvez :
-
-Lancez le linter et l'analyse de typage :
+De là vous pouvez lancer le linter et la vérification du typage :
 
     uv run ruff check && uv run ty check
 
-Lancer les tests (non-intersection des pièces, tôle dépliée sans superposition) :
+### Execution des tests
+
+Ils permettent de vérifier la non-intersection des pièces, la non superposition de la tôle dépliée, etc :
 
     uv run pytest
-
-Les tests s'exécutent en parallèle, un processus par cœur (`-n 0` pour les exécuter dans un seul processus, par exemple pour déboguer).
-
-Exporter en SVG pour la découpe :
-
-    uv run python -m kijuma.export [dossier] [--cardboard | --paper] [--proposals A,B,C] [--cards 5,10-12] [--cardboard-size 1000x700] [--paper-size 700x500]
-
-Le dossier de sortie (`export` par défaut) reçoit `carton.svg` et `papier.svg` (`--cardboard` n'exporte que le carton, `--paper` que le papier). `--proposals` donne les noms des propositions, séparés par des virgules : le papier reçoit un label par proposition, à la place de celui défini par `proposal_text_content` dans `kijuma/config.py`. `--cards` donne les nombres de participants des cartes graduées, séparés par des virgules ou en plage avec un tiret (`5,10-12,25` : 5, 10, 11, 12 et 25), à la place de `participants_amount`.
-
-`--cardboard-size` et `--paper-size` donnent la longueur et la largeur des feuilles, en mm, à la place de `export_cardboard_sheet_size` et `export_paper_sheet_size`.
-
-Si les pièces ne tiennent pas sur une feuille, elles sont rangées sur plusieurs, et chacune a son fichier, numéroté (`carton-1.svg`, `carton-2.svg`, etc.).
-
-Voir la section "Export SVG" dans `kijuma/config.py` pour paramétrer l'export (dimensions de la feuille, écart entre pièces, couleurs des lignes, etc).
 
 ## Paternité
 
