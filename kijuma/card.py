@@ -4,8 +4,8 @@ from math import cos, hypot, inf, isclose, radians, sin
 
 from build123d import *
 
+from . import config as c
 from . import utils as u
-from . import values as v
 from .base import wrap_fold
 from .text import stroke_face, text_strokes
 
@@ -18,25 +18,25 @@ def card_outline() -> Face:
             arc = CenterArc((0, 0), u.disc_radius, start, end - start)
             Polyline(arc @ 1, (0, 0), arc @ 0)
         make_face()
-        Circle(v.rivet_diam / 2, mode=Mode.SUBTRACT)
-        fillet(sketch.vertices(), v.fillet)
+        Circle(c.rivet_diam / 2, mode=Mode.SUBTRACT)
+        fillet(sketch.vertices(), c.fillet)
     return sketch.sketch.face()
 
 
 def arc_limits() -> tuple[float, float]:
     """Retourne les angles de début et de fin de l'arc, centré vers le haut."""
-    half = v.base_wrap_slot_arc_angle / 2
+    half = c.base_wrap_slot_arc_angle / 2
     return 90 - half, 90 + half
 
 
 def tick_step() -> float:
     """Retourne l'écart angulaire entre deux traits, en nombre entier de crans."""
     # N participants font N intervalles, qui doivent tenir dans les 180° des crans
-    count = v.participants_amount
-    if count < 1 or count > v.teeth_count:
-        msg = f"{count} participants ne tiennent pas sur {v.teeth_count} crans"
+    count = c.participants_amount
+    if count < 1 or count > c.teeth_count:
+        msg = f"{count} participants ne tiennent pas sur {c.teeth_count} crans"
         raise ValueError(msg)
-    return u.notch_step * (v.teeth_count // count)
+    return u.notch_step * (c.teeth_count // count)
 
 
 def tick_angles() -> list[float]:
@@ -47,7 +47,7 @@ def tick_angles() -> list[float]:
     (180°) et les suivants avancent vers la droite d'un nombre entier de crans : le trait
     du nombre maximal est donc à 180° moins ce nombre de crans, souvent au-dessus de 0°.
     """
-    step, count = tick_step(), v.participants_amount
+    step, count = tick_step(), c.participants_amount
     return [180 - step * (count - i) for i in range(count + 1)]
 
 
@@ -55,8 +55,8 @@ def tick_ends(angle: float) -> tuple[tuple[float, float], ...]:
     """Retourne les bouts, intérieur puis extérieur, du trait radial à `angle` degrés."""
     # Les traits rayonnent depuis le rivet, centre de l'arc
     center = 0, 0
-    outer = u.disc_radius - v.card_tick_margin
-    radius = outer - v.card_tick_length, outer
+    outer = u.disc_radius - c.card_tick_margin
+    radius = outer - c.card_tick_length, outer
     return tuple(
         (center[0] + r * cos(radians(angle)), center[1] + r * sin(radians(angle)))
         for r in radius
@@ -99,23 +99,23 @@ def long_tick_ends(angle: float) -> list[tuple[tuple[float, float], ...]]:
     Le trait va du bord de la carte à la fente circulaire. Là où il passerait sur un
     chiffre, il s'interrompt, avec un peu de jeu autour du chiffre, au lieu de le barrer.
     """
-    inner = (v.base_wrap_slot_arc_diam + v.base_wrap_slot_width) / 2
-    outer = u.disc_radius - v.card_tick_margin
+    inner = (c.base_wrap_slot_arc_diam + c.base_wrap_slot_width) / 2
+    outer = u.disc_radius - c.card_tick_margin
     spans = [
         span
         for group in digit_groups()
-        if (span := radial_span(angle, Compound(group).bounding_box(), v.card_digit_gap))
+        if (span := radial_span(angle, Compound(group).bounding_box(), c.card_digit_gap))
         # Un trait qui effleure seulement le coin de la boîte d'un chiffre ne le barre pas :
         # on ne l'interrompt pas, pour éviter une coupure de moins de 2 fois le jeu
-        and span[1] - span[0] >= 2 * v.card_digit_gap
+        and span[1] - span[0] >= 2 * c.card_digit_gap
     ]
     # On retire de [inner, outer] chaque intervalle occupé par un chiffre, en descendant
     pieces, top = [], outer
     for low, high in sorted(spans, key=lambda s: -s[1]):
-        if high < top and top - max(high, inner) > v.line_width:
+        if high < top and top - max(high, inner) > c.line_width:
             pieces.append((max(high, inner), top))
         top = min(top, low)
-    if top - inner > v.line_width:
+    if top - inner > c.line_width:
         pieces.append((inner, top))
     return [
         tuple((r * cos(radians(angle)), r * sin(radians(angle))) for r in piece)
@@ -143,7 +143,7 @@ def card_ticks() -> list[Wire]:
 
 def digit_step() -> int:
     """Retourne l'écart entre deux chiffres gravés : 2 si les participants sont nombreux."""
-    return 2 if v.participants_amount >= v.card_digit_step_from else 1
+    return 2 if c.participants_amount >= c.card_digit_step_from else 1
 
 
 def digit_groups() -> list[list[Wire]]:
@@ -155,9 +155,9 @@ def digit_groups() -> list[list[Wire]]:
     Si le nombre maximal est alors impair, il est quand même gravé, à la place du nombre
     pair suivant, où le trait n'existe pas.
     """
-    inner = u.disc_radius - v.card_tick_margin - v.card_tick_length
-    radius = inner - v.card_digit_gap - v.card_digit_size / 2
-    count, step = v.participants_amount, digit_step()
+    inner = u.disc_radius - c.card_tick_margin - c.card_tick_length
+    radius = inner - c.card_digit_gap - c.card_digit_size / 2
+    count, step = c.participants_amount, digit_step()
     numbered = [(count - i, angle) for i, angle in enumerate(tick_angles())]
     shown = [(number, angle) for number, angle in numbered if number % step == 0]
     # Le nombre pair suivant le maximal serait un pas plus loin que le trait du maximal
@@ -169,7 +169,7 @@ def digit_groups() -> list[list[Wire]]:
         groups.append(
             [
                 stroke.moved(place)
-                for stroke in text_strokes(str(number), v.card_digit_size)
+                for stroke in text_strokes(str(number), c.card_digit_size)
             ],
         )
     return groups
@@ -193,7 +193,7 @@ def card_location() -> Location:
     centré sur le rivet : son arc épouse ainsi celui du disque des cadrans. Elle suit le
     rabat quand celui-ci est ouvert.
     """
-    wrap_front = u.cover_offset + u.min_gap + v.cardboard_thickness
+    wrap_front = u.cover_offset + u.min_gap + c.cardboard_thickness
     folded = Location((0, -wrap_front, 0))
     return wrap_fold() * folded
 
@@ -202,19 +202,19 @@ def card() -> Compound:
     """Construit la carte graduée : le papier et sa graduation sur la face avant."""
     # Le plan XZ a sa normale vers -Y, vers l'avant : le papier va de y = -épaisseur à 0
     with BuildPart() as paper_builder:
-        with BuildSketch(Plane.XZ.offset(v.paper_thickness)):
+        with BuildSketch(Plane.XZ.offset(c.paper_thickness)):
             insert(card_outline())
-        extrude(amount=-v.paper_thickness)
+        extrude(amount=-c.paper_thickness)
     paper = paper_builder.part
-    paper.label = v.card[0]
-    paper.color = Color(*v.card[1])
+    paper.label = c.card[0]
+    paper.color = Color(*c.card[1])
 
     # Chaque trait est un petit rectangle, de la largeur de la gravure, et chaque chiffre
     # est tracé d'un trait épaissi à cette largeur
     faces = [
         Face.make_rect(
             hypot(x1 - x0, y1 - y0),
-            v.line_width,
+            c.line_width,
             Plane(
                 ((x0 + x1) / 2, (y0 + y1) / 2, 0),
                 x_dir=(x1 - x0, y1 - y0, 0),
@@ -224,10 +224,10 @@ def card() -> Compound:
         for (x0, y0), (x1, y1) in tick_segments()
     ]
     faces += [stroke_face(stroke) for stroke in card_digits()]
-    ticks = u.engrave(faces, Plane.XZ.offset(v.paper_thickness), v.paper_thickness / 10)
-    ticks.label = v.card_ticks[0]
-    ticks.color = Color(*v.card_ticks[1])
+    ticks = u.engrave(faces, Plane.XZ.offset(c.paper_thickness), c.paper_thickness / 10)
+    ticks.label = c.card_ticks[0]
+    ticks.color = Color(*c.card_ticks[1])
 
-    group = Compound(label=v.card_group_label, children=[paper, ticks])
+    group = Compound(label=c.card_group_label, children=[paper, ticks])
     group.locate(card_location())
     return group

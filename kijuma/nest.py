@@ -8,7 +8,7 @@ from math import ceil, hypot
 import numpy as np
 from build123d import *
 
-from . import values as v
+from . import config as c
 
 logger = logging.getLogger(__name__)
 
@@ -188,7 +188,7 @@ def turned_outline(piece: Piece, angle: float) -> Face:
 
 def best_spot(taken: Spectrum, piece: Piece, angle: float, margin: int) -> Spot | None:
     """Retourne la place libre la plus à gauche pour le patron pivoté de `angle`."""
-    grid = rasterize(turned_outline(piece, angle), v.export_resolution)
+    grid = rasterize(turned_outline(piece, angle), c.export_resolution)
     height, width = taken.sheet
     rows, columns = grid.shape
     if rows > height - 2 * margin or columns > width - 2 * margin:
@@ -209,10 +209,10 @@ def best_spot(taken: Spectrum, piece: Piece, angle: float, margin: int) -> Spot 
 
 def nest(
     pieces: list[Piece],
-    sheet: tuple[float, float] = v.export_cardboard_sheet_size,
-    gap: float = v.export_gap,
-    margin: float = v.export_margin,
-    step: float = v.export_rotation_step,
+    sheet: tuple[float, float] = c.export_cardboard_sheet_size,
+    gap: float = c.export_gap,
+    margin: float = c.export_margin,
+    step: float = c.export_rotation_step,
 ) -> list[Placement]:
     """
     Range les patrons sur la feuille, en minimisant la longueur utilisée.
@@ -222,7 +222,7 @@ def nest(
     les patrons sont épaissis de `gap` pour garder cet écart avec leurs voisins. Ils ne sont
     que pivotés, jamais retournés, et ceux qui portent du texte ne sont pas pivotés.
     """
-    resolution = v.export_resolution
+    resolution = c.export_resolution
     taken = np.zeros((ceil(sheet[1] / resolution), ceil(sheet[0] / resolution)), dtype=bool)
     reach, border = ceil(gap / resolution) + 1, ceil(margin / resolution)
     placements = []

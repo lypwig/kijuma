@@ -8,7 +8,7 @@ from statistics import median
 from build123d import *
 from HersheyFonts import HersheyFonts
 
-from . import values as v
+from . import config as c
 
 EPSILON = 1e-9  # tolérance des calculs de croisement
 MIN_LOOP_POINTS = 2  # points au-delà desquels un retour sur un point referme une boucle
@@ -27,7 +27,7 @@ def load_font(name: str) -> HersheyFonts:
 
 def text_strokes(text: str, size: float) -> list[Wire]:
     """Construit les traits de `text`, d'une seule ligne, centrés sur l'origine."""
-    font = load_font(v.text_font)
+    font = load_font(c.text_font)
     font.normalize_rendering(size)
     # La police donne des segments : on enchaîne ceux qui se suivent en un seul trait
     strokes: list[list[tuple[float, float]]] = []
@@ -147,7 +147,7 @@ def smooth_stroke(points: list[tuple[float, float]]) -> Wire:
 
 def stroke_face(stroke: Wire) -> Face:
     """Épaissit un trait à la largeur de la gravure, bouts arrondis, sans le remplir."""
-    half = v.line_width / 2
+    half = c.line_width / 2
     face = Face(stroke.offset_2d(half, kind=Kind.ARC))
     # Un trait fermé (le « o ») devient un anneau : on retire l'intérieur
     if stroke.is_closed:

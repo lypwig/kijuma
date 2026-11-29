@@ -4,14 +4,14 @@ from math import ceil, cos, degrees, floor, hypot, radians, sin, tan
 
 from build123d import *
 
+from . import config as c
 from . import utils as u
-from . import values as v
 
 
 def flap_angles(slot_extra: float) -> tuple[float, float]:
     """Retourne les angles du début et de la fin de la fenêtre de la languette."""
-    slot_length = 180 + slot_extra + v.dial_slot_step
-    return slot_length - v.dial_slot_step, slot_length
+    slot_length = 180 + slot_extra + c.dial_slot_step
+    return slot_length - c.dial_slot_step, slot_length
 
 
 def flap_hinge(start: float, end: float) -> tuple[float, float, float]:
@@ -34,9 +34,9 @@ def flap_window(start: float, end: float) -> Sketch:
 
 def fold_flap(sheet: BuildSheet, edge: Edge | ShapeList[Edge], depth: float) -> None:
     """Plie la languette vers l'avant depuis le bord, puis rabat son bout vers le centre."""
-    flange(edge, depth, -90, gaps=v.dial_flap_gap, length_from=LengthFrom.INNER_SHARP)
+    flange(edge, depth, -90, gaps=c.dial_flap_gap, length_from=LengthFrom.INNER_SHARP)
     tip = sheet.rims().filter_by(GeomType.LINE).sort_by(Axis.Z)[0]
-    flange(tip, v.dial_flap_fold, 90)
+    flange(tip, c.dial_flap_fold, 90)
 
 
 def flap_span(depth: float) -> tuple[float, float]:
@@ -44,7 +44,7 @@ def flap_span(depth: float) -> tuple[float, float]:
     # Mesuré sur une tôle d'essai pliée comme le cadran : le dépliage tient compte des
     # rayons de pliage, et le retrait est la distance entre la charnière et le bout.
     size = 10
-    thickness, radius = v.cardboard_thickness, v.bend_radius
+    thickness, radius = c.cardboard_thickness, c.bend_radius
     with BuildSheet(Plane.XZ, thickness=thickness, bend_radius=radius) as sheet:
         with BuildSketch():
             Rectangle(size, size)
@@ -63,11 +63,11 @@ def flap_pocket(flap_start: float, end: float, depth: float) -> Sketch:
     mid, half, hinge = flap_hinge(flap_start, end)
     slope = sin(half) / cos(half)  # demi-largeur du secteur par unité de rayon
     width = (
-        u.disc_radius * sin(half) - v.dial_flap_gap
+        u.disc_radius * sin(half) - c.dial_flap_gap
     )  # la pliure est retirée à chaque bout
     length, reach = flap_span(depth)
     # Le bout rabattu rétrécit dès que le secteur devient plus étroit que la languette
-    bend = max(0, length - reach + v.dial_flap_gap / slope)
+    bend = max(0, length - reach + c.dial_flap_gap / slope)
     tip = min(width, (hinge - reach) * slope)  # demi-largeur au bout de la languette
     outline = [
         (0, width),
@@ -97,7 +97,7 @@ def flap_teeth_points(start: float, end: float, depth: float) -> list[tuple[floa
     _, reach = flap_span(depth)
     radius = hinge - reach
     width = 2 * radius * tan(half)
-    tooth = v.teeth_depth
+    tooth = c.teeth_depth
     # Les dents s'emboîtent dans celles du disque du volet, dont les sommets sont sur les
     # crans : les sommets du bout sont entre deux crans, et ses creux sur les crans. Une
     # dent est à l'abscisse `distance * tan(angle - direction médiane)`, la distance étant
@@ -154,7 +154,7 @@ def flap_clip(start: float, end: float) -> Sketch:
     """Construit la matière à retirer du bout de la languette, hors du secteur."""
     # Les côtés du secteur sont radiaux : les bouts rabattus de deux languettes voisines,
     # qui convergent vers le centre, se touchent ainsi sur toute leur longueur.
-    size = v.dial_diam
+    size = c.dial_diam
     points = [(0, 0)] + [
         (size * cos(radians(a)), size * sin(radians(a)))
         for a in (start, (start + end) / 2, end)
@@ -185,14 +185,14 @@ def rounded_corners(
     # Pas de congés sur les bouts de la fente
     slot = [p for a in slot_ends for p in u.polar_vertices(vertices, a, u.slot_radii)]
     center = [p for p in vertices if hypot(p.X, p.Y) < u.disc_radius + 1]
-    tab_radii = u.dial_radius, u.dial_radius - v.dial_tab_height
+    tab_radii = u.dial_radius, u.dial_radius - c.dial_tab_height
     tab_end = u.polar_vertices(vertices, tab_angle - 180, tab_radii)
     return [p for p in center if p not in slot] + tab_end
 
 
 def notch_corners() -> list[tuple[float, float]]:
     """Retourne les coins du bord plat qui bordent l'entrée des entailles."""
-    half = u.notch_half(v.base_right_strip_width)
+    half = u.notch_half(c.base_right_strip_width)
     return [
         (sign * u.base_right_strip_pos + side * half, 0)
         for sign in (-1, 1)
@@ -211,13 +211,13 @@ def dial_sheet(
     Retourne la pièce épaissie et la tôle de référence, que l'on peut déplier.
     """
     flap_start, slot_length = flap_angles(slot_extra)
-    depth = v.dial_flap_depth + flap_extra
-    thickness, radius = v.cardboard_thickness, v.bend_radius
+    depth = c.dial_flap_depth + flap_extra
+    thickness, radius = c.cardboard_thickness, c.bend_radius
     with BuildPart() as builder:
         with BuildSheet(Plane.XZ, thickness=thickness, bend_radius=radius) as sheet:
             with BuildSketch() as sketch:
                 Circle(u.disc_radius)
-                Circle(u.dial_radius - v.dial_tab_height, -180, None)
+                Circle(u.dial_radius - c.dial_tab_height, -180, None)
                 Circle(u.dial_radius, -180 + tab_angle, None)
 
                 with BuildSketch(Rotation(90, 0, 0), mode=Mode.SUBTRACT):
@@ -227,8 +227,8 @@ def dial_sheet(
                     insert(flap_window(flap_start, slot_length))
 
                 slot_ends = 0, flap_start, slot_length
-                fillet(rounded_corners(sketch.vertices(), tab_angle, slot_ends), v.fillet)
-                Circle(v.rivet_diam / 2, mode=Mode.SUBTRACT)
+                fillet(rounded_corners(sketch.vertices(), tab_angle, slot_ends), c.fillet)
+                Circle(c.rivet_diam / 2, mode=Mode.SUBTRACT)
 
                 # Vide du disque central où la languette se déplierait, sans congés
                 with BuildSketch(mode=Mode.SUBTRACT):
@@ -237,15 +237,15 @@ def dial_sheet(
                 # Entailles aux deux bouts du bord plat, pour dégager la languette du socle
                 with Locations((u.base_right_strip_pos, 0), (-u.base_right_strip_pos, 0)):
                     Rectangle(
-                        2 * u.notch_half(v.base_right_strip_width),
+                        2 * u.notch_half(c.base_right_strip_width),
                         u.base_right_strip_drop,
                         align=(Align.CENTER, Align.MAX),
                         mode=Mode.SUBTRACT,
                     )
-                fillet(u.point_vertices(sketch.vertices(), notch_corners()), v.light_fillet)
+                fillet(u.point_vertices(sketch.vertices(), notch_corners()), c.light_fillet)
 
-                with Locations((u.dial_radius - v.dial_stop_loc, 0)):
-                    SlotOverall(*v.dial_stop_size)
+                with Locations((u.dial_radius - c.dial_stop_loc, 0)):
+                    SlotOverall(*c.dial_stop_size)
 
             # Languette pliée à 90° vers l'avant, sur la corde qui ferme le bout de la fente
             mid, _, hinge = flap_hinge(flap_start, slot_length)

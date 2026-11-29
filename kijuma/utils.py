@@ -7,47 +7,47 @@ from typing import cast
 from build123d import *
 from build123d.topology.shape_core import Shape
 
-from . import values as v
+from . import config as c
 
 TOLERANCE = 0.1  # distance maximale pour retrouver un sommet par sa position
-FLAT_REACH = 0.75 * v.cardboard_thickness  # écart maximal à la face de référence
+FLAT_REACH = 0.75 * c.cardboard_thickness  # écart maximal à la face de référence
 FLAT_NORMAL = 0.99  # composante minimale de la normale d'une face parallèle à un plan
 
-disc_radius = v.dial_disc_diam / 2  # rayon du disque central
-dial_radius = v.dial_diam / 2  # rayon extérieur du cadran
+disc_radius = c.dial_disc_diam / 2  # rayon du disque central
+dial_radius = c.dial_diam / 2  # rayon extérieur du cadran
 slot_radii = (
     disc_radius,
-    disc_radius - v.dial_slot_width,
+    disc_radius - c.dial_slot_width,
 )  # rayons de la fente, ext. et int.
 base_slot_angle = (
-    180 + len(v.dials) * v.dial_slot_step
+    180 + len(c.dials) * c.dial_slot_step
 )  # angle du bout de la fente du socle
 
 # Position horiz. de la languette de droite : centrée entre le disque central et le cadran
-base_right_strip_pos = (v.dial_disc_diam + v.dial_diam) / 4
-base_right_strip_drop = (v.cardboard_thickness + v.bend_radius) / 2  # abaissement languette
+base_right_strip_pos = (c.dial_disc_diam + c.dial_diam) / 4
+base_right_strip_drop = (c.cardboard_thickness + c.bend_radius) / 2  # abaissement languette
 
 # Distance de la face avant du volet à celle du panneau avant, une fois le volet replié
-cover_offset = 2 * v.bend_radius + v.cardboard_thickness
+cover_offset = 2 * c.bend_radius + c.cardboard_thickness
 
 # Jeu symbolique entre deux faces de tôle qui ne doivent pas se toucher, comme le rabat et
 # le volet : un contact exact, ou un bord dans le plan d'une autre face, fait échouer
 # l'épaississement de la tôle
-notch_step = 180 / v.teeth_count  # pas angulaire des crans des cadrans et du disque, en °
+notch_step = 180 / c.teeth_count  # pas angulaire des crans des cadrans et du disque, en °
 min_gap = 0.001
 
 # Enfoncement du pli du volet dans le socle, pour que le rabat passe à l'extérieur du pli
 # tout en gardant le même rayon de pliage que les autres plis
-cover_inset = v.cardboard_thickness + min_gap
+cover_inset = c.cardboard_thickness + min_gap
 
 # Distance de la face avant du panneau avant à celle de la carte, où la tête du rivet se
 # pose (le jeu symbolique du rabat est ignoré : la tête mord de 0,001 mm dans la carte)
-rivet_seat = cover_offset + v.cardboard_thickness + v.paper_thickness
+rivet_seat = cover_offset + c.cardboard_thickness + c.paper_thickness
 
 
 def notch_half(strip_width: float) -> float:
     """Retourne la demi-largeur de l'entaille qui reçoit une languette de cette largeur."""
-    return strip_width / 2 + v.dial_notch_size
+    return strip_width / 2 + c.dial_notch_size
 
 
 def point_vertices(vertices: Itr[Vertex], points: Itr[tuple[float, float]]) -> list[Vertex]:

@@ -7,7 +7,7 @@ from xml.etree import ElementTree as ET
 import pytest
 from build123d import *
 
-from kijuma import values as v
+from kijuma import config as c
 from kijuma.dial import dial_sheet
 from kijuma.export import (
     PAPER_FILE,
@@ -38,20 +38,20 @@ def placed_outlines(placements: list[Placement]) -> list[Face]:
 def test_every_piece_is_placed(placements: list[Placement]) -> None:
     """Le socle et chaque cadran ont un patron sur la feuille."""
     labels = sorted(p.piece.label for p in placements)
-    assert labels == sorted([v.base[0], *(label for label, _ in v.dials)])
+    assert labels == sorted([c.base[0], *(label for label, _ in c.dials)])
 
 
 def test_pieces_stay_apart(placements: list[Placement]) -> None:
     """Deux patrons sont séparés d'au moins l'écart demandé, à un pixel près."""
     outlines = placed_outlines(placements)
     gap = min(a.distance_to(b) for a, b in combinations(outlines, 2))
-    assert gap >= v.export_gap - v.export_resolution
+    assert gap >= c.export_gap - c.export_resolution
 
 
 def test_pieces_stay_within_margins(placements: list[Placement]) -> None:
     """Les patrons restent dans la feuille, à distance de son bord."""
-    length, width = v.export_cardboard_sheet_size
-    margin = v.export_margin - v.export_resolution
+    length, width = c.export_cardboard_sheet_size
+    margin = c.export_margin - c.export_resolution
     for outline in placed_outlines(placements):
         box = outline.bounding_box()
         assert margin <= box.min.X <= box.max.X <= length - margin
@@ -77,7 +77,7 @@ def test_flap_sides_are_cut() -> None:
     )
     cut = sum(w.length for w in piece.cuts)
     # Sans les côtés, la languette, fusionnée à la tôle, n'aurait aucun trait de découpe
-    assert cut > contour + v.dial_flap_fold
+    assert cut > contour + c.dial_flap_fold
 
 
 def test_paper_svg_has_cuts_and_text(tmp_path: Path) -> None:
@@ -108,8 +108,8 @@ def test_paper_has_a_label_per_proposal() -> None:
     pieces = paper_pieces(["Pierre", "Paul"])
     assert len(pieces) == len(paper_pieces()) + 1
     assert [p.label for p in pieces[:2]] == [
-        f"{v.proposal_sheet[0]} Pierre",
-        f"{v.proposal_sheet[0]} Paul",
+        f"{c.proposal_sheet[0]} Pierre",
+        f"{c.proposal_sheet[0]} Paul",
     ]
     # Le texte gravé est celui de la proposition : deux textes différents, deux gravures
     lengths = [sum(w.length for w in p.engravings) for p in pieces[:2]]
@@ -142,12 +142,12 @@ def test_parse_participants_rejects_invalid_text(text: str) -> None:
 
 def test_paper_has_a_card_per_participant_count() -> None:
     """Chaque nombre de participants a sa carte, et la valeur par défaut est conservée."""
-    before = v.participants_amount
+    before = c.participants_amount
     pieces = paper_pieces(cards=[8, 20])
-    assert [p.label for p in pieces[1:]] == [f"{v.card[0]} 8", f"{v.card[0]} 20"]
+    assert [p.label for p in pieces[1:]] == [f"{c.card[0]} 8", f"{c.card[0]} 20"]
     # Plus il y a de participants, plus il y a de traits gravés
     assert len(pieces[2].engravings) > len(pieces[1].engravings)
-    assert v.participants_amount == before
+    assert c.participants_amount == before
 
 
 def test_main_cards_option_adds_cards(tmp_path: Path) -> None:

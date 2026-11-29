@@ -3,13 +3,13 @@
 from build123d import *
 from ocp_viewer import Animation, show
 
-from . import values as v
+from . import config as c
 from .assembly import assembly
 
 show(assembly())
 
 anim = Animation()
-label = v.dials[v.animated_dial - 1][0]
-path = f"/{v.assembly_label}/{v.dials_group_label}/{label}"
+label = c.dials[c.animated_dial - 1][0]
+path = f"/{c.assembly_label}/{c.dials_group_label}/{label}"
 anim.add_track(path, "ry", [0, 1, 2], [0, 90, 180])
 anim.animate(1)

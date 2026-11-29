@@ -8,7 +8,7 @@ from unittest.mock import patch
 from build123d import *
 from build123d.topology.shape_core import Shape
 
-from . import values as v
+from . import config as c
 from .base import base_sheet
 from .card import card_digits, card_outline, card_ticks
 from .dial import dial_sheet
@@ -74,13 +74,13 @@ def flat_piece(label: str, sheet: BuildSheet) -> Piece:
 
 def flat_pieces() -> list[Piece]:
     """Retourne les patrons du socle et des cadrans."""
-    logger.info("Construction de %s", v.base[0])
+    logger.info("Construction de %s", c.base[0])
     _, sheet = base_sheet()
-    pieces = [flat_piece(v.base[0], sheet)]
-    for i, (label, _) in enumerate(v.dials):
-        extra = (len(v.dials) - 1 - i) * v.cardboard_thickness
+    pieces = [flat_piece(c.base[0], sheet)]
+    for i, (label, _) in enumerate(c.dials):
+        extra = (len(c.dials) - 1 - i) * c.cardboard_thickness
         logger.info("Construction de %s", label)
-        _, sheet = dial_sheet(i * v.dial_tab_step, i * v.dial_slot_step, extra)
+        _, sheet = dial_sheet(i * c.dial_tab_step, i * c.dial_slot_step, extra)
         pieces.append(flat_piece(label, sheet))
     return pieces
 
@@ -93,15 +93,15 @@ def add_layer(svg: ExportSVG, name: str, line: tuple[float, str, str]) -> None:
 
 def export_svg(placements: list[Placement], path: str) -> None:
     """Écrit le SVG : la découpe, les pliages, et un cadre autour des découpes."""
-    svg = ExportSVG(unit=Unit.MM, margin=v.export_margin)
-    add_layer(svg, "Cadre", v.export_frame_line)
-    add_layer(svg, "Decoupe", v.export_cut_line)
-    add_layer(svg, "Pliage", v.export_fold_line)
-    add_layer(svg, "Gravure", v.export_engrave_line)
+    svg = ExportSVG(unit=Unit.MM, margin=c.export_margin)
+    add_layer(svg, "Cadre", c.export_frame_line)
+    add_layer(svg, "Decoupe", c.export_cut_line)
+    add_layer(svg, "Pliage", c.export_fold_line)
+    add_layer(svg, "Gravure", c.export_engrave_line)
     moved = [p.placed() for p in placements]
     # Le cadre entoure la boîte englobante des découpes, avec la marge
     box = Compound([piece.outline for piece in moved]).bounding_box()
-    margin = v.export_margin
+    margin = c.export_margin
     frame = Rectangle(box.size.X + 2 * margin, box.size.Y + 2 * margin, align=Align.MIN)
     svg.add_shape(
         frame.wire().moved(Location((box.min.X - margin, box.min.Y - margin, 0))),
@@ -167,20 +167,20 @@ def paper_pieces(
     Sans `proposals`, il n'y a qu'un label, avec le texte défini dans les valeurs. Sans
     `cards`, il n'y a qu'une carte, avec le nombre de participants défini dans les valeurs.
     """
-    texts = proposals or [v.proposal_text_content]
+    texts = proposals or [c.proposal_text_content]
     pieces = [
         paper_piece(
             label_outline(),
-            f"{v.proposal_sheet[0]} {text}",
+            f"{c.proposal_sheet[0]} {text}",
             list(label_text(text)),
         )
         for text in texts
     ]
-    for count in cards or [v.participants_amount]:
+    for count in cards or [c.participants_amount]:
         # La carte lit le nombre de participants des valeurs, changé le temps de la dessiner
-        with patch.object(v, "participants_amount", count):
+        with patch.object(c, "participants_amount", count):
             engravings = card_ticks() + card_digits()
-            pieces.append(paper_piece(card_outline(), f"{v.card[0]} {count}", engravings))
+            pieces.append(paper_piece(card_outline(), f"{c.card[0]} {count}", engravings))
     return pieces
 
 
@@ -203,7 +203,7 @@ def export_cardboard(path: Path) -> None:
     logger.info("%d pièces, longueur utilisée %.0f mm", len(placements), used)
     logger.info(
         "Taux d'utilisation : %.0f %%",
-        100 * area / (used * v.export_cardboard_sheet_size[1]),
+        100 * area / (used * c.export_cardboard_sheet_size[1]),
     )
 
 
@@ -213,7 +213,7 @@ def export_paper(
     cards: list[int] | None = None,
 ) -> None:
     """Range les labels et les cartes graduées sur la feuille de papier, et les écrit."""
-    placements = nest(paper_pieces(proposals, cards), sheet=v.export_paper_sheet_size)
+    placements = nest(paper_pieces(proposals, cards), sheet=c.export_paper_sheet_size)
     logger.info("Écriture de %s", path)
     export_svg(placements, str(path))
 
