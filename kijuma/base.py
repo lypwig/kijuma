@@ -6,7 +6,7 @@ puis ajoutées à base() : un constructeur imbriqué n'agit sur son parent que s
 créé dans la même fonction que lui.
 """
 
-from math import ceil, cos, degrees, floor, radians, sin, sqrt, tan
+from math import atan2, ceil, cos, degrees, floor, hypot, radians, sin, sqrt, tan
 from typing import NamedTuple, cast
 
 from build123d import *
@@ -256,12 +256,17 @@ def wrap_slot_arc() -> Edge:
     )
 
 
+def wrap_plane() -> Plane:
+    """Retourne le plan moyen du rabat, dans le repère de la tôle."""
+    # Replié contre la face avant du volet, puis déplié
+    mid = Plane.XZ.offset(u.cover_offset + u.min_gap + v.cardboard_thickness / 2)
+    return u.to_sheet(Plane(wrap_fold() * mid.location))
+
+
 def shape_wrap(sheet: BuildSheet) -> None:
     """Ajoute au rabat le disque des cadrans, centré sur le rivet, et perce ses trous."""
-    half, thickness = v.base_size / 2, v.cardboard_thickness
-    # Le plan moyen du rabat, replié contre la face avant du volet, puis déplié
-    mid = Plane.XZ.offset(u.cover_offset + u.min_gap + thickness / 2)
-    mid = u.to_sheet(Plane(wrap_fold() * mid.location))
+    half = v.base_size / 2
+    mid = wrap_plane()
     # Fentes verticales centrées sur le rivet, à `base_wrap_slot_v_height` du bas du rabat
     sides = -v.base_wrap_slot_spacing / 2, v.base_wrap_slot_spacing / 2
     middle = -half + v.base_wrap_slot_v_height
@@ -302,6 +307,49 @@ def shape_cover(sheet: BuildSheet) -> None:
     fillet(sheet.vertices().sort_by_distance(corner)[:1], v.fillet)
 
 
+def wrap_tab_hinge() -> tuple[tuple[float, float], tuple[float, float]]:
+    """Retourne les bouts de la charnière de la languette du rabat, sur la découpe."""
+    # La languette est au milieu du bord à 45° du panneau avant, sur sa longueur utile
+    (x, y), (end_x, end_y) = window_bottom(), view_tip_end()
+    length = hypot(end_x - x, end_y - y)
+    ux, uy = (end_x - x) / length, (end_y - y) / length
+    near, far = (length - v.base_wrap_tab_width) / 2, (length + v.base_wrap_tab_width) / 2
+    return (x + near * ux, y + near * uy), (x + far * ux, y + far * uy)
+
+
+def fold_wrap_tab(sheet: BuildSheet) -> None:
+    """Ajoute au rabat une languette le long de la découpe à 45°, qui passe derrière."""
+    thickness, radius = v.cardboard_thickness, v.bend_radius
+    mid = wrap_plane()
+    first, second = wrap_tab_hinge()
+    # Le rabat est prolongé du bout du rabat jusqu'à la charnière, un peu dans le rabat
+    tip = v.base_size / 2 - v.base_wrap_length + 1
+    with BuildSketch(mode=Mode.PRIVATE) as tab:
+        Polygon((tip, first[1]), first, second, (tip, second[1]), align=None)
+    u.sketch_on(sheet, mid, tab.sketch)
+
+    # La charnière est le bord libre du prolongement, à 45° : la languette est pliée vers
+    # l'arrière, et sa tête traverse le panneau arrière comme celle des autres languettes
+    middle = (first[0] + second[0]) / 2, (first[1] + second[1]) / 2
+    target = cast("Vector", mid.from_local_coords(middle))
+    edge = sheet.rims().sort_by_distance(target)[0]
+    back_face = (len(v.dials) + 2) * thickness
+    length = back_face + u.cover_offset - radius - u.min_gap
+    flange(edge, length, -90)
+
+    # Le mur de la languette est à `rayon + demi-épaisseur` de la charnière, côté vide
+    dx, dy = second[0] - first[0], second[1] - first[1]
+    norm = hypot(dx, dy)
+    reach = radius + thickness / 2
+    wall = middle[0] + reach * dy / norm, middle[1] - reach * dx / norm
+    angle = degrees(atan2(dy, dx))
+    # Avec le rabat déplié, la languette le suit : sa tête n'est plus au panneau arrière
+    frame = Plane.XZ.location
+    moved = frame.inverse() * wrap_fold() * frame
+    shape_strip_head(sheet, wall, angle, v.base_wrap_tab_width, moved)
+    cut_strip_window(sheet, wall, angle, v.base_wrap_tab_width)
+
+
 def fold_sides(sheet: BuildSheet) -> None:
     """Plie les côtés du socle : support, volet de la face avant et rabat de la tranche."""
     fold_support(sheet)
@@ -309,6 +357,7 @@ def fold_sides(sheet: BuildSheet) -> None:
     shape_cover(sheet)
     fold_wrap(sheet)
     shape_wrap(sheet)
+    fold_wrap_tab(sheet)
 
 
 def cover_teeth_span() -> tuple[float, float]:
@@ -417,17 +466,32 @@ def strip_fit(edge: Edge, x: float, width: float) -> tuple[float, float]:
     return (low, high) if start < end else (high, low)
 
 
-def shape_strip_head(sheet: BuildSheet, x: float, wall_z: float, width: float) -> None:
-    """Taille le bout de la languette en tête étroite, qui traverse le panneau arrière."""
+def shape_strip_head(
+    sheet: BuildSheet,
+    center: tuple[float, float],
+    angle: float,
+    width: float,
+    moved: Location | None = None,
+) -> None:
+    """
+    Taille le bout de la languette en tête étroite, qui traverse le panneau arrière.
+
+    Si la languette n'est pas à sa place repliée, `moved` est le déplacement, dans le
+    repère de la tôle, qui l'emmène de sa place repliée à sa place courante.
+    """
     thickness = v.cardboard_thickness
     head = width - 2 * v.base_strip_stop - 2 * v.base_strip_clearance
     # La base vient en butée sur la face avant du panneau arrière, la tête la traverse
     back_front = (len(v.dials) + 1) * thickness
+    # Le plan de la languette : son axe x suit la languette, à `angle` de l'axe x du socle
+    cos_a, sin_a = cos(radians(angle)), sin(radians(angle))
     mid = Plane(
-        (x, wall_z, -(back_front + thickness / 2)),
-        x_dir=(1, 0, 0),
-        z_dir=(0, 1, 0),
+        (*center, -(back_front + thickness / 2)),
+        x_dir=(cos_a, sin_a, 0),
+        z_dir=(-sin_a, cos_a, 0),
     )
+    if moved:
+        mid = Plane(moved * mid.location)
     inner, outer = head / 2, width / 2 + 1
     # Dans le plan de la languette : x depuis son centre, y depuis la face du panneau
     with BuildSketch(mode=Mode.PRIVATE) as shoulders:
@@ -435,6 +499,22 @@ def shape_strip_head(sheet: BuildSheet, x: float, wall_z: float, width: float) -
             with Locations((sign * (inner + outer) / 2, thickness / 2)):
                 Rectangle(outer - inner, 2 * thickness)
     u.sketch_on(sheet, mid, shoulders.sketch, Mode.SUBTRACT)
+
+
+def cut_strip_window(
+    sheet: BuildSheet,
+    center: tuple[float, float],
+    angle: float,
+    width: float,
+) -> None:
+    """Perce dans le panneau arrière la fenêtre où passe la tête d'une languette."""
+    back_z = sheet.flats().sort_by(Face.area)[-1].center().Z
+    window = (
+        width - 2 * v.base_strip_stop,
+        v.cardboard_thickness + 2 * v.base_strip_clearance,
+    )
+    with Locations((*center, back_z)):
+        Rectangle(*window, rotation=angle, mode=Mode.SUBTRACT)
 
 
 def base_sheet() -> tuple[Part, BuildSheet]:
@@ -499,15 +579,9 @@ def base_sheet() -> tuple[Part, BuildSheet]:
                 length = radius + spacing + thickness - u.min_gap
                 flange(edge, length, -90, gaps=strip_fit(edge, x, width))
 
-                back_z = sheet.flats().sort_by(Face.area)[-1].center().Z
-                wall_z = edge_y + radius + thickness / 2
-                shape_strip_head(sheet, x, wall_z, width)
-                with Locations((x, wall_z, back_z)):
-                    window = (
-                        width - 2 * v.base_strip_stop,
-                        thickness + 2 * v.base_strip_clearance,
-                    )
-                    Rectangle(*window, mode=Mode.SUBTRACT)
+                wall = x, edge_y + radius + thickness / 2
+                shape_strip_head(sheet, wall, 0, width)
+                cut_strip_window(sheet, wall, 0, width)
 
             fold_sides(sheet)
         thicken()

@@ -7,7 +7,14 @@ from build123d import *
 
 from kijuma import utils as u
 from kijuma import values as v
-from kijuma.base import base, cover_teeth_points, strips, window_bottom, wrap_wall_length
+from kijuma.base import (
+    base,
+    cover_teeth_points,
+    strips,
+    window_bottom,
+    wrap_tab_hinge,
+    wrap_wall_length,
+)
 
 TOLERANCE = 0.01  # mm ou degrés
 FLAT_NORMAL = 0.99  # composante minimale de la normale d'une face orientée selon X
@@ -193,8 +200,10 @@ def test_wrap_is_folded_over_cover(body: Solid) -> None:
     half, disc = v.base_size / 2, v.dial_disc_diam / 2
     # Replié, le rabat part de la tranche et va vers la gauche, le disque débordant au-delà
     # de son bout et de son bord haut
+    # et la languette débordant, le long de la découpe à 45°
+    tab = min(x for x, _ in wrap_tab_hinge())
     tip = half - v.base_wrap_length
-    assert pytest.approx(min(tip, -disc), abs=TOLERANCE) == box.min.X
+    assert pytest.approx(min(tip, -disc, tab), abs=TOLERANCE) == box.min.X
     assert pytest.approx(-half, abs=TOLERANCE) == box.min.Z
     assert pytest.approx(max(v.base_wrap_height - half, disc), abs=TOLERANCE) == box.max.Z
     # La tranche contourne le bord, avec le même rayon de pli que les autres plis
@@ -285,9 +294,14 @@ def test_wrap_unfolds_to_its_angle(open_wrap: Solid) -> None:
     box = open_wrap.bounding_box()
     # Les deux plis sont dépliés : le rabat part vers la droite, sans rien devant le volet
     reach = v.base_size / 2 + wrap_wall_length() + v.base_wrap_length
+    # La languette prolonge le bout du rabat, jusqu'à sa charnière
+    reach += v.base_size / 2 - v.base_wrap_length - min(x for x, _ in wrap_tab_hinge())
     # À 0,01° près : le pli ne peut pas être nul, ce qui dévie le bout du rabat
-    assert pytest.approx(reach, abs=0.1) == box.max.X
-    assert pytest.approx(-u.cover_offset, abs=0.1) == box.min.Y
+    # La languette, pliée à la charnière, dépasse encore d'au plus son pli
+    assert reach - 0.1 <= box.max.X <= reach + v.bend_radius + v.cardboard_thickness
+    # Seul le pli de la languette dépasse devant le volet, de l'épaisseur du pli
+    fold = v.bend_radius + v.cardboard_thickness
+    assert -u.cover_offset - fold - 0.1 <= box.min.Y <= -u.cover_offset + 0.1
     # Le trou du rivet suit le rabat : il est dans son plan, au bout de la tranche
     center = v.base_size + wrap_wall_length()
     holes = [
@@ -447,3 +461,24 @@ def test_base_has_a_single_strip() -> None:
     (strip,) = strips()
     assert strip.x == pytest.approx(u.base_right_strip_pos)
     assert strip.width == v.base_right_strip_width
+
+
+def test_wrap_tab_follows_the_cut_and_reaches_the_back_panel(body: Solid) -> None:
+    """Une languette du rabat longe la découpe à 45° et traverse le panneau arrière."""
+    (x1, z1), (x2, z2) = wrap_tab_hinge()
+    assert hypot(x2 - x1, z2 - z1) == pytest.approx(v.base_wrap_tab_width)
+    middle = Vector((x1 + x2) / 2, 0, (z1 + z2) / 2)
+    # Faces planes à 45° (normale dans le plan XZ) qui bordent la charnière, côté vide
+    walls = [
+        f
+        for f in body.faces()
+        if f.geom_type == GeomType.PLANE
+        and abs(f.normal_at().Y) < TOLERANCE
+        and abs(abs(f.normal_at().X) - abs(f.normal_at().Z)) < TOLERANCE
+        and hypot(f.center().X - middle.X, f.center().Z - middle.Z) < v.base_wrap_tab_width
+    ]
+    assert walls, "mur de la languette introuvable"
+    # Le mur va du rabat jusqu'à la face arrière du panneau arrière
+    back_face = (len(v.dials) + 2) * v.cardboard_thickness
+    assert max(f.bounding_box().max.Y for f in walls) == pytest.approx(back_face)
+    assert min(f.bounding_box().min.Y for f in walls) < 0

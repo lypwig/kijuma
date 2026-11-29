@@ -83,6 +83,7 @@ base_cover_teeth_depth = 0.75  # profondeur des dents de l'arc du disque
 # --- Rabat (contourne la tranche droite, recouvre le volet) ---
 base_wrap_height = base_size / 2  # hauteur du rabat
 base_wrap_length = 180  # longueur du rabat replié sur la face avant, après la tranche
+base_wrap_tab_width = 20  # largeur de la languette du rabat, le long de la découpe à 45°
 base_wrap_slot_width = 2  # largeur des fentes du rabat, aux bouts arrondis
 base_wrap_slot_arc_diam = 60  # diamètre de la fente circulaire autour du rivet
 base_wrap_slot_arc_angle = 200  # angle de la fente circulaire, centrée vers le haut
