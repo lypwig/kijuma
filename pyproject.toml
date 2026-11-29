@@ -1,6 +1,6 @@
 [project]
 name = "kijuma"
-version = "0.2.1"
+version = "0.3.0"
 description = "Kit de jugement majoritaire"
 readme = "README.md"
 requires-python = ">=3.12"
