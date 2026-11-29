@@ -1,6 +1,6 @@
 """Le texte gravé d'un seul trait, avec une police Hershey, et son épaississement en 3D."""
 
-from itertools import pairwise
+from itertools import combinations, pairwise
 from math import atan2, degrees, hypot
 from statistics import median
 
@@ -9,6 +9,7 @@ from HersheyFonts import HersheyFonts
 
 from . import values as v
 
+EPSILON = 1e-9  # tolérance des calculs de croisement
 MIN_LOOP_POINTS = 2  # points au-delà desquels un retour sur un point referme une boucle
 PERIODIC_MIN_POINTS = 4  # points minimum d'une courbe fermée : 3 distincts, plus le retour
 
@@ -25,8 +26,9 @@ def text_strokes(text: str, size: float) -> list[Wire]:
             strokes[-1].append(end)
         else:
             strokes.append([start, end])
-    # Un trait qui repasse sur un de ses points (le « e ») est coupé à cet endroit, car
-    # une ligne qui se touche ne peut pas être épaissie
+    # Un trait qui se croise (le « 8 ») ou repasse sur un de ses points (le « e », le « 6 »)
+    # est coupé à cet endroit, car une ligne qui se touche ne peut pas être épaissie
+    strokes = [add_crossings(stroke) for stroke in strokes]
     strokes = [part for stroke in strokes for part in split_at_revisits(stroke)]
     points = [p for stroke in strokes for p in stroke]
     xs, ys = [p[0] for p in points], [p[1] for p in points]
@@ -37,14 +39,58 @@ def text_strokes(text: str, size: float) -> list[Wire]:
     ]
 
 
+def crossing(
+    a: tuple[tuple[float, float], tuple[float, float]],
+    b: tuple[tuple[float, float], tuple[float, float]],
+) -> tuple[float, float] | None:
+    """Retourne le point où deux segments se croisent en leur milieu, sinon `None`."""
+    (x0, y0), (x1, y1) = a
+    (x2, y2), (x3, y3) = b
+    det = (x1 - x0) * (y3 - y2) - (y1 - y0) * (x3 - x2)
+    if abs(det) < EPSILON:
+        return None
+    along = ((x2 - x0) * (y3 - y2) - (y2 - y0) * (x3 - x2)) / det
+    other = ((x2 - x0) * (y1 - y0) - (y2 - y0) * (x1 - x0)) / det
+    if EPSILON < along < 1 - EPSILON and EPSILON < other < 1 - EPSILON:
+        return x0 + along * (x1 - x0), y0 + along * (y1 - y0)
+    return None
+
+
+def add_crossings(points: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    """Ajoute un point à chaque endroit où le trait se croise lui-même (le « 8 »)."""
+    points = list(points)
+    found = True
+    while found:
+        found = False
+        segments = list(pairwise(points))
+        for i, j in combinations(range(len(segments)), 2):
+            point = crossing(segments[i], segments[j]) if j > i + 1 else None
+            if point:
+                # Le plus loin d'abord, pour ne pas décaler l'autre indice
+                points.insert(j + 1, point)
+                points.insert(i + 1, point)
+                found = True
+                break
+    return points
+
+
 def split_at_revisits(
     points: list[tuple[float, float]],
 ) -> list[list[tuple[float, float]]]:
-    """Coupe le trait à chaque point où il repasse sur un point déjà parcouru."""
+    """
+    Coupe le trait à chaque point où il repasse sur un point déjà parcouru.
+
+    Le morceau d'avant, la boucle fermée, et la suite deviennent trois traits distincts :
+    une ligne qui se touche ne peut pas être épaissie.
+    """
     parts = [[points[0]]]
     for point in points[1:]:
-        parts[-1].append(point)
-        if len(parts[-1]) > MIN_LOOP_POINTS and point in parts[-1][:-1]:
+        part = parts[-1]
+        part.append(point)
+        if len(part) > MIN_LOOP_POINTS and point in part[:-1]:
+            start = part.index(point)
+            if start:
+                parts[-1:] = [part[: start + 1], part[start:]]
             parts.append([point])
     return [part for part in parts if len(part) > 1]
 
@@ -95,5 +141,9 @@ def stroke_face(stroke: Wire) -> Face:
     face = Face(stroke.offset_2d(half, kind=Kind.ARC))
     # Un trait fermé (le « o ») devient un anneau : on retire l'intérieur
     if stroke.is_closed:
-        return (face - Face(stroke.offset_2d(-half, kind=Kind.ARC))).face()
+        try:
+            return (face - Face(stroke.offset_2d(-half, kind=Kind.ARC))).face()
+        except (RuntimeError, ValueError):
+            # Trop petit pour avoir un intérieur (le point du « i ») : il reste plein
+            return face
     return face

@@ -37,3 +37,17 @@ def test_long_straight_segments_stay_straight() -> None:
     """La barre verticale du « t » reste droite, et n'est pas courbée avec son crochet."""
     stem = max(text_strokes("t", 12), key=lambda s: s.length).edges()[0]
     assert stem.geom_type == GeomType.LINE
+
+
+@pytest.mark.parametrize("digit", "0123456789")
+def test_every_digit_can_be_thickened_at_card_size(digit: str) -> None:
+    """Les chiffres s'épaississent, dont le « 6 » qui se touche, le « 8 » qui se croise."""
+    for stroke in text_strokes(digit, 5):
+        assert stroke_face(stroke).is_valid
+
+
+def test_self_crossing_stroke_is_cut_at_the_crossing() -> None:
+    """Le « 8 » se croise : il est coupé en traits simples qui ne se croisent plus."""
+    strokes = text_strokes("8", 5)
+    assert len(strokes) > 1
+    assert any(s.is_closed for s in strokes)

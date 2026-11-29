@@ -130,7 +130,7 @@ proposal_size = 150, 53  # largeur et hauteur du papier du label
 proposal_text_content = "Proposition"  # Contenu du texte par défaut à graver sur le label
 
 # --- Carte graduée ---
-card_tick_count = 5  # nombre de traits de la graduation, répartis sur les 180° du haut
+card_tick_count = 20 + 1  # nombre de traits de la graduation, répartis sur les 180° du haut
 card_tick_length = 5  # longueur des traits, dirigés vers le rivet
 card_digit_size = 5  # hauteur des chiffres gravés au bout intérieur des traits
 card_digit_gap = 1.5  # distance entre le bout intérieur des traits et les chiffres
