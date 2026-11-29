@@ -307,9 +307,9 @@ def shape_cover(sheet: BuildSheet) -> None:
     fillet(sheet.vertices().sort_by_distance(corner)[:1], v.fillet)
 
 
-def wrap_tab_hinge() -> tuple[tuple[float, float], tuple[float, float]]:
-    """Retourne les bouts de la charnière de la languette du rabat, sur la découpe."""
-    # La languette est au milieu du bord à 45° du panneau avant, sur sa longueur utile
+def wrap_tab_edge() -> tuple[tuple[float, float], tuple[float, float]]:
+    """Retourne les bouts de la languette du rabat, sur le bord à 45° du panneau avant."""
+    # La languette est au milieu du bord à 45°
     (x, y), (end_x, end_y) = window_bottom(), view_tip_end()
     length = hypot(end_x - x, end_y - y)
     ux, uy = (end_x - x) / length, (end_y - y) / length
@@ -317,16 +317,47 @@ def wrap_tab_hinge() -> tuple[tuple[float, float], tuple[float, float]]:
     return (x + near * ux, y + near * uy), (x + far * ux, y + far * uy)
 
 
+def wrap_tab_out() -> tuple[float, float]:
+    """Retourne la direction unitaire, perpendiculaire au bord à 45°, vers le vide."""
+    (x1, y1), (x2, y2) = wrap_tab_edge()
+    length = hypot(x2 - x1, y2 - y1)
+    return (y2 - y1) / length, -(x2 - x1) / length
+
+
+def wrap_tab_hinge() -> tuple[tuple[float, float], tuple[float, float]]:
+    """Retourne les bouts de la charnière de la languette du rabat, dans la fente."""
+    # La languette est logée dans la fente du bord : son mur est à l'épaisseur du carton
+    # derrière le bord, et la charnière est de `rayon + épaisseur` plus loin encore,
+    # l'arrondi du pli et le mur étant au-delà de la charnière
+    shift = v.bend_radius + v.cardboard_thickness
+    nx, ny = wrap_tab_out()
+    (x1, y1), (x2, y2) = wrap_tab_edge()
+    return (x1 - shift * nx, y1 - shift * ny), (x2 - shift * nx, y2 - shift * ny)
+
+
 def fold_wrap_tab(sheet: BuildSheet) -> None:
     """Ajoute au rabat une languette le long de la découpe à 45°, qui passe derrière."""
     thickness, radius = v.cardboard_thickness, v.bend_radius
     mid = wrap_plane()
     first, second = wrap_tab_hinge()
-    # Le rabat est prolongé du bout du rabat jusqu'à la charnière, un peu dans le rabat
-    tip = v.base_size / 2 - v.base_wrap_length + 1
+    # Le rabat est prolongé du bout du rabat jusqu'à la charnière, assez dans le rabat
+    # pour combler le congé de son coin bas. Sous la languette, le bord du prolongement
+    # descend à la verticale jusqu'au bas.
+    tip = v.base_size / 2 - v.base_wrap_length + v.fillet + 1
+    bottom = -v.base_size / 2
     with BuildSketch(mode=Mode.PRIVATE) as tab:
-        Polygon((tip, first[1]), first, second, (tip, second[1]), align=None)
+        Polygon(
+            (tip, first[1]),
+            first,
+            second,
+            (second[0], bottom),
+            (tip, bottom),
+            align=None,
+        )
     u.sketch_on(sheet, mid, tab.sketch)
+    # Le coin bas du prolongement est arrondi, comme les coins du bout du rabat
+    corner = cast("Vector", mid.from_local_coords((second[0], bottom)))
+    fillet(sheet.vertices().sort_by_distance(corner)[:1], v.fillet)
 
     # La charnière est le bord libre du prolongement, à 45° : la languette est pliée vers
     # l'arrière, et sa tête traverse le panneau arrière comme celle des autres languettes
@@ -409,6 +440,23 @@ def view_tip() -> Sketch:
             (x, y),
             (end_x - overshoot, end_y - overshoot),
             (end_x - overshoot, top),
+            align=None,
+        )
+    return sketch.sketch_local
+
+
+def wrap_tab_slot() -> Sketch:
+    """Construit la fente du bord à 45°, où se loge la languette du rabat."""
+    (x1, y1), (x2, y2) = wrap_tab_edge()
+    nx, ny = wrap_tab_out()
+    depth = v.cardboard_thickness
+    overshoot = 1  # dans le vide, pour que la fente débouche proprement sur le bord
+    with BuildSketch() as sketch:
+        Polygon(
+            (x1 + overshoot * nx, y1 + overshoot * ny),
+            (x2 + overshoot * nx, y2 + overshoot * ny),
+            (x2 - depth * nx, y2 - depth * ny),
+            (x1 - depth * nx, y1 - depth * ny),
             align=None,
         )
     return sketch.sketch_local
@@ -553,10 +601,13 @@ def base_sheet() -> tuple[Part, BuildSheet]:
             end_angle = base_view_angle - 180
             fillet(u.polar_vertices(sheet.vertices(), end_angle, view_radii()), v.fillet)
 
-            # Chanfrein horizontal de la pointe de la fenêtre au bord gauche, avec congés
+            # Bord à 45° sous la fenêtre, jusqu'au côté gauche, avec son congé, et la fente
+            # où se loge la languette du rabat
             with BuildSketch(mode=Mode.SUBTRACT):
                 insert(view_tip())
             fillet(u.point_vertices(sheet.vertices(), [view_tip_end()]), v.fillet)
+            with BuildSketch(mode=Mode.SUBTRACT):
+                insert(wrap_tab_slot())
 
             for x, edge_y, notch_height, width in strips():
                 # Le panneau avant est échancré pour abaisser la bande sous son bord

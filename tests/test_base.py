@@ -12,7 +12,9 @@ from kijuma.base import (
     cover_teeth_points,
     strips,
     window_bottom,
+    wrap_tab_edge,
     wrap_tab_hinge,
+    wrap_tab_out,
     wrap_wall_length,
 )
 
@@ -243,7 +245,7 @@ def test_wrap_has_disc_and_rivet_hole(body: Solid) -> None:
 
 
 def test_wrap_tip_has_two_rounded_corners(body: Solid) -> None:
-    """Les deux coins du bout du rabat sont arrondis, au rayon des angles."""
+    """Le coin haut du bout du rabat et le coin bas de la languette sont arrondis."""
     arcs = [
         e
         for e in body.edges()
@@ -256,7 +258,9 @@ def test_wrap_tip_has_two_rounded_corners(body: Solid) -> None:
     half = v.base_size / 2
     centers = sorted((e.arc_center.X, e.arc_center.Z) for e in arcs)
     tip = half - v.base_wrap_length + v.fillet
-    expected = [(tip, -half + v.fillet), (tip, v.base_wrap_height - half - v.fillet)]
+    # Le coin bas est celui du prolongement de la languette, qui descend à la verticale
+    low = wrap_tab_hinge()[1][0] + v.fillet
+    expected = [(low, -half + v.fillet), (tip, v.base_wrap_height - half - v.fillet)]
     assert len(centers) == len(expected)
     for center, target in zip(centers, sorted(expected), strict=True):
         assert center == pytest.approx(target, abs=TOLERANCE)
@@ -452,8 +456,39 @@ def test_view_edge_leaves_the_window_at_45_degrees_to_the_left_side(body: Solid)
     edge = edges[0]
     direction = edge.position_at(1) - edge.position_at(0)
     assert degrees(atan2(direction.Z, direction.X)) == pytest.approx(-135, abs=0.01)
-    # Il finit près du côté gauche du socle, où un congé le raccorde
-    assert pytest.approx(-v.base_size / 2, abs=v.fillet) == edge.position_at(1).X
+
+
+def test_wrap_cut_goes_down_vertically_from_the_tab_to_the_bottom(body: Solid) -> None:
+    """Sous la languette, le bord du rabat descend à la verticale jusqu'au congé du bas."""
+    x = wrap_tab_hinge()[1][0]
+    verticals = [
+        e
+        for e in body.edges()
+        if e.geom_type == GeomType.LINE
+        and pytest.approx(wrap_outer_y(), abs=TOLERANCE) == e.center().Y
+        and abs(e.position_at(0).X - x) < TOLERANCE
+        and abs(e.position_at(1).X - x) < TOLERANCE
+        and min(e.position_at(0).Z, e.position_at(1).Z)
+        == pytest.approx(-v.base_size / 2 + v.fillet)
+    ]
+    assert verticals, "bord vertical du rabat introuvable jusqu'au bas du socle"
+
+
+def test_cut_has_a_slot_for_the_wrap_tab(body: Solid) -> None:
+    """Le bord à 45° a une fente, aussi large que la languette, profonde d'un carton."""
+    (x1, z1), _ = wrap_tab_edge()
+    nx, nz = wrap_tab_out()
+    depth = v.cardboard_thickness
+    # Le fond de la fente est à l'épaisseur du carton derrière le bord, de la largeur de
+    # la languette
+    bottoms = [
+        e
+        for e in body.edges()
+        if e.geom_type == GeomType.LINE
+        and abs(e.length - v.base_wrap_tab_width) < TOLERANCE
+        and abs((e.center().X - x1) * nx + (e.center().Z - z1) * nz + depth) < TOLERANCE
+    ]
+    assert bottoms, "fond de la fente introuvable"
 
 
 def test_base_has_a_single_strip() -> None:

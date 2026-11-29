@@ -11,6 +11,7 @@ base_support_angle = 180  # angle du pli du support par rapport au panneau arri�
 base_cover_angle = 180  # angle du pli du volet par rapport au panneau avant (180° = replié)
 base_wrap_angle = 180  # angle total des 2 plis du rabat (180° : replié, 0° : à plat)
 participants_amount = 25  # nombre de participants sur la carte, d'où un trait de plus
+proposal_text_content = "Proposition"  # Contenu du texte par défaut à graver sur le label
 
 # === Global ===
 
@@ -126,7 +127,6 @@ rivet_head = 8, 1  # diamètre et épaisseur de la tête du rivet
 
 proposal_font_size = 12  # taille du texte du label
 proposal_size = 150, 53  # largeur et hauteur du papier du label
-proposal_text_content = "Proposition"  # Contenu du texte par défaut à graver sur le label
 
 # --- Carte graduée ---
 card_tick_length = 5  # longueur des traits, dirigés vers le rivet
