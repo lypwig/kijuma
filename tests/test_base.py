@@ -246,8 +246,8 @@ def test_wrap_tip_has_two_rounded_corners(body: Solid) -> None:
         assert center == pytest.approx(target, abs=TOLERANCE)
 
 
-def test_wrap_has_four_rounded_slots(body: Solid) -> None:
-    """Le rabat a deux fentes horizontales sous le rivet et une verticale de chaque côté."""
+def test_wrap_has_three_rounded_slots(body: Solid) -> None:
+    """Le rabat a une fente circulaire autour du rivet et une verticale de chaque côté."""
     radius = v.base_wrap_slot_width / 2
     arcs = [
         e
@@ -258,14 +258,15 @@ def test_wrap_has_four_rounded_slots(body: Solid) -> None:
     ]
     half = v.base_size / 2
     side_margin, bottom_margin = v.base_wrap_slot_margin
-    reach_h = v.base_wrap_slot_h_length / 2 - radius
     reach_v = v.base_wrap_slot_v_length / 2 - radius
     middle = -half + bottom_margin + v.base_wrap_slot_v_length / 2
     sides = half - side_margin, half - v.base_wrap_length + side_margin
     # Chaque fente a deux bouts arrondis, centrés à `radius` de ses extrémités
-    drops = [-v.base_wrap_slot_drop - i * v.base_wrap_slot_step for i in range(2)]
+    # Ceux de la fente circulaire sont aux deux bouts de son arc, symétriques
+    ring = v.base_wrap_slot_arc_diam / 2
+    ends = 90 - v.base_wrap_slot_arc_angle / 2, 90 + v.base_wrap_slot_arc_angle / 2
     expected: list[tuple[float, float]] = [
-        (x, y) for y in drops for x in (-reach_h, reach_h)
+        (ring * cos(radians(a)), ring * sin(radians(a))) for a in ends
     ]
     expected += [(x, middle + s * reach_v) for x in sides for s in (-1, 1)]
     centers = sorted((e.arc_center.X, e.arc_center.Z) for e in arcs)
@@ -292,14 +293,14 @@ def test_wrap_unfolds_to_its_angle(open_wrap: Solid) -> None:
     ]
     assert len(holes) == 2  # noqa: PLR2004
     assert pytest.approx(center, abs=0.1) == holes[0].arc_center.X
-    # Les fentes aussi : 4 fentes de 2 bouts arrondis, sur chacune des 2 faces
+    # Les fentes aussi : 3 fentes de 2 bouts arrondis, sur chacune des 2 faces
     slot_ends = [
         e
         for e in open_wrap.edges()
         if e.geom_type == GeomType.CIRCLE
         and v.base_wrap_slot_width / 2 == pytest.approx(e.radius)
     ]
-    assert len(slot_ends) == 16  # noqa: PLR2004
+    assert len(slot_ends) == 12  # noqa: PLR2004
 
 
 def test_cover_left_side_goes_down_at_45_degrees(body: Solid) -> None:

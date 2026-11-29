@@ -249,9 +249,14 @@ def fold_wrap(sheet: BuildSheet) -> None:
     fillet(tip.vertices(), v.fillet)
 
 
-def wrap_slot_drops() -> list[float]:
-    """Retourne la hauteur (z) des 2 fentes horizontales du rabat, sous le rivet."""
-    return [-v.base_wrap_slot_drop - i * v.base_wrap_slot_step for i in range(2)]
+def wrap_slot_arc() -> Edge:
+    """Retourne l'axe de la fente circulaire du rabat : un arc centré vers le haut."""
+    angle = v.base_wrap_slot_arc_angle
+    return Edge.make_circle(
+        v.base_wrap_slot_arc_diam / 2,
+        start_angle=90 - angle / 2,
+        end_angle=90 + angle / 2,
+    )
 
 
 def shape_wrap(sheet: BuildSheet) -> None:
@@ -265,13 +270,11 @@ def shape_wrap(sheet: BuildSheet) -> None:
     # `bottom_margin` de son bas
     sides = half - side_margin, half - v.base_wrap_length + side_margin
     middle = -half + bottom_margin + v.base_wrap_slot_v_length / 2
-    drops = wrap_slot_drops()
     with BuildSketch(mode=Mode.PRIVATE) as disc:
         Circle(u.disc_radius)
     with BuildSketch(mode=Mode.PRIVATE) as holes:
         Circle(v.rivet_head_hole / 2)
-        with Locations(*[(0, y) for y in drops]):
-            SlotOverall(v.base_wrap_slot_h_length, v.base_wrap_slot_width)
+        SlotCurve(wrap_slot_arc(), v.base_wrap_slot_width)
         with Locations(*[(x, middle) for x in sides]):
             SlotOverall(v.base_wrap_slot_v_length, v.base_wrap_slot_width, rotation=90)
     u.sketch_on(sheet, mid, disc.sketch)

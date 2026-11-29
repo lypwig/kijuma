@@ -6,19 +6,14 @@ from build123d import *
 
 from . import utils as u
 from . import values as v
-from .base import wrap_fold, wrap_slot_drops
-
-
-def card_centers_gap() -> float:
-    """Retourne l'écart entre les centres des bouts : du rivet à la fente du bas."""
-    return -min(wrap_slot_drops())
+from .base import wrap_fold
 
 
 def card_outline() -> Face:
     """Construit le contour de la carte, debout, centré sur l'origine."""
     diameter = 2 * u.disc_radius
     with BuildSketch() as sketch:
-        SlotOverall(card_centers_gap() + diameter, diameter, rotation=90)
+        SlotOverall(v.card_centers_gap + diameter, diameter, rotation=90)
     return sketch.sketch.face()
 
 
@@ -31,7 +26,7 @@ def tick_angles() -> list[float]:
 def tick_ends(angle: float) -> tuple[tuple[float, float], ...]:
     """Retourne les bouts, intérieur puis extérieur, du trait radial à `angle` degrés."""
     # Les traits rayonnent depuis le rivet, centre du bout du haut de la carte
-    center = 0, card_centers_gap() / 2
+    center = 0, v.card_centers_gap / 2
     outer = u.disc_radius - v.card_tick_margin
     radius = outer - v.card_tick_length, outer
     return tuple(
@@ -54,7 +49,7 @@ def card_location() -> Location:
     celui-ci est ouvert.
     """
     wrap_front = u.cover_offset + u.min_gap + v.cardboard_thickness
-    folded = Location((0, -wrap_front, -card_centers_gap() / 2))
+    folded = Location((0, -wrap_front, -v.card_centers_gap / 2))
     return wrap_fold() * folded
 
 

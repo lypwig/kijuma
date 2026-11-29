@@ -6,7 +6,7 @@ from build123d import *
 from kijuma import utils as u
 from kijuma import values as v
 from kijuma.base import base
-from kijuma.card import card, card_centers_gap, card_outline, card_ticks
+from kijuma.card import card, card_outline, card_ticks
 from kijuma.label import proposal
 
 
@@ -25,14 +25,7 @@ def test_card_is_a_slot_as_wide_as_the_dials_disc() -> None:
     """La carte est un rectangle aux bouts arrondis, de la largeur du disque des cadrans."""
     size = card_outline().bounding_box().size
     assert pytest.approx(2 * u.disc_radius) == size.X
-    assert pytest.approx(card_centers_gap() + 2 * u.disc_radius) == size.Y
-
-
-def test_card_centers_reach_lowest_slot() -> None:
-    """Les centres des bouts sont du rivet à la fente horizontale du bas du rabat."""
-    assert card_centers_gap() == pytest.approx(
-        v.base_wrap_slot_drop + v.base_wrap_slot_step,
-    )
+    assert pytest.approx(v.card_centers_gap + 2 * u.disc_radius) == size.Y
 
 
 @pytest.mark.usefixtures("folded")
@@ -67,7 +60,7 @@ def test_ticks_are_radial_on_the_upper_half() -> None:
     """La graduation est faite de traits radiaux, depuis le rivet, sur les 180° du haut."""
     ticks = card_ticks()
     assert len(ticks) == v.card_tick_count
-    center = Vector(0, card_centers_gap() / 2)
+    center = Vector(0, v.card_centers_gap / 2)
     for tick in ticks:
         inner, outer = sorted(
             (tick.position_at(0), tick.position_at(1)),

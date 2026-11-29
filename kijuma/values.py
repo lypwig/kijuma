@@ -77,9 +77,8 @@ base_cover_teeth_depth = 0.75  # profondeur des dents de l'arc du disque
 base_wrap_height = base_size / 2  # hauteur du rabat
 base_wrap_length = 180  # longueur du rabat replié sur la face avant, après la tranche
 base_wrap_slot_width = 2  # largeur des fentes du rabat, aux bouts arrondis
-base_wrap_slot_drop = 20  # distance de la 1re fente horizontale sous le rivet
-base_wrap_slot_step = 20  # écart entre les 2 fentes horizontales
-base_wrap_slot_h_length = 110  # longueur des fentes horizontales, centrées sur le rivet
+base_wrap_slot_arc_diam = 60  # diamètre de la fente circulaire autour du rivet
+base_wrap_slot_arc_angle = 200  # angle de la fente circulaire, centrée vers le haut
 base_wrap_slot_margin = 25, 20  # distance des fentes verticales aux côtés et au bas
 base_wrap_slot_v_length = 35  # longueur des fentes verticales
 
@@ -124,6 +123,7 @@ proposal_size = 180, 30  # largeur et hauteur du papier du label
 proposal_text_content = "Proposition"  # Contenu du texte par défaut à graver sur le label
 
 # --- Carte graduée ---
+card_centers_gap = 40  # écart entre les centres des bouts du rivet au centre du bout du bas
 card_tick_count = 5  # nombre de traits de la graduation, répartis sur les 180° du haut
 card_tick_length = 5  # longueur des traits, dirigés vers le rivet
 card_tick_margin = 3  # distance entre le bout extérieur des traits et le bord de la carte
