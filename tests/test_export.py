@@ -18,6 +18,7 @@ from kijuma.export import (
     paper_pieces,
     parse_participants,
     parse_proposals,
+    parse_size,
     sheet_path,
 )
 from kijuma.nest import Placement, nest
@@ -183,3 +184,29 @@ def test_main_writes_one_file_per_sheet(
     main([str(tmp_path), "--paper", "--cards", "5,8"])
     names = sorted(f.name for f in tmp_path.iterdir())
     assert names == ["papier-1.svg", "papier-2.svg", "papier-3.svg"]
+
+
+def test_parse_size_reads_length_and_width() -> None:
+    """La taille s'écrit LONGUEURxLARGEUR, et un texte vide laisse la configuration."""
+    assert parse_size("1000x700") == (1000, 700)
+    assert parse_size(" 29.7X21 ") == (29.7, 21)
+    assert parse_size("") is None
+
+
+@pytest.mark.parametrize("text", ["1000", "ax5", "10x", "0x5", "-3x4", "1x2x3"])
+def test_parse_size_rejects_invalid_text(text: str) -> None:
+    """Un texte qui n'est pas deux dimensions positives est refusé."""
+    with pytest.raises(ValueError, match="taille"):
+        parse_size(text)
+
+
+def test_main_paper_size_option_overrides_the_sheet(tmp_path: Path) -> None:
+    """Avec `--paper-size`, la feuille de papier a cette taille, pas celle de la config."""
+    main([str(tmp_path), "--paper", "--paper-size", "160x80", "--cards", "5,8"])
+    assert len(list(tmp_path.iterdir())) == 3  # noqa: PLR2004
+
+
+def test_main_size_option_rejects_a_bad_size(tmp_path: Path) -> None:
+    """Une taille invalide fait échouer la commande avec une erreur d'usage."""
+    with pytest.raises(SystemExit):
+        main([str(tmp_path), "--paper", "--paper-size", "grande"])

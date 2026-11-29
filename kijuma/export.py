@@ -193,6 +193,25 @@ def setup_logging() -> None:
     package.setLevel(logging.INFO)
 
 
+def parse_size(text: str) -> tuple[float, float] | None:
+    """
+    Retourne la taille (longueur, largeur) d'un texte comme "1000x700", ou `None` si vide.
+
+    Lève ValueError si le texte n'est pas fait de deux dimensions positives.
+    """
+    if not text.strip():
+        return None
+    length, _, width = text.lower().partition("x")
+    try:
+        size = float(length), float(width)
+    except ValueError:
+        size = 0, 0
+    if not all(side > 0 for side in size):
+        msg = f"taille de feuille invalide : {text!r} (attendu : LONGUEURxLARGEUR, en mm)"
+        raise ValueError(msg)
+    return size
+
+
 def sheet_path(path: Path, index: int, count: int) -> Path:
     """Retourne le fichier de la feuille `index` (de 0) parmi `count` : `path` si seule."""
     return path if count == 1 else path.with_stem(f"{path.stem}-{index + 1}")
@@ -207,9 +226,10 @@ def write_sheets(sheets: list[list[Placement]], path: Path) -> list[Path]:
     return paths
 
 
-def export_cardboard(path: Path) -> list[Path]:
+def export_cardboard(path: Path, size: tuple[float, float] | None = None) -> list[Path]:
     """Range les patrons du socle et des cadrans sur des feuilles de carton, et écrit."""
-    sheets = nest(flat_pieces())
+    size = size or c.export_cardboard_sheet_size
+    sheets = nest(flat_pieces(), sheet=size)
     paths = write_sheets(sheets, path)
     for placements in sheets:
         used = max(p.placed().outline.bounding_box().max.X for p in placements)
@@ -217,7 +237,7 @@ def export_cardboard(path: Path) -> list[Path]:
         logger.info("%d pièces, longueur utilisée %.0f mm", len(placements), used)
         logger.info(
             "Taux d'utilisation : %.0f %%",
-            100 * area / (used * c.export_cardboard_sheet_size[1]),
+            100 * area / (used * size[1]),
         )
     return paths
 
@@ -226,9 +246,10 @@ def export_paper(
     path: Path,
     proposals: list[str] | None = None,
     cards: list[int] | None = None,
+    size: tuple[float, float] | None = None,
 ) -> list[Path]:
     """Range les labels et les cartes graduées sur des feuilles de papier, et les écrit."""
-    sheets = nest(paper_pieces(proposals, cards), sheet=c.export_paper_sheet_size)
+    sheets = nest(paper_pieces(proposals, cards), sheet=size or c.export_paper_sheet_size)
     return write_sheets(sheets, path)
 
 
@@ -257,21 +278,32 @@ def main(argv: list[str] | None = None) -> None:
         'en plage avec un tiret, comme "5,10-12,25" '
         "(remplace `participants_amount`)",
     )
+    for name, key in (("cardboard", "carton"), ("paper", "papier")):
+        parser.add_argument(
+            f"--{name}-size",
+            default="",
+            metavar="LxL",
+            help=f"longueur et largeur des feuilles de {key} en mm, comme 1000x700 "
+            f"(remplace `export_{name}_sheet_size`)",
+        )
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--cardboard", action="store_true", help="n'exporter que le carton")
     group.add_argument("--paper", action="store_true", help="n'exporter que le papier")
     args = parser.parse_args(argv)
     try:
         cards = parse_participants(args.cards)
+        cardboard_size = parse_size(args.cardboard_size)
+        paper_size = parse_size(args.paper_size)
     except ValueError as error:
         parser.error(str(error))
 
     setup_logging()
     args.folder.mkdir(parents=True, exist_ok=True)
     if not args.paper:
-        export_cardboard(args.folder / CARDBOARD_FILE)
+        export_cardboard(args.folder / CARDBOARD_FILE, cardboard_size)
     if not args.cardboard:
-        export_paper(args.folder / PAPER_FILE, parse_proposals(args.proposals), cards)
+        proposals = parse_proposals(args.proposals)
+        export_paper(args.folder / PAPER_FILE, proposals, cards, paper_size)
 
 
 if __name__ == "__main__":
