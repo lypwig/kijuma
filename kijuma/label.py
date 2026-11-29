@@ -1,6 +1,7 @@
 """Le label de la proposition, en papier fin, tenu par les fentes verticales du rabat."""
 
 from build123d import *
+from HersheyFonts import HersheyFonts
 
 from . import utils as u
 from . import values as v
@@ -21,11 +22,38 @@ def label_outline() -> Face:
     return sketch.sketch.face()
 
 
-def label_text() -> ShapeList[Wire]:
-    """Construit les contours du texte du label, centré sur l'origine."""
-    with BuildSketch() as sketch:
-        Text(v.proposal_text_content, v.proposal_font_size, font=v.proposal_font)
-    return sketch.sketch.wires()
+def label_text() -> list[Wire]:
+    """Construit les traits du texte du label, d'une seule ligne, centrés sur l'origine."""
+    font = HersheyFonts()
+    font.load_default_font(v.proposal_font)
+    font.normalize_rendering(v.proposal_font_size)
+    # La police donne des segments : on enchaîne ceux qui se suivent en un seul trait
+    strokes: list[list[tuple[float, float]]] = []
+    for start, end in font.lines_for_text(v.proposal_text_content):
+        if strokes and strokes[-1][-1] == start:
+            strokes[-1].append(end)
+        else:
+            strokes.append([start, end])
+    points = [p for stroke in strokes for p in stroke]
+    xs, ys = [p[0] for p in points], [p[1] for p in points]
+    center = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+    return [
+        Wire.make_polygon(
+            [Vector(x - center[0], y - center[1]) for x, y in stroke],
+            close=False,
+        )
+        for stroke in strokes
+    ]
+
+
+def stroke_face(stroke: Wire) -> Face:
+    """Épaissit un trait à la largeur de la gravure, bouts arrondis, sans le remplir."""
+    half = v.proposal_stroke_width / 2
+    face = Face(stroke.offset_2d(half, kind=Kind.ARC))
+    # Un trait fermé (le « o ») devient un anneau : on retire l'intérieur
+    if stroke.is_closed:
+        return (face - Face(stroke.offset_2d(-half, kind=Kind.ARC))).face()
+    return face
 
 
 def label_location() -> Location:
@@ -59,10 +87,12 @@ def proposal() -> Compound:
     paper.label = v.proposal_sheet[0]
     paper.color = Color(*v.proposal_sheet[1])
 
-    # Le texte est lu depuis l'avant
+    # Le texte est lu depuis l'avant, tracé d'un trait
     with BuildPart() as text_builder:
         with BuildSketch(Plane.XZ.offset(v.paper_thickness)):
-            Text(v.proposal_text_content, v.proposal_font_size, font=v.proposal_font)
+            # Chaque trait est épaissi à la largeur de la gravure, bouts arrondis
+            for stroke in label_text():
+                insert(stroke_face(stroke))
         extrude(amount=v.paper_thickness / 10)
     text = text_builder.part
     text.label = v.proposal_text[0]

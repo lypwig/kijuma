@@ -5,7 +5,7 @@ from build123d import *
 
 from kijuma import values as v
 from kijuma.base import base
-from kijuma.label import label_outline, label_text, proposal
+from kijuma.label import label_outline, label_text, proposal, stroke_face
 
 
 def paper_part() -> Solid:
@@ -66,3 +66,11 @@ def test_label_stays_on_wrap(paper: Solid) -> None:
     box = paper.bounding_box()
     assert v.base_size / 2 - v.base_wrap_length <= box.min.X
     assert v.base_size / 2 >= box.max.X
+
+
+def test_closed_letters_are_not_filled() -> None:
+    """Un trait fermé, comme le « o », reste un anneau, au lieu d'être rempli."""
+    closed = [s for s in label_text() if s.is_closed]
+    assert closed
+    for stroke in closed:
+        assert len(stroke_face(stroke).inner_wires()) == 1

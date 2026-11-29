@@ -119,15 +119,16 @@ rivet_head_hole = rivet_head[0] + 1  # diamètre du trou du rabat, pour la tête
 
 # === Label ===
 
-proposal_font = "Arial"  # police du texte du label, qui doit être installée
+proposal_font = "futural"  # police Hershey du texte du label, à un seul trait
 proposal_font_size = 12  # taille du texte du label
+proposal_stroke_width = 0.4  # largeur du trait du texte dans le modèle 3D
 proposal_size = 150, 53  # largeur et hauteur du papier du label
 proposal_text_content = "Proposition"  # Contenu du texte par défaut à graver sur le label
 
 # --- Carte graduée ---
 card_tick_count = 5  # nombre de traits de la graduation, répartis sur les 180° du haut
 card_tick_length = 5  # longueur des traits, dirigés vers le rivet
-card_tick_margin = 1  # distance entre le bout extérieur des traits et le bord de la carte
+card_tick_margin = 0  # distance entre le bout extérieur des traits et le bord de la carte
 
 # === Export SVG ===
 
