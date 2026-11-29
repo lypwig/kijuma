@@ -1,5 +1,6 @@
 """Vérifie la carte graduée, en papier fin, plaquée contre le rabat."""
 
+from itertools import pairwise
 from math import atan2, degrees, pi, radians
 
 import pytest
@@ -8,7 +9,14 @@ from build123d import *
 from kijuma import utils as u
 from kijuma import values as v
 from kijuma.base import base
-from kijuma.card import card, card_digits, card_outline, card_ticks
+from kijuma.card import (
+    card,
+    card_digits,
+    card_outline,
+    card_ticks,
+    digit_groups,
+    digit_step,
+)
 from kijuma.label import proposal
 
 
@@ -124,3 +132,25 @@ def test_digits_are_read_from_left_to_right() -> None:
     first = Compound(digits[:1]).center()
     last = Compound(digits[-1:]).center()
     assert first.X > 0 > last.X
+
+
+@pytest.mark.parametrize(
+    ("count", "step", "shown"),
+    [(5, 1, 5), (20, 1, 20), (21, 2, 11), (41, 2, 21)],
+)
+def test_one_digit_in_two_when_ticks_are_many(
+    monkeypatch: pytest.MonkeyPatch,
+    count: int,
+    step: int,
+    shown: int,
+) -> None:
+    """Dès 21 traits, un chiffre sur 2 est gravé, le 0 compris, sans chevauchement."""
+    monkeypatch.setattr(v, "card_tick_count", count)
+    monkeypatch.setattr(v, "card_digit_step_from", 21)
+    assert digit_step() == step
+    groups = digit_groups()
+    assert len(groups) == shown
+    assert len(card_ticks()) == count
+    # Les traits de deux chiffres voisins ne se touchent pas, même avec 41 traits
+    for a, b in pairwise(groups):
+        assert Compound(a).distance_to(Compound(b)) > v.line_width

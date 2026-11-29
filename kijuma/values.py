@@ -4,7 +4,7 @@ Liste des valeurs utilisées dans le projet.
 Unités exprimées en mm, sauf si indiqué.
 """
 
-# === Interaction ===
+# === Rendu 3D ===
 
 animated_dial = 1  # numéro du cadran à animer, de 1 à len(dials)
 base_support_angle = 180  # angle du pli du support par rapport au panneau arrière
@@ -130,10 +130,11 @@ proposal_size = 150, 53  # largeur et hauteur du papier du label
 proposal_text_content = "Proposition"  # Contenu du texte par défaut à graver sur le label
 
 # --- Carte graduée ---
-card_tick_count = 20 + 1  # nombre de traits de la graduation, répartis sur les 180° du haut
+card_tick_count = 40 + 1  # nombre de traits de la graduation, répartis sur les 180° du haut
 card_tick_length = 5  # longueur des traits, dirigés vers le rivet
-card_digit_size = 5  # hauteur des chiffres gravés au bout intérieur des traits
+card_digit_size = 4.5  # hauteur des chiffres gravés au bout intérieur des traits
 card_digit_gap = 1.5  # distance entre le bout intérieur des traits et les chiffres
+card_digit_step_from = 21 + 1  # nombre de traits dès lequel un seul chiffre sur 2 est gravé
 card_tick_margin = 0  # distance entre le bout extérieur des traits et le bord de la carte
 
 # === Export SVG ===

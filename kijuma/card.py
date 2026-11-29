@@ -52,24 +52,44 @@ def card_ticks() -> list[Wire]:
     return [Wire([Edge.make_line(*tick_ends(angle))]) for angle in tick_angles()]
 
 
-def card_digits() -> list[Wire]:
-    """
-    Construit les chiffres de la graduation, à graver, placés comme le contour.
+def digit_step() -> int:
+    """Retourne l'écart entre deux chiffres gravés : 2 quand les traits sont nombreux."""
+    return 2 if v.card_tick_count >= v.card_digit_step_from else 1
 
-    Chacun est au bout intérieur de son trait, centré dans son axe, à l'endroit. Ils
-    se lisent de gauche à droite : 0 au bout du trait de gauche, jusqu'au dernier à droite.
+
+def digit_groups() -> list[list[Wire]]:
+    """
+    Construit les traits de chaque chiffre gravé, de la droite vers la gauche.
+
+    Chacun est au bout intérieur de son trait, centré dans son axe, à l'endroit. Quand
+    les traits sont nombreux, un chiffre sur 2 est gravé, en commençant par le 0.
     """
     inner = u.disc_radius - v.card_tick_margin - v.card_tick_length
     radius = inner - v.card_digit_gap - v.card_digit_size / 2
     count = v.card_tick_count
-    digits = []
+    groups = []
     for i, angle in enumerate(tick_angles()):
+        number = count - 1 - i
+        if number % digit_step():
+            continue
         place = Location((radius * cos(radians(angle)), radius * sin(radians(angle))))
-        digits += [
-            stroke.moved(place)
-            for stroke in text_strokes(str(count - 1 - i), v.card_digit_size)
-        ]
-    return digits
+        groups.append(
+            [
+                stroke.moved(place)
+                for stroke in text_strokes(str(number), v.card_digit_size)
+            ],
+        )
+    return groups
+
+
+def card_digits() -> list[Wire]:
+    """
+    Construit les chiffres de la graduation, à graver, placés comme le contour.
+
+    Ils se lisent de gauche à droite : 0 au bout du trait de gauche, jusqu'au dernier à
+    droite.
+    """
+    return [stroke for group in digit_groups() for stroke in group]
 
 
 def card_location() -> Location:
