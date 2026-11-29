@@ -79,7 +79,7 @@ base_cover_height = base_size / 2  # hauteur du volet
 base_cover_length = base_size / 2  # longueur du volet, depuis le bord droit du panneau
 base_cover_disc_diam = 91  # diamètre du disque du volet, centré sur le rivet
 notch_count = 120  # nombre de crans sur 180°, ceux des dents du disque et des cadrans
-base_cover_teeth_depth = 0.75  # profondeur des dents de l'arc du disque
+teeth_depth = 0.5  # profondeur des dents, du disque du volet et des languettes des cadrans
 
 # --- Rabat (contourne la tranche droite, recouvre le volet) ---
 base_wrap_height = base_size / 2  # hauteur du rabat
@@ -113,7 +113,6 @@ dial_stop_loc = 5  # position de la butée depuis l'extérieur du cadran
 dial_flap_depth = 0.6  # hauteur de la languette pliée vers l'avant, depuis le cadran
 dial_flap_fold = 5  # longueur du bout de la languette rabattu vers le centre
 dial_flap_gap = 0.3  # retrait de la pliure à chaque bout, pour éviter tout chevauchement
-dial_flap_teeth_depth = 0.75  # profondeur des dents du bout de la languette intérieure
 
 # === Fixations ===
 

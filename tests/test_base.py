@@ -426,7 +426,7 @@ def test_cover_disc_arc_has_teeth(body: Solid) -> None:
     outer_y = -(2 * v.bend_radius + v.cardboard_thickness)  # face avant du volet
     radius, step = v.base_cover_disc_diam / 2, radians(u.notch_step)
     # Un côté de dent relie un sommet, sur le cercle, au creux à mi-pas, plus profond
-    deep = radius - v.base_cover_teeth_depth
+    deep = radius - v.teeth_depth
     side = hypot(radius - deep * cos(step / 2), deep * sin(step / 2))
     sides = [
         e

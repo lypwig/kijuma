@@ -400,7 +400,7 @@ def cover_teeth_span() -> tuple[float, float]:
 
 def cover_teeth_points() -> list[tuple[float, float]]:
     """Retourne les points (angle en °, profondeur) du zigzag des dents le long de l'arc."""
-    step, depth = u.notch_step, v.base_cover_teeth_depth
+    step, depth = u.notch_step, v.teeth_depth
     start, end = cover_teeth_span()
     # Dents au pas exact, sommets sur les multiples du pas, creux à mi-pas : ainsi le
     # motif ne dépend pas du diamètre. Seules les dents entières sont gardées, ce qui

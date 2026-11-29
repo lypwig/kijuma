@@ -114,5 +114,5 @@ def test_flap_teeth_fit_into_the_cover_disc_teeth(index: int) -> None:
         notch = degrees(mid + atan2(x, radius)) / u.notch_step
         assert notch % 1 == pytest.approx(0.5, abs=1e-6)
     for x in valleys:
-        notch = degrees(mid + atan2(x, radius + v.dial_flap_teeth_depth)) / u.notch_step
+        notch = degrees(mid + atan2(x, radius + v.teeth_depth)) / u.notch_step
         assert notch == pytest.approx(round(notch), abs=1e-6)

@@ -97,7 +97,7 @@ def flap_teeth_points(start: float, end: float, depth: float) -> list[tuple[floa
     _, reach = flap_span(depth)
     radius = hinge - reach
     width = 2 * radius * tan(half)
-    tooth = v.dial_flap_teeth_depth
+    tooth = v.teeth_depth
     # Les dents s'emboîtent dans celles du disque du volet, dont les sommets sont sur les
     # crans : les sommets du bout sont entre deux crans, et ses creux sur les crans. Une
     # dent est à l'abscisse `distance * tan(angle - direction médiane)`, la distance étant
