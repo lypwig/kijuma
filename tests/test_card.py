@@ -42,7 +42,7 @@ def notch_edges(shape: Face | Solid) -> list[Edge]:
 
 @pytest.fixture
 def folded(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Écrit un rabat replié dans les valeurs."""
+    """Écrit un rabat replié dans la configuration."""
     monkeypatch.setattr(c, "base_wrap_angle", 180)
 
 
@@ -200,7 +200,7 @@ def test_digits_are_engraved_inside_the_card_at_the_inner_end_of_ticks() -> None
 
 
 def test_digits_are_read_from_left_to_right() -> None:
-    """Le dernier chiffre est à droite, et le 0 à gauche, au bout du trait de gauche."""
+    """Le premier chiffre gravé, le maximum, est à droite, et le dernier, le 0, à gauche."""
     digits = card_digits()
     first = Compound(digits[:1]).center()
     last = Compound(digits[-1:]).center()

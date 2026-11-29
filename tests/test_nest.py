@@ -1,0 +1,47 @@
+"""Vérifie les outils de calcul du rangement des pièces."""
+
+import numpy as np
+import pytest
+
+from kijuma.nest import Spectrum, convolve, fast_length
+
+
+def is_smooth(n: int) -> bool:
+    """Retourne si les seuls facteurs premiers de `n` sont 2, 3 et 5."""
+    for factor in (2, 3, 5):
+        while n % factor == 0:
+            n //= factor
+    return n == 1
+
+
+@pytest.mark.parametrize("length", [1, 2, 7, 97, 211, 1009, 2999])
+def test_fast_length_is_the_smallest_smooth_size(length: int) -> None:
+    """La taille rapide est la plus petite, d'au moins `length`, aux facteurs 2, 3 et 5."""
+    size = fast_length(length)
+    assert size >= length
+    assert is_smooth(size)
+    assert not any(is_smooth(n) for n in range(length, size))
+
+
+def test_convolve_matches_the_direct_computation() -> None:
+    """La convolution par transformée de Fourier égale le calcul direct."""
+    rng = np.random.default_rng(0)
+    first, second = rng.random((7, 11)), rng.random((3, 4))
+    direct = np.zeros((9, 14))
+    for row, column in np.ndindex(second.shape):
+        direct[row : row + 7, column : column + 11] += first * second[row, column]
+    assert convolve(first, second) == pytest.approx(direct)
+
+
+def test_spectrum_counts_overlapping_pixels_at_every_position() -> None:
+    """Le spectre donne, à chaque position, le nombre exact de pixels superposés."""
+    rng = np.random.default_rng(1)
+    taken = np.zeros((20, 30), dtype=bool)
+    taken[:, :12] = rng.integers(0, 2, (20, 12)).astype(bool)
+    piece = rng.integers(0, 2, (5, 6)).astype(bool)
+    counts = Spectrum.of(taken, 6).overlaps(piece)
+    # La grille est coupée à 12 + 6 colonnes : la dernière colonne occupée, plus la portée
+    assert counts.shape == (16, 18 - 6 + 1)
+    for row, column in np.ndindex(counts.shape):
+        window = taken[row : row + 5, column : column + 6]
+        assert counts[row, column] == pytest.approx(np.sum(window & piece), abs=1e-6)

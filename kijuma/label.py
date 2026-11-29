@@ -26,7 +26,7 @@ def label_text(text: str | None = None) -> list[Wire]:
     """
     Construit les traits du texte du label, d'une seule ligne, centrés sur l'origine.
 
-    Sans `text`, c'est le texte défini dans les valeurs.
+    Sans `text`, c'est `proposal_text_content`.
     """
     return text_strokes(
         c.proposal_text_content if text is None else text,

@@ -206,7 +206,7 @@ def dial_sheet(
     flap_extra: float = 0,
 ) -> tuple[Part, BuildSheet]:
     """
-    Construit la tôle du cadran, côté +Y et .
+    Construit la tôle du cadran, côté +Y.
 
     Retourne la pièce épaissie et la tôle de référence, que l'on peut déplier.
     """

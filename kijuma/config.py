@@ -112,7 +112,7 @@ rivet_head = 8, 1  # diamètre et épaisseur de la tête du rivet
 
 # === Papier de proposition ===
 
-proposal_size = 150, 53  # largeur et hauteur du papier de la proposaition
+proposal_size = 150, 53  # largeur et hauteur du papier de la proposition
 proposal_text_size = 12  # taille du texte de la proposition
 
 # === Carte graduée ===
@@ -127,7 +127,7 @@ card_tick_margin = 0  # distance entre le bout extérieur des traits et le bord 
 
 # --- Feuille de carton ---
 export_cardboard_sheet_size = (1000, 700)  # longueur et largeur de la feuille de carton
-export_paper_sheet_size = (420, 297)  # longueur et largeur de la feuille de papier
+export_paper_sheet_size = (700, 500)  # longueur et largeur de la feuille de papier
 export_margin = 5  # marge entre les pièces et le bord de la feuille, et autour du cadre
 export_gap = 4  # écart minimal entre deux pièces
 

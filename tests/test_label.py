@@ -57,8 +57,8 @@ def test_label_follows_open_wrap(monkeypatch: pytest.MonkeyPatch, angle: float) 
     monkeypatch.setattr(c, "base_wrap_angle", angle)
     paper = paper_part()
     assert not paper.intersect(base())
-    # Contre le rabat : à l'épaisseur de la carte près
-    assert paper.distance_to(base()) < c.paper_thickness + c.paper_thickness
+    # Contre le rabat : à l'épaisseur de la carte graduée et du label près
+    assert paper.distance_to(base()) < 2 * c.paper_thickness
 
 
 def test_label_stays_on_wrap(paper: Solid) -> None:

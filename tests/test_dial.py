@@ -20,6 +20,7 @@ from kijuma.dial import (
 )
 
 AREA_TOLERANCE = 1e-3  # mm²
+TOLERANCE = 0.01  # mm
 
 
 def flat_pattern(index: int) -> tuple[Face, list[Face], Sketch, Vector]:
@@ -64,9 +65,6 @@ def test_pocket_is_covered_by_flap(index: int) -> None:
     teeth = flap_teeth(start, end, c.dial_flap_depth + extra)
     teeth_area = teeth.area if teeth is not None else 0
     assert footprint.area - covered < teeth_area + AREA_TOLERANCE
-
-
-TOLERANCE = 0.01  # mm
 
 
 @pytest.mark.parametrize("index", range(len(c.dials)))

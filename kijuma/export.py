@@ -164,8 +164,8 @@ def paper_pieces(
     """
     Retourne les patrons d'un label par proposition et d'une carte par effectif.
 
-    Sans `proposals`, il n'y a qu'un label, avec le texte défini dans les valeurs. Sans
-    `cards`, il n'y a qu'une carte, avec le nombre de participants défini dans les valeurs.
+    Sans `proposals`, il n'y a qu'un label, avec le texte de `proposal_text_content`. Sans
+    `cards`, il n'y a qu'une carte, avec `participants_amount` participants.
     """
     texts = proposals or [c.proposal_text_content]
     pieces = [
@@ -177,7 +177,7 @@ def paper_pieces(
         for text in texts
     ]
     for count in cards or [c.participants_amount]:
-        # La carte lit le nombre de participants des valeurs, changé le temps de la dessiner
+        # La carte lit `participants_amount` : on le change le temps de la dessiner
         with patch.object(c, "participants_amount", count):
             engravings = card_ticks() + card_digits()
             pieces.append(paper_piece(card_outline(), f"{c.card[0]} {count}", engravings))

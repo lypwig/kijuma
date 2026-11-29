@@ -1,4 +1,4 @@
-"""Crée l'assemblage du profile de mérite, contenant le socle et les cadrans."""
+"""Crée l'assemblage du profil de mérite, contenant le socle et les cadrans."""
 
 from build123d import *
 

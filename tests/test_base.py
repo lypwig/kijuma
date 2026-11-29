@@ -1,4 +1,4 @@
-"""Vérifie la forme de la patte du support du socle."""
+"""Vérifie la forme du socle : patte du support, volet, rabat, languettes et dents."""
 
 from math import atan2, cos, degrees, hypot, pi, radians, sin, tan
 
@@ -24,7 +24,7 @@ FLAT_NORMAL = 0.99  # composante minimale de la normale d'une face orientée sel
 
 @pytest.fixture(scope="module")
 def body() -> Solid:
-    """Retourne le corps du socle, construit une seule fois avec les valeurs courantes."""
+    """Retourne le corps du socle, construit une fois avec la configuration courante."""
     return max(base().solids(), key=lambda s: s.volume)
 
 
@@ -132,7 +132,7 @@ def test_support_length(outline: list[Edge]) -> None:
 
 def test_cover_is_folded_over_front_face(body: Solid) -> None:
     """Le volet recouvre la face avant, du bas du panneau et jusqu'au disque du rivet."""
-    outer_y = -(2 * c.bend_radius + c.cardboard_thickness)  # face avant du volet
+    outer_y = -u.cover_offset  # face avant du volet
     covers = [
         f
         for f in body.faces()
@@ -166,9 +166,9 @@ def test_cover_has_rivet_hole(body: Solid) -> None:
 
 def test_cover_unfolds_to_its_angle(open_cover: Solid) -> None:
     """Déplié à 90°, le volet part vers l'avant, avec son disque et son trou du rivet."""
-    # Le rivet est à la distance `base_size / 2` du pli, moins son enfoncement, et le disque
-    # le déborde de son rayon
-    # et le centre du pli est à `bend_radius` devant la face avant.
+    # Le rivet est à la distance `base_size / 2` du pli, moins son enfoncement, le centre
+    # du pli est à `bend_radius` devant la face avant, et le disque déborde du rivet de
+    # son rayon
     rivet_y = -(c.bend_radius + c.base_size / 2 - u.cover_inset)
     disc = c.base_cover_disc_diam / 2
     assert pytest.approx(rivet_y - disc, abs=TOLERANCE) == open_cover.bounding_box().min.Y
@@ -200,14 +200,14 @@ def test_wrap_is_folded_over_cover(body: Solid) -> None:
     assert len(wraps) == 1, "face extérieure du rabat introuvable"
     box = wraps[0].bounding_box()
     half, disc = c.base_size / 2, c.dial_disc_diam / 2
-    # Replié, le rabat part de la tranche et va vers la gauche, le disque débordant au-delà
-    # de son bout et de son bord haut
-    # et la languette débordant, le long de la découpe à 45°
+    # Replié, le rabat part de la tranche et va vers la gauche. Le disque déborde au-delà
+    # de son bord haut, et le disque ou la languette, le long de la découpe à 45°, au-delà
+    # de son bout.
     tab = min(x for x, _ in wrap_tab_hinge())
     tip = half - c.base_wrap_length
     assert pytest.approx(min(tip, -disc, tab), abs=TOLERANCE) == box.min.X
     assert pytest.approx(-half, abs=TOLERANCE) == box.min.Z
-    assert pytest.approx(max(c.base_size / 2 - half, disc), abs=TOLERANCE) == box.max.Z
+    assert pytest.approx(disc, abs=TOLERANCE) == box.max.Z
     # La tranche contourne le bord, avec le même rayon de pli que les autres plis
     edge = body.bounding_box().max.X
     expected = half + c.bend_radius + c.cardboard_thickness
@@ -300,8 +300,8 @@ def test_wrap_unfolds_to_its_angle(open_wrap: Solid) -> None:
     reach = c.base_size / 2 + wrap_wall_length() + c.base_wrap_length
     # La languette prolonge le bout du rabat, jusqu'à sa charnière
     reach += c.base_size / 2 - c.base_wrap_length - min(x for x, _ in wrap_tab_hinge())
-    # À 0,01° près : le pli ne peut pas être nul, ce qui dévie le bout du rabat
-    # La languette, pliée à la charnière, dépasse encore d'au plus son pli
+    # À 0,1 mm près, car le pli ne peut pas être nul (0,01°), ce qui dévie le bout du
+    # rabat. La languette, pliée à la charnière, dépasse encore d'au plus son pli.
     assert reach - 0.1 <= box.max.X <= reach + c.bend_radius + c.cardboard_thickness
     # Seul le pli de la languette dépasse devant le volet, de l'épaisseur du pli
     fold = c.bend_radius + c.cardboard_thickness
@@ -330,7 +330,7 @@ def test_wrap_unfolds_to_its_angle(open_wrap: Solid) -> None:
 
 def test_cover_left_side_goes_down_at_45_degrees(body: Solid) -> None:
     """Depuis le point le plus bas du disque, le bord du volet descend à 45° à droite."""
-    outer_y = -(2 * c.bend_radius + c.cardboard_thickness)  # face avant du volet
+    outer_y = -u.cover_offset  # face avant du volet
     # Arêtes obliques de la face avant du volet
     slanted = [
         e
@@ -423,7 +423,7 @@ def test_support_angle_is_configurable(
 
 def test_cover_disc_arc_has_teeth(body: Solid) -> None:
     """L'arc du disque du volet est denté au pas exact, avec des dents entières."""
-    outer_y = -(2 * c.bend_radius + c.cardboard_thickness)  # face avant du volet
+    outer_y = -u.cover_offset  # face avant du volet
     radius, step = c.base_cover_disc_diam / 2, radians(u.notch_step)
     # Un côté de dent relie un sommet, sur le cercle, au creux à mi-pas, plus profond
     deep = radius - c.teeth_depth
