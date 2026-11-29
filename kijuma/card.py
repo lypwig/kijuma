@@ -29,10 +29,26 @@ def arc_limits() -> tuple[float, float]:
     return 90 - half, 90 + half
 
 
+def tick_step() -> float:
+    """Retourne l'écart angulaire entre deux traits, en nombre entier de crans."""
+    # N participants font N intervalles, qui doivent tenir dans les 180° des crans
+    intervals = v.participants_amount - 1
+    if intervals < 1 or intervals > v.notch_count:
+        msg = f"{v.participants_amount} traits ne tiennent pas sur {v.notch_count} crans"
+        raise ValueError(msg)
+    return u.notch_step * (v.notch_count // intervals)
+
+
 def tick_angles() -> list[float]:
-    """Retourne les angles des traits de la graduation, répartis sur les 180° du haut."""
-    count = v.card_tick_count
-    return [180 * i / (count - 1) for i in range(count)] if count > 1 else [90.0]
+    """
+    Retourne les angles des traits de la graduation, dans l'ordre croissant.
+
+    Chaque trait est sur un cran du disque. Le dernier, celui du 0, est au bout gauche
+    (180°) et les suivants avancent vers la droite d'un nombre entier de crans : le trait
+    du nombre maximal est donc à 180° moins ce nombre de crans, souvent au-dessus de 0°.
+    """
+    step, intervals = tick_step(), v.participants_amount - 1
+    return [180 - step * (intervals - i) for i in range(intervals + 1)]
 
 
 def tick_ends(angle: float) -> tuple[tuple[float, float], ...]:
@@ -54,7 +70,7 @@ def card_ticks() -> list[Wire]:
 
 def digit_step() -> int:
     """Retourne l'écart entre deux chiffres gravés : 2 quand les traits sont nombreux."""
-    return 2 if v.card_tick_count >= v.card_digit_step_from else 1
+    return 2 if v.participants_amount >= v.card_digit_step_from else 1
 
 
 def digit_groups() -> list[list[Wire]]:
@@ -66,7 +82,7 @@ def digit_groups() -> list[list[Wire]]:
     """
     inner = u.disc_radius - v.card_tick_margin - v.card_tick_length
     radius = inner - v.card_digit_gap - v.card_digit_size / 2
-    count = v.card_tick_count
+    count = v.participants_amount
     groups = []
     for i, angle in enumerate(tick_angles()):
         number = count - 1 - i

@@ -16,6 +16,8 @@ from kijuma.card import (
     card_ticks,
     digit_groups,
     digit_step,
+    tick_angles,
+    tick_step,
 )
 from kijuma.label import proposal
 
@@ -96,7 +98,7 @@ def test_card_follows_open_wrap(monkeypatch: pytest.MonkeyPatch, angle: float) -
 def test_ticks_are_radial_on_the_upper_half() -> None:
     """La graduation est faite de traits radiaux, depuis le rivet, sur les 180° du haut."""
     ticks = card_ticks()
-    assert len(ticks) == v.card_tick_count
+    assert len(ticks) == v.participants_amount
     center = Vector(0, 0)
     for tick in ticks:
         inner, outer = sorted(
@@ -154,3 +156,21 @@ def test_one_digit_in_two_when_ticks_are_many(
     # Les traits de deux chiffres voisins ne se touchent pas, même avec 41 traits
     for a, b in pairwise(groups):
         assert Compound(a).distance_to(Compound(b)) > v.line_width
+
+
+@pytest.mark.parametrize("participants", range(3, 41))
+def test_ticks_fall_on_the_notches(
+    monkeypatch: pytest.MonkeyPatch,
+    participants: int,
+) -> None:
+    """Chaque trait est sur un cran du disque, le 0 à 180°, et le maximum au-dessus."""
+    monkeypatch.setattr(v, "card_tick_count", participants + 1)
+    angles = tick_angles()
+    assert len(angles) == participants + 1
+    assert angles[-1] == pytest.approx(180)
+    assert angles[0] >= 0
+    for angle in angles:
+        assert angle / u.notch_step == pytest.approx(round(angle / u.notch_step), abs=1e-6)
+    # Le pas est le plus grand nombre entier de crans qui tient dans les 180°
+    assert tick_step() == pytest.approx(u.notch_step * (v.notch_count // participants))
+    assert angles[0] == pytest.approx(180 - participants * tick_step())
