@@ -256,11 +256,9 @@ def test_wrap_has_three_rounded_slots(body: Solid) -> None:
         and pytest.approx(wrap_outer_y(), abs=TOLERANCE) == e.center().Y
         and pytest.approx(radius, abs=TOLERANCE) == e.radius
     ]
-    half = v.base_size / 2
-    side_margin, bottom_margin = v.base_wrap_slot_margin
     reach_v = v.base_wrap_slot_v_length / 2 - radius
-    middle = -half + bottom_margin + v.base_wrap_slot_v_length / 2
-    sides = half - side_margin, half - v.base_wrap_length + side_margin
+    middle = -v.base_size / 2 + v.base_wrap_slot_v_height
+    sides = -v.base_wrap_slot_spacing / 2, v.base_wrap_slot_spacing / 2
     # Chaque fente a deux bouts arrondis, centrés à `radius` de ses extrémités
     # Ceux de la fente circulaire sont aux deux bouts de son arc, symétriques
     ring = v.base_wrap_slot_arc_diam / 2

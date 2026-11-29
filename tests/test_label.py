@@ -36,17 +36,12 @@ def test_label_is_thin_paper(paper: Solid) -> None:
     assert text.Y < size.Y
 
 
-def test_label_is_centered_between_slots(paper: Solid) -> None:
-    """Le label est centré, en largeur, entre les fentes verticales du rabat."""
-    half = v.base_size / 2
-    side_margin, bottom_margin = v.base_wrap_slot_margin
-    left = half - v.base_wrap_length + side_margin
-    right = half - side_margin
+def test_label_is_centered_on_slots(paper: Solid) -> None:
+    """Le label est centré sur le rivet, entre les fentes verticales du rabat."""
     center = paper.bounding_box().center()
-    assert pytest.approx((left + right) / 2) == center.X
-    # En hauteur, il est centré sur les fentes, qui sont à `bottom_margin` du bas du socle
-    slot_center = -half + bottom_margin + v.base_wrap_slot_v_length / 2
-    assert pytest.approx(slot_center) == center.Z
+    assert pytest.approx(0) == center.X
+    # En hauteur, il est centré sur les fentes verticales
+    assert pytest.approx(-v.base_size / 2 + v.base_wrap_slot_v_height) == center.Z
 
 
 def test_label_rests_against_wrap(paper: Solid) -> None:
@@ -64,3 +59,10 @@ def test_label_follows_open_wrap(monkeypatch: pytest.MonkeyPatch, angle: float) 
     assert not paper.intersect(base())
     # Contre le rabat : à l'épaisseur de la carte près
     assert paper.distance_to(base()) < v.paper_thickness + v.paper_thickness
+
+
+def test_label_stays_on_wrap(paper: Solid) -> None:
+    """Le label ne déborde du rabat ni côté tranche ni côté bout."""
+    box = paper.bounding_box()
+    assert v.base_size / 2 - v.base_wrap_length <= box.min.X
+    assert v.base_size / 2 >= box.max.X

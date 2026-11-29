@@ -79,8 +79,9 @@ base_wrap_length = 180  # longueur du rabat replié sur la face avant, après la
 base_wrap_slot_width = 2  # largeur des fentes du rabat, aux bouts arrondis
 base_wrap_slot_arc_diam = 60  # diamètre de la fente circulaire autour du rivet
 base_wrap_slot_arc_angle = 200  # angle de la fente circulaire, centrée vers le haut
-base_wrap_slot_margin = 25, 20  # distance des fentes verticales aux côtés et au bas
-base_wrap_slot_v_length = 35  # longueur des fentes verticales
+base_wrap_slot_spacing = 100  # écart entre les fentes verticales, centrées sur le rivet
+base_wrap_slot_v_height = 50  # hauteur du centre des fentes verticales, au-dessus du bas
+base_wrap_slot_v_length = 60  # longueur des fentes verticales
 
 # === Cadran ===
 
@@ -119,7 +120,7 @@ rivet_head_hole = rivet_head[0] + 1  # diamètre du trou du rabat, pour la tête
 
 proposal_font = "Arial"  # police du texte du label, qui doit être installée
 proposal_font_size = 12  # taille du texte du label
-proposal_size = 180, 30  # largeur et hauteur du papier du label
+proposal_size = 150, 53  # largeur et hauteur du papier du label
 proposal_text_content = "Proposition"  # Contenu du texte par défaut à graver sur le label
 
 # --- Carte graduée ---

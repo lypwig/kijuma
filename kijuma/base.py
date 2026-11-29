@@ -265,11 +265,9 @@ def shape_wrap(sheet: BuildSheet) -> None:
     # Le plan moyen du rabat, replié contre la face avant du volet, puis déplié
     mid = Plane.XZ.offset(u.cover_offset + u.min_gap + thickness / 2)
     mid = u.to_sheet(Plane(wrap_fold() * mid.location))
-    side_margin, bottom_margin = v.base_wrap_slot_margin
-    # Fentes verticales à `side_margin` des deux côtés du rabat, tranche et bout, et à
-    # `bottom_margin` de son bas
-    sides = half - side_margin, half - v.base_wrap_length + side_margin
-    middle = -half + bottom_margin + v.base_wrap_slot_v_length / 2
+    # Fentes verticales centrées sur le rivet, à `base_wrap_slot_v_height` du bas du rabat
+    sides = -v.base_wrap_slot_spacing / 2, v.base_wrap_slot_spacing / 2
+    middle = -half + v.base_wrap_slot_v_height
     with BuildSketch(mode=Mode.PRIVATE) as disc:
         Circle(u.disc_radius)
     with BuildSketch(mode=Mode.PRIVATE) as holes:

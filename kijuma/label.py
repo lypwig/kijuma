@@ -32,19 +32,17 @@ def label_location() -> Location:
     """
     Retourne la place du label sur l'assemblage.
 
-    Il est plaqué contre la face avant du rabat replié, et centré sur l'espace entre les
-    fentes verticales, c'est-à-dire sur le rabat en largeur, et sur les fentes en hauteur.
+    Il est plaqué contre la face avant du rabat replié, et centré sur le rivet en
+    largeur, entre les fentes verticales, et sur elles en hauteur.
     Il suit le rabat quand celui-ci est ouvert.
     """
-    width, _ = label_size()
-    _, bottom_margin = v.base_wrap_slot_margin
     # La carte graduée est entre le rabat et le label
     wrap_front = u.cover_offset + u.min_gap + v.cardboard_thickness + v.paper_thickness
     folded = Location(
         (
-            v.base_size / 2 - width / 2,
+            0,
             -wrap_front,
-            -v.base_size / 2 + bottom_margin + v.base_wrap_slot_v_length / 2,
+            -v.base_size / 2 + v.base_wrap_slot_v_height,
         ),
     )
     return wrap_fold() * folded
