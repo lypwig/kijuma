@@ -19,7 +19,13 @@ fillet = 2.5  # rayon des arrondis des angles
 light_fillet = 0.75  # rayon des petits arrondis (rivet, entailles, languettes)
 bend_radius = 0.5  # rayon de courbure intérieur des pliages
 tolerance = 0.1  # distance maximale pour retrouver un sommet par sa position
+
+# === Texte et traits ===
+
 line_width = 0.4  # largeur des traits de gravure dans le modèle 3D
+text_font = "futural"  # police Hershey du texte du label, à un seul trait
+text_corner_angle = 50  # changement de direction d'un angle vif du texte, en °
+text_straight_ratio = 2.5  # longueur, en fois la médiane, d'un segment qui reste droit
 
 # === Labels et couleurs de l'assemblage ===
 
@@ -119,9 +125,7 @@ rivet_head_hole = rivet_head[0] + 1  # diamètre du trou du rabat, pour la tête
 
 # === Label ===
 
-proposal_font = "futural"  # police Hershey du texte du label, à un seul trait
 proposal_font_size = 12  # taille du texte du label
-proposal_stroke_width = 0.4  # largeur du trait du texte dans le modèle 3D
 proposal_size = 150, 53  # largeur et hauteur du papier du label
 proposal_text_content = "Proposition"  # Contenu du texte par défaut à graver sur le label
 
