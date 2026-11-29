@@ -19,6 +19,7 @@ fillet = 2.5  # rayon des arrondis des angles
 light_fillet = 0.75  # rayon des petits arrondis (rivet, entailles, languettes)
 bend_radius = 0.5  # rayon de courbure intérieur des pliages
 tolerance = 0.1  # distance maximale pour retrouver un sommet par sa position
+line_width = 0.4  # largeur des traits de gravure dans le modèle 3D
 
 # === Labels et couleurs de l'assemblage ===
 
@@ -124,11 +125,9 @@ proposal_size = 150, 53  # largeur et hauteur du papier du label
 proposal_text_content = "Proposition"  # Contenu du texte par défaut à graver sur le label
 
 # --- Carte graduée ---
-card_centers_gap = 40  # écart entre les centres des bouts du rivet au centre du bout du bas
 card_tick_count = 5  # nombre de traits de la graduation, répartis sur les 180° du haut
 card_tick_length = 5  # longueur des traits, dirigés vers le rivet
-card_tick_margin = 3  # distance entre le bout extérieur des traits et le bord de la carte
-card_tick_width = 0.4  # largeur des traits dans le modèle 3D
+card_tick_margin = 1  # distance entre le bout extérieur des traits et le bord de la carte
 
 # === Export SVG ===
 

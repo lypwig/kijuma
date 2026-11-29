@@ -1,4 +1,4 @@
-"""La carte graduée, en papier fin, aux bouts arrondis, plaquée contre le rabat."""
+"""La carte graduée, en papier fin, en arc de cercle, plaquée contre le rabat."""
 
 from math import cos, radians, sin
 
@@ -10,11 +10,22 @@ from .base import wrap_fold
 
 
 def card_outline() -> Face:
-    """Construit le contour de la carte, debout, centré sur l'origine."""
-    diameter = 2 * u.disc_radius
+    """Construit le contour de la carte, un secteur de disque entaillé en son centre."""
+    start, end = arc_limits()
     with BuildSketch() as sketch:
-        SlotOverall(v.card_centers_gap + diameter, diameter, rotation=90)
+        with BuildLine():
+            arc = CenterArc((0, 0), u.disc_radius, start, end - start)
+            Polyline(arc @ 1, (0, 0), arc @ 0)
+        make_face()
+        Circle(v.rivet_diam / 2, mode=Mode.SUBTRACT)
+        fillet(sketch.vertices(), v.fillet)
     return sketch.sketch.face()
+
+
+def arc_limits() -> tuple[float, float]:
+    """Retourne les angles de début et de fin de l'arc, centré vers le haut."""
+    half = v.base_wrap_slot_arc_angle / 2
+    return 90 - half, 90 + half
 
 
 def tick_angles() -> list[float]:
@@ -25,8 +36,8 @@ def tick_angles() -> list[float]:
 
 def tick_ends(angle: float) -> tuple[tuple[float, float], ...]:
     """Retourne les bouts, intérieur puis extérieur, du trait radial à `angle` degrés."""
-    # Les traits rayonnent depuis le rivet, centre du bout du haut de la carte
-    center = 0, v.card_centers_gap / 2
+    # Les traits rayonnent depuis le rivet, centre de l'arc
+    center = 0, 0
     outer = u.disc_radius - v.card_tick_margin
     radius = outer - v.card_tick_length, outer
     return tuple(
@@ -36,7 +47,7 @@ def tick_ends(angle: float) -> tuple[tuple[float, float], ...]:
 
 
 def card_ticks() -> list[Wire]:
-    """Construit les traits de la graduation, à graver, centrés comme le contour."""
+    """Construit les traits de la graduation, à graver, placés comme le contour."""
     return [Wire([Edge.make_line(*tick_ends(angle))]) for angle in tick_angles()]
 
 
@@ -44,12 +55,12 @@ def card_location() -> Location:
     """
     Retourne la place de la carte sur l'assemblage.
 
-    Elle est plaquée contre la face avant du rabat replié, et son bout du haut est centré
-    sur le rivet : il épouse ainsi l'arrondi du disque des cadrans. Elle suit le rabat quand
-    celui-ci est ouvert.
+    Elle est plaquée contre la face avant du rabat replié, et le trou de son centre est
+    centré sur le rivet : son arc épouse ainsi celui du disque des cadrans. Elle suit le
+    rabat quand celui-ci est ouvert.
     """
     wrap_front = u.cover_offset + u.min_gap + v.cardboard_thickness
-    folded = Location((0, -wrap_front, -v.card_centers_gap / 2))
+    folded = Location((0, -wrap_front, 0))
     return wrap_fold() * folded
 
 
@@ -70,7 +81,7 @@ def card() -> Compound:
             for angle in tick_angles():
                 (x0, y0), (x1, y1) = tick_ends(angle)
                 with Locations(((x0 + x1) / 2, (y0 + y1) / 2)):
-                    Rectangle(v.card_tick_length, v.card_tick_width, rotation=angle)
+                    Rectangle(v.card_tick_length, v.line_width, rotation=angle)
         extrude(amount=v.paper_thickness / 10)
     ticks = ticks_builder.part
     ticks.label = v.card_ticks[0]

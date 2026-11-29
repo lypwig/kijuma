@@ -1,5 +1,7 @@
 """Vérifie la carte graduée, en papier fin, plaquée contre le rabat."""
 
+from math import atan2, degrees, pi, radians
+
 import pytest
 from build123d import *
 
@@ -15,36 +17,63 @@ def card_paper() -> Solid:
     return max(card().solids(), key=lambda s: s.volume)
 
 
+def notch_edges(shape: Face | Solid) -> list[Edge]:
+    """Retourne les arcs de l'encoche du centre de la carte, du rayon de la tige."""
+    return [
+        e
+        for e in shape.edges()
+        if e.geom_type == GeomType.CIRCLE
+        and pytest.approx(v.rivet_diam / 2) == e.radius
+        # Les congés des angles ont le même rayon, mais pas le même centre
+        and Vector(e.arc_center.X, 0, e.arc_center.Z).length == pytest.approx(0, abs=1e-6)
+    ]
+
+
 @pytest.fixture
 def folded(monkeypatch: pytest.MonkeyPatch) -> None:
     """Écrit un rabat replié dans les valeurs."""
     monkeypatch.setattr(v, "base_wrap_angle", 180)
 
 
-def test_card_is_a_slot_as_wide_as_the_dials_disc() -> None:
-    """La carte est un rectangle aux bouts arrondis, de la largeur du disque des cadrans."""
-    size = card_outline().bounding_box().size
-    assert pytest.approx(2 * u.disc_radius) == size.X
-    assert pytest.approx(v.card_centers_gap + 2 * u.disc_radius) == size.Y
+def test_card_is_an_arc_of_the_dials_disc() -> None:
+    """La carte est un secteur du rayon du disque des cadrans, centré vers le haut."""
+    outline = card_outline()
+    box = outline.bounding_box()
+    assert pytest.approx(u.disc_radius) == box.max.Y
+    assert pytest.approx(0, abs=1e-6) == box.center().X
+    # Le secteur de l'angle de la fente circulaire, moins l'encoche centrale
+    sector = u.disc_radius**2 * radians(v.base_wrap_slot_arc_angle) / 2
+    notch = pi * (v.rivet_diam / 2) ** 2 * v.base_wrap_slot_arc_angle / 360
+    # Les congés des angles ôtent un peu de papier
+    assert sector - notch - 50 < outline.area < sector - notch
+
+
+def test_card_center_is_cut_for_the_rivet_stem() -> None:
+    """Le centre de l'arc est entaillé au diamètre de la tige du rivet."""
+    # Le centre est un sommet du secteur : le trou y est une encoche, et non un trou fermé
+    notch = notch_edges(card_outline())
+    assert len(notch) == 1
+    assert pytest.approx(v.rivet_diam / 2) == notch[0].radius
 
 
 @pytest.mark.usefixtures("folded")
-def test_card_top_matches_the_disc() -> None:
-    """Le haut de la carte est centré sur le rivet, avec le rayon du disque."""
-    box = card_paper().bounding_box()
-    assert pytest.approx(u.disc_radius) == box.max.Z
-    assert pytest.approx(0) == box.center().X
+def test_card_notch_is_centered_on_the_rivet() -> None:
+    """Une fois en place, le centre de l'arc de la carte est sur l'axe du rivet."""
+    notch = notch_edges(card_paper())
+    assert notch
+    for edge in notch:
+        assert pytest.approx(0, abs=1e-6) == edge.arc_center.X
+        assert pytest.approx(0, abs=1e-6) == edge.arc_center.Z
 
 
 @pytest.mark.usefixtures("folded")
 def test_card_rests_against_wrap_without_crossing_it() -> None:
-    """La carte est plaquée contre la face avant du rabat, et le label contre la carte."""
+    """La carte est plaquée contre la face avant du rabat, et le label devant elle."""
     part, wrap = card_paper(), base()
     assert pytest.approx(wrap.bounding_box().min.Y) == part.bounding_box().max.Y
     assert not part.intersect(wrap)
     paper = max(proposal().solids(), key=lambda s: s.volume)
     assert not paper.intersect(part)
-    assert paper.distance_to(part) == pytest.approx(0, abs=1e-6)
 
 
 @pytest.mark.parametrize("angle", [0, 90])
@@ -60,7 +89,7 @@ def test_ticks_are_radial_on_the_upper_half() -> None:
     """La graduation est faite de traits radiaux, depuis le rivet, sur les 180° du haut."""
     ticks = card_ticks()
     assert len(ticks) == v.card_tick_count
-    center = Vector(0, v.card_centers_gap / 2)
+    center = Vector(0, 0)
     for tick in ticks:
         inner, outer = sorted(
             (tick.position_at(0), tick.position_at(1)),
@@ -68,6 +97,10 @@ def test_ticks_are_radial_on_the_upper_half() -> None:
         )
         assert pytest.approx(v.card_tick_length) == tick.length
         assert pytest.approx(u.disc_radius - v.card_tick_margin) == abs(outer - center)
-        # Les traits sont dans le prolongement du rayon, au-dessus de l'axe horizontal
+        # Les traits sont dans le prolongement du rayon
         assert (outer - inner).cross(outer - center).length == pytest.approx(0, abs=1e-6)
-        assert outer.Y >= center.Y - 1e-6
+    # Ils vont de l'horizontale à gauche à l'horizontale à droite, par la verticale
+    outers = [max((t.position_at(0), t.position_at(1)), key=abs) for t in ticks]
+    tilts = sorted(degrees(atan2(-p.X, p.Y)) for p in outers)
+    assert tilts[0] == pytest.approx(-90, abs=1e-6)
+    assert tilts[-1] == pytest.approx(90, abs=1e-6)
