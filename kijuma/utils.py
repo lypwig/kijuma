@@ -39,6 +39,10 @@ min_gap = 0.001
 # tout en gardant le même rayon de pliage que les autres plis
 cover_inset = v.cardboard_thickness + min_gap
 
+# Distance de la face avant du panneau avant à celle de la carte, où la tête du rivet se
+# pose (le jeu symbolique du rabat est ignoré : la tête mord de 0,001 mm dans la carte)
+rivet_seat = cover_offset + v.cardboard_thickness + v.paper_thickness
+
 
 def notch_half(strip_width: float) -> float:
     """Retourne la demi-largeur de l'entaille qui reçoit une languette de cette largeur."""

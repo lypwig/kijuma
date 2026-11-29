@@ -6,6 +6,7 @@ import pytest
 from build123d import *
 from build123d.topology import Shape
 
+from kijuma import utils as u
 from kijuma import values as v
 from kijuma.assembly import assembly, rivet
 
@@ -75,3 +76,14 @@ def test_rivet_has_an_identical_head_at_each_end() -> None:
     top = Pos(0, 0, head_thickness / 2) * Box(*size)
     bottom = Pos(0, 0, -v.rivet_length - head_thickness / 2) * Box(*size)
     assert (part & top).volume == pytest.approx((part & bottom).volume)
+
+
+def test_rivet_heads_rest_on_the_card_and_on_the_back_panel(parts: list[Shape]) -> None:
+    """La tête avant est contre la carte, et la tête arrière contre le panneau arrière."""
+    rivet_box = parts[1].bounding_box()
+    head_thickness = v.rivet_head[1]
+    assert pytest.approx(-u.rivet_seat - head_thickness) == rivet_box.min.Y
+    # Une colonne autour du rivet isole le panneau arrière, dont on prend la face arrière
+    column = Box(2 * v.rivet_head[0], 100, 2 * v.rivet_head[0])
+    back = (parts[0] & column).bounding_box().max.Y
+    assert rivet_box.max.Y - head_thickness == pytest.approx(back, abs=2 * u.min_gap)

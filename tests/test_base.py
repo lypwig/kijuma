@@ -213,15 +213,20 @@ def test_wrap_is_folded_over_cover(body: Solid) -> None:
     assert pytest.approx(wrap_wall_length(), abs=TOLERANCE) == wall.max.Y - wall.min.Y
 
 
-def test_wrap_has_disc_and_rivet_head_hole(body: Solid) -> None:
-    """Le rabat a le disque des cadrans, et un trou pour la tête du rivet en son centre."""
+def test_wrap_has_disc_and_rivet_hole(body: Solid) -> None:
+    """Le rabat a le disque des cadrans, et un trou pour la tige du rivet en son centre."""
     circles = [
         e
         for e in body.edges()
         if e.geom_type == GeomType.CIRCLE
         and pytest.approx(wrap_outer_y(), abs=TOLERANCE) == e.center().Y
     ]
-    holes = [e for e in circles if v.rivet_head_hole / 2 == pytest.approx(e.radius)]
+    holes = [
+        e
+        for e in circles
+        if v.rivet_diam / 2 == pytest.approx(e.radius)
+        and hypot(e.arc_center.X, e.arc_center.Z) < TOLERANCE
+    ]
     assert len(holes) == 1
     assert pytest.approx(0, abs=TOLERANCE) == holes[0].arc_center.X
     assert pytest.approx(0, abs=TOLERANCE) == holes[0].arc_center.Z
@@ -236,6 +241,8 @@ def test_wrap_tip_has_two_rounded_corners(body: Solid) -> None:
         if e.geom_type == GeomType.CIRCLE
         and pytest.approx(wrap_outer_y(), abs=TOLERANCE) == e.center().Y
         and pytest.approx(v.fillet, abs=TOLERANCE) == e.radius
+        # Le trou du rivet, au centre, peut avoir le même rayon que les angles
+        and hypot(e.arc_center.X, e.arc_center.Z) > v.rivet_diam
     ]
     half = v.base_size / 2
     centers = sorted((e.arc_center.X, e.arc_center.Z) for e in arcs)
@@ -287,7 +294,9 @@ def test_wrap_unfolds_to_its_angle(open_wrap: Solid) -> None:
         e
         for e in open_wrap.edges()
         if e.geom_type == GeomType.CIRCLE
-        and v.rivet_head_hole / 2 == pytest.approx(e.radius)
+        and v.rivet_diam / 2 == pytest.approx(e.radius)
+        and abs(e.arc_center.X - center) < TOLERANCE
+        and abs(e.arc_center.Z) < TOLERANCE
     ]
     assert len(holes) == 2  # noqa: PLR2004
     assert pytest.approx(center, abs=0.1) == holes[0].arc_center.X

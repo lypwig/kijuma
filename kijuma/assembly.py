@@ -34,8 +34,8 @@ def assembly() -> Compound:
     base_part = base()
     screw_part = rivet(v.rivet_length)
 
-    # Socle : siège de la vis sur la face avant du volet, axe Z vers -Y
-    RigidJoint("screw_seat", base_part, Location((0, -u.cover_offset, 0), (90, 0, 0)))
+    # Socle : siège de la tête du rivet sur la face avant de la carte, axe Z vers -Y
+    RigidJoint("screw_seat", base_part, Location((0, -u.rivet_seat, 0), (90, 0, 0)))
     # Rivet : repère sous la tête
     RigidJoint("seat", screw_part, Location((0, 0, 0)))
 
@@ -45,8 +45,8 @@ def assembly() -> Compound:
         dial_part = dial(i * v.dial_tab_step, i * v.dial_slot_step, flap_extra)
         dial_part.label = label
         dial_part.color = Color(*color)
-        # Rivet : pivot du cadran, sous la tête : volet, panneau avant, un cadran par rang
-        depth = u.cover_offset + (i + 1) * v.cardboard_thickness
+        # Rivet : pivot du cadran, sous la tête : carte, rabat, volet, panneau, cadrans
+        depth = u.rivet_seat + (i + 1) * v.cardboard_thickness
         axis = Axis((0, 0, -depth), (0, 0, 1))
         RevoluteJoint(f"pivot {i + 1}", screw_part, axis=axis)
         # Cadran : repère sur sa face avant (y = -épaisseur), axe Z vers -Y

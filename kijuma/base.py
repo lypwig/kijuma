@@ -271,7 +271,7 @@ def shape_wrap(sheet: BuildSheet) -> None:
     with BuildSketch(mode=Mode.PRIVATE) as disc:
         Circle(u.disc_radius)
     with BuildSketch(mode=Mode.PRIVATE) as holes:
-        Circle(v.rivet_head_hole / 2)
+        Circle(v.rivet_diam / 2)
         SlotCurve(wrap_slot_arc(), v.base_wrap_slot_width)
         with Locations(*[(x, middle) for x in sides]):
             SlotOverall(v.base_wrap_slot_v_length, v.base_wrap_slot_width, rotation=90)
