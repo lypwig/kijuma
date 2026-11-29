@@ -18,6 +18,7 @@ from kijuma.export import (
     paper_pieces,
     parse_participants,
     parse_proposals,
+    sheet_path,
 )
 from kijuma.nest import Placement, nest
 
@@ -26,8 +27,9 @@ ROTATION_STEP = 90  # pas grossier, pour que le test reste rapide
 
 @pytest.fixture(scope="module")
 def placements() -> list[Placement]:
-    """Les patrons du socle et des cadrans, rangés sur la feuille."""
-    return nest(flat_pieces(), step=ROTATION_STEP)
+    """Les patrons du socle et des cadrans, rangés sur l'unique feuille nécessaire."""
+    (sheet,) = nest(flat_pieces(), step=ROTATION_STEP)
+    return sheet
 
 
 def placed_outlines(placements: list[Placement]) -> list[Face]:
@@ -162,3 +164,22 @@ def test_main_cards_option_rejects_a_bad_range(tmp_path: Path) -> None:
     """Une plage invalide fait échouer la commande avec une erreur d'usage."""
     with pytest.raises(SystemExit):
         main([str(tmp_path), "--paper", "--cards", "9-5"])
+
+
+def test_sheet_files_are_numbered_only_when_there_are_several() -> None:
+    """Une feuille seule garde le nom du fichier, plusieurs sont numérotées dès 1."""
+    path = Path("export/papier.svg")
+    assert sheet_path(path, 0, 1) == path
+    assert sheet_path(path, 0, 2) == Path("export/papier-1.svg")
+    assert sheet_path(path, 1, 2) == Path("export/papier-2.svg")
+
+
+def test_main_writes_one_file_per_sheet(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Quand les pièces ne tiennent pas sur une feuille, chaque feuille a son SVG."""
+    monkeypatch.setattr(c, "export_paper_sheet_size", (160, 80))
+    main([str(tmp_path), "--paper", "--cards", "5,8"])
+    names = sorted(f.name for f in tmp_path.iterdir())
+    assert names == ["papier-1.svg", "papier-2.svg", "papier-3.svg"]

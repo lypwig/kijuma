@@ -193,29 +193,43 @@ def setup_logging() -> None:
     package.setLevel(logging.INFO)
 
 
-def export_cardboard(path: Path) -> None:
-    """Range les patrons du socle et des cadrans sur la feuille de carton, et les écrit."""
-    placements = nest(flat_pieces())
-    logger.info("Écriture de %s", path)
-    export_svg(placements, str(path))
-    used = max(p.placed().outline.bounding_box().max.X for p in placements)
-    area = sum(p.piece.outline.area for p in placements)
-    logger.info("%d pièces, longueur utilisée %.0f mm", len(placements), used)
-    logger.info(
-        "Taux d'utilisation : %.0f %%",
-        100 * area / (used * c.export_cardboard_sheet_size[1]),
-    )
+def sheet_path(path: Path, index: int, count: int) -> Path:
+    """Retourne le fichier de la feuille `index` (de 0) parmi `count` : `path` si seule."""
+    return path if count == 1 else path.with_stem(f"{path.stem}-{index + 1}")
+
+
+def write_sheets(sheets: list[list[Placement]], path: Path) -> list[Path]:
+    """Écrit un SVG par feuille, numérotés si plusieurs, et retourne les chemins."""
+    paths = [sheet_path(path, i, len(sheets)) for i in range(len(sheets))]
+    for sheet_file, placements in zip(paths, sheets, strict=True):
+        logger.info("Écriture de %s", sheet_file)
+        export_svg(placements, str(sheet_file))
+    return paths
+
+
+def export_cardboard(path: Path) -> list[Path]:
+    """Range les patrons du socle et des cadrans sur des feuilles de carton, et écrit."""
+    sheets = nest(flat_pieces())
+    paths = write_sheets(sheets, path)
+    for placements in sheets:
+        used = max(p.placed().outline.bounding_box().max.X for p in placements)
+        area = sum(p.piece.outline.area for p in placements)
+        logger.info("%d pièces, longueur utilisée %.0f mm", len(placements), used)
+        logger.info(
+            "Taux d'utilisation : %.0f %%",
+            100 * area / (used * c.export_cardboard_sheet_size[1]),
+        )
+    return paths
 
 
 def export_paper(
     path: Path,
     proposals: list[str] | None = None,
     cards: list[int] | None = None,
-) -> None:
-    """Range les labels et les cartes graduées sur la feuille de papier, et les écrit."""
-    placements = nest(paper_pieces(proposals, cards), sheet=c.export_paper_sheet_size)
-    logger.info("Écriture de %s", path)
-    export_svg(placements, str(path))
+) -> list[Path]:
+    """Range les labels et les cartes graduées sur des feuilles de papier, et les écrit."""
+    sheets = nest(paper_pieces(proposals, cards), sheet=c.export_paper_sheet_size)
+    return write_sheets(sheets, path)
 
 
 def main(argv: list[str] | None = None) -> None:

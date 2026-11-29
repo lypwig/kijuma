@@ -2,8 +2,9 @@
 
 import numpy as np
 import pytest
+from build123d import Face, Location
 
-from kijuma.nest import Spectrum, convolve, fast_length
+from kijuma.nest import Piece, Spectrum, convolve, fast_length, nest
 
 
 def is_smooth(n: int) -> bool:
@@ -45,3 +46,30 @@ def test_spectrum_counts_overlapping_pixels_at_every_position() -> None:
     for row, column in np.ndindex(counts.shape):
         window = taken[row : row + 5, column : column + 6]
         assert counts[row, column] == pytest.approx(np.sum(window & piece), abs=1e-6)
+
+
+def square(size: float) -> Piece:
+    """Retourne le patron d'un carré de côté `size`, sans pliage."""
+    outline = Face.make_rect(size, size).moved(Location((size / 2, size / 2, 0)))
+    return Piece(f"Carré {size:g}", outline, [outline.outer_wire()], [])
+
+
+def test_nest_opens_a_new_sheet_when_pieces_do_not_fit() -> None:
+    """Les patrons qui ne tiennent plus sur une feuille vont sur la suivante."""
+    # Chaque carré remplit presque la feuille, deux ne tiennent donc jamais ensemble
+    sheets = nest([square(40), square(41), square(42)], sheet=(60, 60), step=90)
+    assert [len(s) for s in sheets] == [1, 1, 1]
+    # Une feuille plus grande les range tous ensemble
+    assert len(nest([square(10)] * 3, sheet=(60, 60), step=90)) == 1
+
+
+def test_nest_fills_earlier_sheets_first() -> None:
+    """Un petit patron prend la place restée libre sur une feuille déjà ouverte."""
+    sheets = nest([square(30), square(30), square(5)], sheet=(60, 60), step=90)
+    assert sorted(len(s) for s in sheets) == [1, 2]
+
+
+def test_nest_rejects_a_piece_larger_than_the_sheet() -> None:
+    """Un patron qui ne tient pas même seul sur une feuille est une erreur."""
+    with pytest.raises(ValueError, match="ne tient pas"):
+        nest([square(80)], sheet=(60, 60), step=90)

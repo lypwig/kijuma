@@ -1,6 +1,7 @@
 """Range des patrons à plat sur une feuille, en minimisant la longueur utilisée."""
 
 import logging
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from itertools import pairwise
 from math import ceil, hypot
@@ -145,12 +146,13 @@ class Spectrum:
     sheet: tuple[int, int]  # hauteur et largeur de la feuille entière
 
     @classmethod
-    def of(cls, taken: Grid, reach: int) -> "Spectrum":
+    def of(cls, taken: Grid, reach: int, margin: int = 0) -> "Spectrum":
         """Retourne le spectre de `taken`, pour des pièces de `reach` pixels au plus."""
         # La feuille est remplie de gauche à droite : au-delà de la dernière colonne
-        # occupée, tout est libre, et une pièce n'y serait pas plus à gauche qu'à son bord
+        # occupée, ou de la marge, tout est libre, et une pièce n'y serait pas plus à
+        # gauche qu'à son bord
         columns = np.flatnonzero(taken.any(axis=0))
-        used = int(columns[-1]) + 1 if columns.size else 0
+        used = max(int(columns[-1]) + 1 if columns.size else 0, margin)
         grid = taken[:, : used + reach]
         # Pour les seules positions où la pièce est entière dans la grille, la transformée
         # n'a pas besoin d'être plus grande : le débordement circulaire n'y touche pas
@@ -207,39 +209,64 @@ def best_spot(taken: Spectrum, piece: Piece, angle: float, margin: int) -> Spot 
     return Spot(column + columns, column, row, angle, grid)
 
 
+def find_spot(
+    taken: Grid,
+    piece: Piece,
+    angles: Iterable[float],
+    span: int,
+    margin: int,
+) -> Spot | None:
+    """Retourne la meilleure place du patron sur la grille, dans l'une des orientations."""
+    spectrum = Spectrum.of(taken, span, margin)
+    spots = (best_spot(spectrum, piece, float(a), margin) for a in angles)
+    return min((s for s in spots if s), key=lambda s: s.key, default=None)
+
+
 def nest(
     pieces: list[Piece],
     sheet: tuple[float, float] = c.export_cardboard_sheet_size,
     gap: float = c.export_gap,
     margin: float = c.export_margin,
     step: float = c.export_rotation_step,
-) -> list[Placement]:
+) -> list[list[Placement]]:
     """
-    Range les patrons sur la feuille, en minimisant la longueur utilisée.
+    Range les patrons sur des feuilles, en minimisant la longueur utilisée de chacune.
 
-    Les patrons sont rangés du plus grand au plus petit, chacun dans l'orientation et à la
-    place libre qui raccourcissent le moins la feuille. L'espace est une grille de pixels :
-    les patrons sont épaissis de `gap` pour garder cet écart avec leurs voisins. Ils ne sont
-    que pivotés, jamais retournés, et ceux qui portent du texte ne sont pas pivotés.
+    Les patrons sont rangés du plus grand au plus petit, chacun sur la première feuille où
+    il tient, dans l'orientation et à la place libre qui la raccourcissent le moins. Une
+    nouvelle feuille est ouverte quand il ne tient sur aucune autre. L'espace est une
+    grille de pixels : les patrons sont épaissis de `gap` pour garder cet écart avec leurs
+    voisins. Ils ne sont que pivotés, jamais retournés, et ceux qui portent du texte ne
+    sont pas pivotés. Lève ValueError si un patron ne tient pas même sur une feuille vide.
     """
     resolution = c.export_resolution
-    taken = np.zeros((ceil(sheet[1] / resolution), ceil(sheet[0] / resolution)), dtype=bool)
+    shape = ceil(sheet[1] / resolution), ceil(sheet[0] / resolution)
     reach, border = ceil(gap / resolution) + 1, ceil(margin / resolution)
-    placements = []
+    grids: list[Grid] = []  # la grille occupée de chaque feuille
+    sheets: list[list[Placement]] = []
     logger.info("Rangement de %d pièces, rotations de %g°", len(pieces), step)
     for piece in sorted(pieces, key=lambda p: -p.outline.area):
         # Une pièce avec du texte garde son orientation, pour qu'il reste lisible
         angles = [0.0] if piece.engravings else np.arange(0, 360, step)
         # Quel que soit son angle, le patron tient dans un carré de côté sa diagonale
         size = piece.outline.bounding_box().size
-        spectrum = Spectrum.of(taken, ceil(hypot(size.X, size.Y) / resolution) + 1)
-        spots = (best_spot(spectrum, piece, float(a), border) for a in angles)
-        spot = min((s for s in spots if s), key=lambda s: s.key, default=None)
-        if spot is None:
-            message = f"{piece.label} ne tient pas sur la feuille {sheet}"
-            raise ValueError(message)
-        logger.info("Rangement de %s : %.0f°", piece.label, spot.angle)
+        span = ceil(hypot(size.X, size.Y) / resolution) + 1
+        # Les feuilles déjà ouvertes sont essayées d'abord, puis une feuille vide
+        for taken, placements in zip(grids, sheets, strict=True):  # noqa: B007
+            spot = find_spot(taken, piece, angles, span, border)
+            if spot:
+                break
+        else:
+            taken, placements = np.zeros(shape, dtype=bool), []
+            spot = find_spot(taken, piece, angles, span, border)
+            if spot is None:
+                message = f"{piece.label} ne tient pas sur la feuille {sheet}"
+                raise ValueError(message)
+            grids.append(taken)
+            sheets.append(placements)
+        number = 1 + next(i for i, s in enumerate(sheets) if s is placements)
+        logger.info("Rangement de %s : %.0f°, feuille %d", piece.label, spot.angle, number)
         stamp(taken, dilate(spot.grid, reach), spot.row - reach, spot.column - reach)
         position = spot.column * resolution, spot.row * resolution
         placements.append(Placement(piece.rotated(spot.angle), position))
-    return placements
+    return sheets

@@ -38,6 +38,8 @@ Exporter en SVG pour la découpe :
 
 Le dossier de sortie (`export` par défaut) reçoit `carton.svg` et `papier.svg` (`--cardboard` n'exporte que le carton, `--paper` que le papier). `--proposals` donne les noms des propositions, séparés par des virgules : le papier reçoit un label par proposition, à la place de celui défini par `proposal_text_content` dans `kijuma/config.py`. `--cards` donne les nombres de participants des cartes graduées, séparés par des virgules ou en plage avec un tiret (`5,10-12,25` : 5, 10, 11, 12 et 25), à la place de `participants_amount`.
 
+Si les pièces ne tiennent pas sur une feuille, elles sont rangées sur plusieurs, et chacune a son fichier, numéroté (`carton-1.svg`, `carton-2.svg`, etc.).
+
 Voir la section "Export SVG" dans `kijuma/config.py` pour paramétrer l'export (dimensions de la feuille, écart entre pièces, couleurs des lignes, etc).
 
 ## Paternité
