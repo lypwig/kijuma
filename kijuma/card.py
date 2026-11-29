@@ -7,6 +7,7 @@ from build123d import *
 from . import utils as u
 from . import values as v
 from .base import wrap_fold
+from .text import stroke_face, text_strokes
 
 
 def card_outline() -> Face:
@@ -51,6 +52,26 @@ def card_ticks() -> list[Wire]:
     return [Wire([Edge.make_line(*tick_ends(angle))]) for angle in tick_angles()]
 
 
+def card_digits() -> list[Wire]:
+    """
+    Construit les chiffres de la graduation, à graver, placés comme le contour.
+
+    Chacun est au bout intérieur de son trait, centré dans son axe, à l'endroit. Ils
+    se lisent de gauche à droite : 0 au bout du trait de gauche, jusqu'au dernier à droite.
+    """
+    inner = u.disc_radius - v.card_tick_margin - v.card_tick_length
+    radius = inner - v.card_digit_gap - v.card_digit_size / 2
+    count = v.card_tick_count
+    digits = []
+    for i, angle in enumerate(tick_angles()):
+        place = Location((radius * cos(radians(angle)), radius * sin(radians(angle))))
+        digits += [
+            stroke.moved(place)
+            for stroke in text_strokes(str(count - 1 - i), v.card_digit_size)
+        ]
+    return digits
+
+
 def card_location() -> Location:
     """
     Retourne la place de la carte sur l'assemblage.
@@ -75,13 +96,16 @@ def card() -> Compound:
     paper.label = v.card[0]
     paper.color = Color(*v.card[1])
 
-    # Chaque trait est un petit rectangle, de la largeur de la gravure
+    # Chaque trait est un petit rectangle, de la largeur de la gravure, et chaque chiffre
+    # est tracé d'un trait épaissi à cette largeur
     with BuildPart() as ticks_builder:
         with BuildSketch(Plane.XZ.offset(v.paper_thickness)):
             for angle in tick_angles():
                 (x0, y0), (x1, y1) = tick_ends(angle)
                 with Locations(((x0 + x1) / 2, (y0 + y1) / 2)):
                     Rectangle(v.card_tick_length, v.line_width, rotation=angle)
+            for stroke in card_digits():
+                insert(stroke_face(stroke))
         extrude(amount=v.paper_thickness / 10)
     ticks = ticks_builder.part
     ticks.label = v.card_ticks[0]

@@ -9,7 +9,7 @@ from build123d.topology.shape_core import Shape
 
 from . import values as v
 from .base import base_sheet
-from .card import card_outline, card_ticks
+from .card import card_digits, card_outline, card_ticks
 from .dial import dial_sheet
 from .label import label_outline, label_text
 from .nest import Piece, Placement, nest
@@ -130,7 +130,7 @@ def paper_pieces() -> list[Piece]:
     """Retourne les patrons du label et de la carte graduée."""
     return [
         paper_piece(label_outline(), v.proposal_sheet[0], list(label_text())),
-        paper_piece(card_outline(), v.card[0], card_ticks()),
+        paper_piece(card_outline(), v.card[0], card_ticks() + card_digits()),
     ]
 
 

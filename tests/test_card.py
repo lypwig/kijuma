@@ -8,7 +8,7 @@ from build123d import *
 from kijuma import utils as u
 from kijuma import values as v
 from kijuma.base import base
-from kijuma.card import card, card_outline, card_ticks
+from kijuma.card import card, card_digits, card_outline, card_ticks
 from kijuma.label import proposal
 
 
@@ -104,3 +104,23 @@ def test_ticks_are_radial_on_the_upper_half() -> None:
     tilts = sorted(degrees(atan2(-p.X, p.Y)) for p in outers)
     assert tilts[0] == pytest.approx(-90, abs=1e-6)
     assert tilts[-1] == pytest.approx(90, abs=1e-6)
+
+
+def test_digits_are_engraved_inside_the_card_at_the_inner_end_of_ticks() -> None:
+    """Chaque trait a son chiffre, entre le rivet et son bout intérieur, sur la carte."""
+    digits = card_digits()
+    assert digits
+    inner = u.disc_radius - v.card_tick_margin - v.card_tick_length
+    outline = card_outline()
+    for wire in digits:
+        for point in (wire.position_at(0), wire.position_at(1)):
+            assert abs(point) < inner
+            assert outline.is_inside(Vector(point.X, point.Y))
+
+
+def test_digits_are_read_from_left_to_right() -> None:
+    """Le dernier chiffre est à droite, et le 0 à gauche, au bout du trait de gauche."""
+    digits = card_digits()
+    first = Compound(digits[:1]).center()
+    last = Compound(digits[-1:]).center()
+    assert first.X > 0 > last.X
