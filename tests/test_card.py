@@ -129,7 +129,7 @@ def test_ordinary_ticks_have_the_tick_length() -> None:
     ]
     ticks = card_ticks()
     on_tick = any(abs(long_angles()[1] - a) < ANGLE_TOLERANCE for a in tick_angles())
-    assert len(ordinary) == v.participants_amount - on_tick
+    assert len(ordinary) == v.participants_amount - 1 - on_tick
     for angle in ordinary:
         found = [t for t in ticks if abs(tilt_of(t) - angle) < ANGLE_TOLERANCE]
         assert len(found) == 1
@@ -143,14 +143,15 @@ def test_maximum_and_median_lines_run_to_the_circular_slot(
     monkeypatch: pytest.MonkeyPatch,
     participants: int,
 ) -> None:
-    """Le maximum et la médiane ont un grand trait du bord de la carte à la fente."""
+    """Le maximum, la médiane et le minimum ont un grand trait, du bord à la fente."""
     monkeypatch.setattr(v, "participants_amount", participants)
     angles = tick_angles()
-    maximum, median = long_angles()
+    maximum, median, minimum = long_angles()
     assert maximum == pytest.approx(angles[0])
     assert median == pytest.approx((angles[0] + angles[-1]) / 2)
+    assert minimum == pytest.approx(angles[-1])
     slot = (v.base_wrap_slot_arc_diam + v.base_wrap_slot_width) / 2
-    for angle in (maximum, median):
+    for angle in (maximum, median, minimum):
         pieces = [t for t in card_ticks() if abs(tilt_of(t) - angle) < ANGLE_TOLERANCE]
         radii = [abs(p) for t in pieces for p in (t.position_at(0), t.position_at(1))]
         assert max(radii) == pytest.approx(u.disc_radius - v.card_tick_margin)

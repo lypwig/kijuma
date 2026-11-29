@@ -64,11 +64,11 @@ def tick_ends(angle: float) -> tuple[tuple[float, float], ...]:
 
 
 def long_angles() -> list[float]:
-    """Retourne les angles des deux grands traits : le maximum, puis la médiane."""
+    """Retourne les angles des trois grands traits : le maximum, la médiane, le minimum."""
     # Les traits sont à pas égaux : la médiane est à mi-chemin entre le 0 et le maximum,
     # donc entre deux traits quand le maximum est impair
     angles = tick_angles()
-    return [angles[0], (angles[0] + angles[-1]) / 2]
+    return [angles[0], (angles[0] + angles[-1]) / 2, angles[-1]]
 
 
 def radial_span(
@@ -105,6 +105,9 @@ def long_tick_ends(angle: float) -> list[tuple[tuple[float, float], ...]]:
         span
         for group in digit_groups()
         if (span := radial_span(angle, Compound(group).bounding_box(), v.card_digit_gap))
+        # Un trait qui effleure seulement le coin de la boîte d'un chiffre ne le barre pas :
+        # on ne l'interrompt pas, pour éviter une coupure de moins de 2 fois le jeu
+        and span[1] - span[0] >= 2 * v.card_digit_gap
     ]
     # On retire de [inner, outer] chaque intervalle occupé par un chiffre, en descendant
     pieces, top = [], outer
