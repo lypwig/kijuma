@@ -33,10 +33,10 @@ def tick_step() -> float:
     """Retourne l'écart angulaire entre deux traits, en nombre entier de crans."""
     # N participants font N intervalles, qui doivent tenir dans les 180° des crans
     count = v.participants_amount
-    if count < 1 or count > v.notch_count:
-        msg = f"{count} participants ne tiennent pas sur {v.notch_count} crans"
+    if count < 1 or count > v.teeth_count:
+        msg = f"{count} participants ne tiennent pas sur {v.teeth_count} crans"
         raise ValueError(msg)
-    return u.notch_step * (v.notch_count // count)
+    return u.notch_step * (v.teeth_count // count)
 
 
 def tick_angles() -> list[float]:

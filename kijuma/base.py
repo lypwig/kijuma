@@ -172,9 +172,9 @@ def fold_cover(sheet: BuildSheet) -> None:
     """Plie le bord droit du panneau avant, vu de face, vers l'avant, à son angle."""
     target = v.base_size / 2 - u.cover_inset, 0, 0
     edge = sheet.rims().filter_by(Axis.Y).sort_by_distance(target)[0]
-    gaps = bottom_gaps(edge, v.base_cover_height)
+    gaps = bottom_gaps(edge, v.base_size / 2)
     # La longueur est mesurée depuis le bord du socle : le bout reste à la même place
-    flange(edge, v.base_cover_length - u.cover_inset, cover_angle(), gaps=gaps)
+    flange(edge, v.base_size / 2 - u.cover_inset, cover_angle(), gaps=gaps)
 
 
 def wrap_bend_angle() -> float:
@@ -234,7 +234,7 @@ def fold_wrap(sheet: BuildSheet) -> None:
     back_z = sheet.flats().sort_by(Face.area)[-1].center().Z
     edge = sheet.rims().filter_by(Axis.Y).sort_by_distance((v.base_size / 2, 0, back_z))[0]
     angle = wrap_bend_angle()
-    gaps = bottom_gaps(edge, v.base_wrap_height)
+    gaps = bottom_gaps(edge, v.base_size / 2)
     flange(edge, wrap_wall_length(), -angle, gaps=gaps)
     # Le 2e pli est sur le bout de la tranche, de la même hauteur et du même angle
     x, y = wrap_wall_end()
@@ -317,7 +317,10 @@ def wrap_tab_edge() -> tuple[tuple[float, float], tuple[float, float]]:
     (x, y), (end_x, end_y) = window_bottom(), view_tip_end()
     length = hypot(end_x - x, end_y - y)
     ux, uy = (end_x - x) / length, (end_y - y) / length
-    near, far = (length - v.base_wrap_tab_width) / 2, (length + v.base_wrap_tab_width) / 2
+    near, far = (
+        (length - v.base_left_strip_width) / 2,
+        (length + v.base_left_strip_width) / 2,
+    )
     return (x + near * ux, y + near * uy), (x + far * ux, y + far * uy)
 
 
@@ -381,8 +384,8 @@ def fold_wrap_tab(sheet: BuildSheet) -> None:
     # Avec le rabat déplié, la languette le suit : sa tête n'est plus au panneau arrière
     frame = Plane.XZ.location
     moved = frame.inverse() * wrap_fold() * frame
-    shape_strip_head(sheet, wall, angle, v.base_wrap_tab_width, moved)
-    cut_strip_window(sheet, wall, angle, v.base_wrap_tab_width)
+    shape_strip_head(sheet, wall, angle, v.base_left_strip_width, moved)
+    cut_strip_window(sheet, wall, angle, v.base_left_strip_width)
 
 
 def fold_sides(sheet: BuildSheet) -> None:

@@ -30,7 +30,7 @@ def label_text(text: str | None = None) -> list[Wire]:
     """
     return text_strokes(
         v.proposal_text_content if text is None else text,
-        v.proposal_font_size,
+        v.proposal_text_size,
     )
 
 

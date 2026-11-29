@@ -485,7 +485,7 @@ def test_cut_has_a_slot_for_the_wrap_tab(body: Solid) -> None:
         e
         for e in body.edges()
         if e.geom_type == GeomType.LINE
-        and abs(e.length - v.base_wrap_tab_width) < TOLERANCE
+        and abs(e.length - v.base_left_strip_width) < TOLERANCE
         and abs((e.center().X - x1) * nx + (e.center().Z - z1) * nz + depth) < TOLERANCE
     ]
     assert bottoms, "fond de la fente introuvable"
@@ -501,7 +501,7 @@ def test_base_has_a_single_strip() -> None:
 def test_wrap_tab_follows_the_cut_and_reaches_the_back_panel(body: Solid) -> None:
     """Une languette du rabat longe la découpe à 45° et traverse le panneau arrière."""
     (x1, z1), (x2, z2) = wrap_tab_hinge()
-    assert hypot(x2 - x1, z2 - z1) == pytest.approx(v.base_wrap_tab_width)
+    assert hypot(x2 - x1, z2 - z1) == pytest.approx(v.base_left_strip_width)
     middle = Vector((x1 + x2) / 2, 0, (z1 + z2) / 2)
     # Faces planes à 45° (normale dans le plan XZ) qui bordent la charnière, côté vide
     walls = [
@@ -510,7 +510,7 @@ def test_wrap_tab_follows_the_cut_and_reaches_the_back_panel(body: Solid) -> Non
         if f.geom_type == GeomType.PLANE
         and abs(f.normal_at().Y) < TOLERANCE
         and abs(abs(f.normal_at().X) - abs(f.normal_at().Z)) < TOLERANCE
-        and hypot(f.center().X - middle.X, f.center().Z - middle.Z) < v.base_wrap_tab_width
+        and hypot(f.center().X - middle.X, f.center().Z - middle.Z) < v.base_left_strip_width
     ]
     assert walls, "mur de la languette introuvable"
     # Le mur va du rabat jusqu'à la face arrière du panneau arrière

@@ -242,7 +242,7 @@ def test_ticks_fall_on_the_notches(
     for angle in angles:
         assert angle / u.notch_step == pytest.approx(round(angle / u.notch_step), abs=1e-6)
     # Le pas est le plus grand nombre entier de crans qui tient dans les 180°
-    assert tick_step() == pytest.approx(u.notch_step * (v.notch_count // participants))
+    assert tick_step() == pytest.approx(u.notch_step * (v.teeth_count // participants))
     assert angles[0] == pytest.approx(180 - participants * tick_step())
 
 

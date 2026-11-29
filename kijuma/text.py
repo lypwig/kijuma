@@ -13,6 +13,8 @@ from . import values as v
 EPSILON = 1e-9  # tolérance des calculs de croisement
 MIN_LOOP_POINTS = 2  # points au-delà desquels un retour sur un point referme une boucle
 PERIODIC_MIN_POINTS = 4  # points minimum d'une courbe fermée : 3 distincts, plus le retour
+TEXT_CORNER_ANGLE = 50  # changement de direction d'un angle vif du texte, en °
+TEXT_STRAIGHT_RATIO = 2.5  # longueur, en fois la médiane, d'un segment qui reste droit
 
 
 @cache
@@ -111,14 +113,14 @@ def cut_indices(points: list[tuple[float, float]]) -> list[int]:
     être courbés avec leurs voisins.
     """
     lengths = [hypot(b[0] - a[0], b[1] - a[1]) for a, b in pairwise(points)]
-    long_segment = v.text_straight_ratio * median(lengths)
+    long_segment = TEXT_STRAIGHT_RATIO * median(lengths)
     cuts = set()
     for i in range(1, len(points) - 1):
         (x0, y0), (x1, y1), (x2, y2) = points[i - 1 : i + 2]
         turn = degrees(atan2(y2 - y1, x2 - x1) - atan2(y1 - y0, x1 - x0))
         # Ramène le changement de direction entre -180° et 180°
         turn = (turn + 180) % 360 - 180
-        sharp = abs(turn) > v.text_corner_angle
+        sharp = abs(turn) > TEXT_CORNER_ANGLE
         straight = long_segment < max(lengths[i - 1], lengths[i])
         if sharp or straight:
             cuts.add(i)
