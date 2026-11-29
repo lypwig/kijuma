@@ -1,6 +1,6 @@
 """Construit le cadran servant à afficher le profil de mérite."""
 
-from math import cos, floor, hypot, radians, sin, tan
+from math import ceil, cos, degrees, floor, hypot, radians, sin, tan
 
 from build123d import *
 
@@ -89,37 +89,42 @@ def flap_pocket(flap_start: float, end: float, depth: float) -> Sketch:
     return sketch.sketch_local
 
 
-def flap_teeth_step(start: float, end: float, depth: float) -> float:
-    """Retourne le pas des dents du bout rabattu, aligné sur celles du disque du volet."""
-    # Le bout rabattu est à `charnière - retrait` du centre. Ses dents sont creusées vers
-    # l'extérieur : sommets au bout, creux plus loin d'une profondeur de dent. Elles
-    # s'emboîtent dans celles du disque de la face avant, qui ont le même pas angulaire :
-    # à mi-hauteur des dents, leur pas est donc cet angle, pris à ce rayon.
-    _, _, hinge = flap_hinge(start, end)
-    _, reach = flap_span(depth)
-    radius = hinge - reach + v.dial_flap_teeth_depth / 2
-    return radius * radians(v.base_cover_teeth_step)
-
-
 def flap_teeth_points(start: float, end: float, depth: float) -> list[tuple[float, float]]:
     """Retourne les points (abscisse, profondeur) du zigzag des dents du bout rabattu."""
     # Le bout rabattu est un segment perpendiculaire à la direction médiane du secteur,
     # à la distance `charnière - retrait` du centre, aussi large que le secteur à ce rayon
-    _, half, hinge = flap_hinge(start, end)
+    mid, half, hinge = flap_hinge(start, end)
     _, reach = flap_span(depth)
-    width = 2 * (hinge - reach) * tan(half)
-    step, tooth = flap_teeth_step(start, end, depth), v.dial_flap_teeth_depth
-    # Dents entières, centrées, et à chaque bout une demi-dent descendante, qui se
-    # prolonge à fond de dent jusqu'au bord de la languette, sans espace lisse
-    count = max(0, floor(width / step) - 1)
-    if not count:
+    radius = hinge - reach
+    width = 2 * radius * tan(half)
+    tooth = v.dial_flap_teeth_depth
+    # Les dents s'emboîtent dans celles du disque du volet, dont les sommets sont sur les
+    # crans : les sommets du bout sont entre deux crans, et ses creux sur les crans. Une
+    # dent est à l'abscisse `distance * tan(angle - direction médiane)`, la distance étant
+    # celle de son sommet au centre, ou celle de son creux, plus profond d'une dent.
+    step = radius * radians(u.notch_step)  # pas approché, au milieu du bout
+
+    def across(notch: float, distance: float) -> float:
+        return distance * tan(radians(notch * u.notch_step) - mid)
+
+    # Dents entières seulement, à une dent de chaque bord : le zigzag y finit par une
+    # demi-dent descendante, qui se prolonge à fond de dent jusqu'au bord de la languette
+    notches = [
+        k
+        for k in range(
+            floor((degrees(mid) - 90) / u.notch_step),
+            ceil((degrees(mid) + 90) / u.notch_step),
+        )
+        if abs(across(k + 0.5, radius)) <= width / 2 - step
+    ]
+    if not notches:
         return []
     edge = width / 2 + 1  # au-delà du bord de la languette, pour couper franchement
-    reach_end = (count / 2 + 0.5) * step
-    points = [(-edge, tooth), (-reach_end, tooth)]
-    for i in range(count):
-        points += [((i - count / 2) * step, 0), ((i + 0.5 - count / 2) * step, tooth)]
-    return [*points, (count / 2 * step, 0), (reach_end, tooth), (edge, tooth)]
+    deep = radius + tooth
+    points = [(-edge, tooth), (across(notches[0], deep), tooth)]
+    for k in notches:
+        points += [(across(k + 0.5, radius), 0), (across(k + 1, deep), tooth)]
+    return [*points, (edge, tooth)]
 
 
 def flap_teeth(start: float, end: float, depth: float) -> Sketch | None:

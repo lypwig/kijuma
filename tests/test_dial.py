@@ -1,10 +1,12 @@
 """Vérifie que la tôle des cadrans, une fois dépliée, ne se superpose pas."""
 
-from math import hypot, radians
+from itertools import pairwise
+from math import atan2, degrees, hypot
 
 import pytest
 from build123d import *
 
+from kijuma import utils as u
 from kijuma import values as v
 from kijuma.dial import (
     dial,
@@ -15,7 +17,6 @@ from kijuma.dial import (
     flap_span,
     flap_teeth,
     flap_teeth_points,
-    flap_teeth_step,
 )
 
 AREA_TOLERANCE = 1e-3  # mm²
@@ -78,28 +79,40 @@ def test_flap_tip_has_teeth(index: int) -> None:
     part = dial(index * v.dial_tab_step, index * v.dial_slot_step, extra)
     # Le bout rabattu est la face la plus avancée : la tôle y est à `depth + 2 e + r`
     tip_y = -(depth + 2 * v.cardboard_thickness + v.bend_radius)
-    # Un côté de dent va du sommet au creux, un demi-pas plus loin et plus profond
-    side = hypot(flap_teeth_step(start, end, depth) / 2, v.dial_flap_teeth_depth)
-    sides = [
-        e
+    tip_lengths = sorted(
+        e.length
         for e in part.edges()
         if e.geom_type == GeomType.LINE
         and pytest.approx(tip_y, abs=TOLERANCE) == e.center().Y
-        and pytest.approx(side, abs=TOLERANCE) == e.length
-    ]
+    )
     assert points
-    # Les côtés sont les segments en pente du zigzag, hors les deux fonds prolongés
+    # Les côtés de dent sont les segments en pente du zigzag, hors les deux fonds prolongés
+    sides = [hypot(b[0] - a[0], b[1] - a[1]) for a, b in pairwise(points[1:-1])]
     assert len(sides) == len(points) - 3
+    for side in sides:
+        match = min(tip_lengths, key=lambda length: abs(length - side))
+        assert pytest.approx(side, abs=TOLERANCE) == match
+        tip_lengths.remove(match)
 
 
-def test_flap_teeth_step_matches_the_cover_disc_teeth() -> None:
-    """Le pas des dents du bout rabattu est l'angle de celles du disque, à mi-hauteur."""
-    start, end = flap_angles(0)
-    _, _, hinge = flap_hinge(start, end)
-    _, reach = flap_span(v.dial_flap_depth)
-    middle = hinge - reach + v.dial_flap_teeth_depth / 2
-    # Le bout rabattu est entre le sommet des dents du disque et leur creux
-    cover = v.base_cover_disc_diam / 2
-    assert cover - v.base_cover_teeth_depth < middle < cover
-    step = flap_teeth_step(start, end, v.dial_flap_depth)
-    assert pytest.approx(radians(v.base_cover_teeth_step)) == step / middle
+@pytest.mark.parametrize("index", range(len(v.dials)))
+def test_flap_teeth_fit_into_the_cover_disc_teeth(index: int) -> None:
+    """Les sommets des dents du bout sont entre deux crans du disque, les creux dessus."""
+    extra = (len(v.dials) - 1 - index) * v.cardboard_thickness
+    start, end = flap_angles(index * v.dial_slot_step)
+    depth = v.dial_flap_depth + extra
+    mid, _, hinge = flap_hinge(start, end)
+    _, reach = flap_span(depth)
+    radius = hinge - reach
+    points = flap_teeth_points(start, end, depth)
+    peaks = [x for x, y in points if y == 0]
+    valleys = [x for x, y in points[1:-1] if y > 0]
+    assert peaks
+    # Un point (abscisse, profondeur) est à l'angle de la direction médiane, plus celui
+    # de son abscisse vue du centre, à la distance du sommet ou du creux
+    for x in peaks:
+        notch = degrees(mid + atan2(x, radius)) / u.notch_step
+        assert notch % 1 == pytest.approx(0.5, abs=1e-6)
+    for x in valleys:
+        notch = degrees(mid + atan2(x, radius + v.dial_flap_teeth_depth)) / u.notch_step
+        assert notch == pytest.approx(round(notch), abs=1e-6)

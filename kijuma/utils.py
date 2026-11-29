@@ -32,6 +32,7 @@ cover_offset = 2 * v.bend_radius + v.cardboard_thickness
 # Jeu symbolique entre deux faces de tôle qui ne doivent pas se toucher, comme le rabat et
 # le volet : un contact exact, ou un bord dans le plan d'une autre face, fait échouer
 # l'épaississement de la tôle
+notch_step = 180 / v.notch_count  # pas angulaire des crans des cadrans et du disque, en °
 min_gap = 0.001
 
 # Enfoncement du pli du volet dans le socle, pour que le rabat passe à l'extérieur du pli

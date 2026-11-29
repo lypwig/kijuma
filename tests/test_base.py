@@ -397,7 +397,7 @@ def test_support_angle_is_configurable(
 def test_cover_disc_arc_has_teeth(body: Solid) -> None:
     """L'arc du disque du volet est denté au pas exact, avec des dents entières."""
     outer_y = -(2 * v.bend_radius + v.cardboard_thickness)  # face avant du volet
-    radius, step = v.base_cover_disc_diam / 2, radians(v.base_cover_teeth_step)
+    radius, step = v.base_cover_disc_diam / 2, radians(u.notch_step)
     # Un côté de dent relie un sommet, sur le cercle, au creux à mi-pas, plus profond
     deep = radius - v.base_cover_teeth_depth
     side = hypot(radius - deep * cos(step / 2), deep * sin(step / 2))
@@ -413,6 +413,4 @@ def test_cover_disc_arc_has_teeth(body: Solid) -> None:
     assert len(sides) == len(points) - 1
     # Tous les sommets sont sur les multiples du pas
     peaks = [angle for angle, depth in points if depth == 0]
-    assert all(
-        angle % v.base_cover_teeth_step == pytest.approx(0, abs=1e-6) for angle in peaks
-    )
+    assert all(angle % u.notch_step == pytest.approx(0, abs=1e-6) for angle in peaks)

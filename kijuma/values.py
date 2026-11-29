@@ -77,9 +77,7 @@ base_support_tilt = 20  # inclinaison du socle, vers l'arrière, une fois posé 
 base_cover_height = base_size / 2  # hauteur du volet
 base_cover_length = base_size / 2  # longueur du volet, depuis le bord droit du panneau
 base_cover_disc_diam = 91  # diamètre du disque du volet, centré sur le rivet
-base_cover_teeth_step = (
-    1.5  # pas angulaire des dents, en °, aussi celui des dents des cadrans
-)
+notch_count = 120  # nombre de crans sur 180°, ceux des dents du disque et des cadrans
 base_cover_teeth_depth = 0.75  # profondeur des dents de l'arc du disque
 
 # --- Rabat (contourne la tranche droite, recouvre le volet) ---
