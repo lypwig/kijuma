@@ -1,6 +1,7 @@
 """Vérifie que les pièces de l'assemblage ne s'interpénètrent pas."""
 
 from itertools import combinations
+from math import pi
 
 import pytest
 from build123d import *
@@ -13,6 +14,19 @@ from kijuma.assembly import assembly, rivet
 # Seuil sous lequel on ignore le recouvrement : la tige du rivet et son trou ont le même
 # diamètre, leurs cylindres confondus donnent environ 0,03 mm³ de bruit de calcul.
 VOLUME_TOLERANCE = 0.05  # mm³
+
+# Épaisseur empilée entre les 2 têtes du rivet : carte, rabat, volet, panneaux, cadrans et
+# plis. Le rivet standard, plus court, serre l'empilement : sa tête arrière mord dans le
+# carton de la différence, ce qui est voulu et n'est pas compté comme un recouvrement.
+STACK = (4 + len(c.dials)) * c.cardboard_thickness + 2 * c.bend_radius + c.paper_thickness
+
+
+def head_squeeze() -> float:
+    """Retourne le volume dont la tête arrière du rivet mord dans le socle."""
+    head_diam = c.rivet_head[0]
+    ring = pi * (head_diam**2 - c.rivet_diam**2) / 4
+    return ring * max(0, STACK - c.rivet_length)
+
 
 # Un cadran ne peut pas tourner plus que ceux qui sont derrière lui : leurs languettes
 # passent dans sa fente et le bloqueraient. Les angles décroissent donc de l'arrière à
@@ -52,6 +66,8 @@ def overlaps(parts: list[Shape], angles: tuple[float, ...]) -> list[str]:
     found = []
     for first, second in combinations(moved, 2):
         volume = sum(solid.volume for solid in (first & second).solids())
+        if {first.label, second.label} == {c.base[0], c.rivet[0]}:
+            volume -= head_squeeze()
         if volume > VOLUME_TOLERANCE:
             found.append(f"{first.label} / {second.label} : {volume:.3f} mm³")
     return found
@@ -80,10 +96,13 @@ def test_rivet_has_an_identical_head_at_each_end() -> None:
 
 def test_rivet_heads_rest_on_the_card_and_on_the_back_panel(parts: list[Shape]) -> None:
     """La tête avant est contre la carte, et la tête arrière contre le panneau arrière."""
+    # Si le rivet est plus court que l'empilement, la tête arrière s'enfonce dans le panneau
     rivet_box = parts[1].bounding_box()
     head_thickness = c.rivet_head[1]
     assert pytest.approx(-u.rivet_seat - head_thickness) == rivet_box.min.Y
     # Une colonne autour du rivet isole le panneau arrière, dont on prend la face arrière
     column = Box(2 * c.rivet_head[0], 100, 2 * c.rivet_head[0])
     back = (parts[0] & column).bounding_box().max.Y
-    assert rivet_box.max.Y - head_thickness == pytest.approx(back, abs=2 * u.min_gap)
+    squeeze = max(0, STACK - c.rivet_length)
+    expected = back - squeeze
+    assert rivet_box.max.Y - head_thickness == pytest.approx(expected, abs=2 * u.min_gap)
