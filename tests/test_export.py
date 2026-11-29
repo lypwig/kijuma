@@ -16,6 +16,7 @@ from kijuma.export import (
     flat_pieces,
     main,
     paper_pieces,
+    parse_participants,
     parse_proposals,
 )
 from kijuma.nest import Placement, nest
@@ -123,3 +124,41 @@ def test_main_proposals_option_overrides_the_default_label(tmp_path: Path) -> No
     root = ET.parse(tmp_path / PAPER_FILE).getroot()  # noqa: S314
     layers = {g.get("id"): list(g) for g in root.iter("{http://www.w3.org/2000/svg}g")}
     assert len(layers["Decoupe"]) == len(paper_pieces(["A", "B", "C"]))
+
+
+def test_parse_participants_like_a_print_range() -> None:
+    """Les nombres sont séparés par des virgules, une plage s'écrit avec un tiret."""
+    assert parse_participants("5,10-12, 25") == [5, 10, 11, 12, 25]
+    assert parse_participants("") == []
+    assert parse_participants("7-7") == [7]
+
+
+@pytest.mark.parametrize("text", ["a", "5-", "-5", "12-10", "0", "3-b"])
+def test_parse_participants_rejects_invalid_text(text: str) -> None:
+    """Un texte qui n'est pas un nombre ou une plage croissante est refusé."""
+    with pytest.raises(ValueError, match="participants"):
+        parse_participants(text)
+
+
+def test_paper_has_a_card_per_participant_count() -> None:
+    """Chaque nombre de participants a sa carte, et la valeur par défaut est conservée."""
+    before = v.participants_amount
+    pieces = paper_pieces(cards=[8, 20])
+    assert [p.label for p in pieces[1:]] == [f"{v.card[0]} 8", f"{v.card[0]} 20"]
+    # Plus il y a de participants, plus il y a de traits gravés
+    assert len(pieces[2].engravings) > len(pieces[1].engravings)
+    assert v.participants_amount == before
+
+
+def test_main_cards_option_adds_cards(tmp_path: Path) -> None:
+    """Avec `--cards`, le SVG a un contour de découpe par carte demandée."""
+    main([str(tmp_path), "--paper", "--cards", "5,8-9"])
+    root = ET.parse(tmp_path / PAPER_FILE).getroot()  # noqa: S314
+    layers = {g.get("id"): list(g) for g in root.iter("{http://www.w3.org/2000/svg}g")}
+    assert len(layers["Decoupe"]) == len(paper_pieces(cards=[5, 8, 9]))
+
+
+def test_main_cards_option_rejects_a_bad_range(tmp_path: Path) -> None:
+    """Une plage invalide fait échouer la commande avec une erreur d'usage."""
+    with pytest.raises(SystemExit):
+        main([str(tmp_path), "--paper", "--cards", "9-5"])

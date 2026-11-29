@@ -32,9 +32,9 @@ Lancer les tests (non-intersection des pièces, tôle dépliée sans superpositi
 
 Exporter en SVG pour la découpe :
 
-    uv run python -m kijuma.export [dossier] [--cardboard | --paper] [--proposals A,B,C]
+    uv run python -m kijuma.export [dossier] [--cardboard | --paper] [--proposals A,B,C] [--cards 5,10-12]
 
-Le dossier de sortie (`export` par défaut) reçoit `carton.svg` et `papier.svg` (`--cardboard` n'exporte que le carton, `--paper` que le papier). `--proposals` donne les noms des propositions, séparés par des virgules : le papier reçoit un label par proposition, à la place de celui défini par `proposal_text_content` dans `kijuma/values.py`.
+Le dossier de sortie (`export` par défaut) reçoit `carton.svg` et `papier.svg` (`--cardboard` n'exporte que le carton, `--paper` que le papier). `--proposals` donne les noms des propositions, séparés par des virgules : le papier reçoit un label par proposition, à la place de celui défini par `proposal_text_content` dans `kijuma/values.py`. `--cards` donne les nombres de participants des cartes graduées, séparés par des virgules ou en plage avec un tiret (`5,10-12,25` : 5, 10, 11, 12 et 25), à la place de `participants_amount`.
 
 Voir la section "Export SVG" dans `kijuma/values.py` pour paramétrer l'export (dimensions de la feuille, écart entre pièces, couleurs des lignes, etc).
 

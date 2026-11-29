@@ -3,6 +3,7 @@
 import argparse
 import logging
 from pathlib import Path
+from unittest.mock import patch
 
 from build123d import *
 from build123d.topology.shape_core import Shape
@@ -131,20 +132,56 @@ def parse_proposals(text: str) -> list[str]:
     return [proposal for part in text.split(",") if (proposal := part.strip())]
 
 
-def paper_pieces(proposals: list[str] | None = None) -> list[Piece]:
+def parse_participants(text: str) -> list[int]:
     """
-    Retourne les patrons d'un label par proposition et de la carte graduée.
+    Retourne les nombres de participants d'un texte, comme une plage d'impression.
 
-    Sans `proposals`, il n'y a qu'un label, avec le texte défini dans les valeurs.
+    Les valeurs sont séparées par des virgules, et une plage s'écrit avec un tiret :
+    "5,10-12,25" donne 5, 10, 11, 12 et 25. Lève ValueError si le texte est invalide.
+    """
+    counts: list[int] = []
+    for raw in text.split(","):
+        part = raw.strip()
+        if not part:
+            continue
+        first, dash, last = part.partition("-")
+        try:
+            start, end = int(first), int(last) if dash else int(first)
+        except ValueError:
+            msg = f"nombre de participants invalide : {part!r}"
+            raise ValueError(msg) from None
+        if not 0 < start <= end:
+            msg = f"plage de participants invalide : {part!r}"
+            raise ValueError(msg)
+        counts += range(start, end + 1)
+    return counts
+
+
+def paper_pieces(
+    proposals: list[str] | None = None,
+    cards: list[int] | None = None,
+) -> list[Piece]:
+    """
+    Retourne les patrons d'un label par proposition et d'une carte par effectif.
+
+    Sans `proposals`, il n'y a qu'un label, avec le texte défini dans les valeurs. Sans
+    `cards`, il n'y a qu'une carte, avec le nombre de participants défini dans les valeurs.
     """
     texts = proposals or [v.proposal_text_content]
-    labels = [
+    pieces = [
         paper_piece(
-            label_outline(), f"{v.proposal_sheet[0]} {text}", list(label_text(text)),
+            label_outline(),
+            f"{v.proposal_sheet[0]} {text}",
+            list(label_text(text)),
         )
         for text in texts
     ]
-    return [*labels, paper_piece(card_outline(), v.card[0], card_ticks() + card_digits())]
+    for count in cards or [v.participants_amount]:
+        # La carte lit le nombre de participants des valeurs, changé le temps de la dessiner
+        with patch.object(v, "participants_amount", count):
+            engravings = card_ticks() + card_digits()
+            pieces.append(paper_piece(card_outline(), f"{v.card[0]} {count}", engravings))
+    return pieces
 
 
 def setup_logging() -> None:
@@ -170,9 +207,13 @@ def export_cardboard(path: Path) -> None:
     )
 
 
-def export_paper(path: Path, proposals: list[str] | None = None) -> None:
-    """Range les labels et la carte graduée sur la feuille de papier, et les écrit."""
-    placements = nest(paper_pieces(proposals), sheet=v.export_paper_sheet_size)
+def export_paper(
+    path: Path,
+    proposals: list[str] | None = None,
+    cards: list[int] | None = None,
+) -> None:
+    """Range les labels et les cartes graduées sur la feuille de papier, et les écrit."""
+    placements = nest(paper_pieces(proposals, cards), sheet=v.export_paper_sheet_size)
     logger.info("Écriture de %s", path)
     export_svg(placements, str(path))
 
@@ -194,17 +235,29 @@ def main(argv: list[str] | None = None) -> None:
         help="noms des propositions, séparés par des virgules, un label chacune "
         "(remplace le texte de `proposal_text_content`)",
     )
+    parser.add_argument(
+        "--cards",
+        default="",
+        metavar="PLAGE",
+        help="nombres de participants, une carte chacun, séparés par des virgules ou "
+        'en plage avec un tiret, comme "5,10-12,25" '
+        "(remplace `participants_amount`)",
+    )
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--cardboard", action="store_true", help="n'exporter que le carton")
     group.add_argument("--paper", action="store_true", help="n'exporter que le papier")
     args = parser.parse_args(argv)
+    try:
+        cards = parse_participants(args.cards)
+    except ValueError as error:
+        parser.error(str(error))
 
     setup_logging()
     args.folder.mkdir(parents=True, exist_ok=True)
     if not args.paper:
         export_cardboard(args.folder / CARDBOARD_FILE)
     if not args.cardboard:
-        export_paper(args.folder / PAPER_FILE, parse_proposals(args.proposals))
+        export_paper(args.folder / PAPER_FILE, parse_proposals(args.proposals), cards)
 
 
 if __name__ == "__main__":
