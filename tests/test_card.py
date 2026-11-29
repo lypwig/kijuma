@@ -96,9 +96,9 @@ def test_card_follows_open_wrap(monkeypatch: pytest.MonkeyPatch, angle: float) -
 
 
 def test_ticks_are_radial_on_the_upper_half() -> None:
-    """La graduation est faite de traits radiaux, depuis le rivet, sur les 180° du haut."""
+    """La graduation est faite de traits radiaux, depuis le rivet, sur la carte."""
     ticks = card_ticks()
-    assert len(ticks) == v.participants_amount
+    assert len(ticks) == v.participants_amount + 1
     center = Vector(0, 0)
     for tick in ticks:
         inner, outer = sorted(
@@ -109,11 +109,10 @@ def test_ticks_are_radial_on_the_upper_half() -> None:
         assert pytest.approx(u.disc_radius - v.card_tick_margin) == abs(outer - center)
         # Les traits sont dans le prolongement du rayon
         assert (outer - inner).cross(outer - center).length == pytest.approx(0, abs=1e-6)
-    # Ils vont de l'horizontale à gauche à l'horizontale à droite, par la verticale
+    # Ils sont aux angles de la graduation, comptés depuis la verticale
     outers = [max((t.position_at(0), t.position_at(1)), key=abs) for t in ticks]
     tilts = sorted(degrees(atan2(-p.X, p.Y)) for p in outers)
-    assert tilts[0] == pytest.approx(-90, abs=1e-6)
-    assert tilts[-1] == pytest.approx(90, abs=1e-6)
+    assert tilts == pytest.approx([angle - 90 for angle in tick_angles()], abs=1e-6)
 
 
 def test_digits_are_engraved_inside_the_card_at_the_inner_end_of_ticks() -> None:
@@ -138,22 +137,22 @@ def test_digits_are_read_from_left_to_right() -> None:
 
 @pytest.mark.parametrize(
     ("count", "step", "shown"),
-    [(5, 1, 5), (20, 1, 20), (21, 2, 11), (41, 2, 21)],
+    [(4, 1, 5), (20, 1, 21), (21, 2, 12), (25, 2, 14), (40, 2, 21)],
 )
-def test_one_digit_in_two_when_ticks_are_many(
+def test_one_digit_in_two_when_participants_are_many(
     monkeypatch: pytest.MonkeyPatch,
     count: int,
     step: int,
     shown: int,
 ) -> None:
-    """Dès 21 traits, un chiffre sur 2 est gravé, le 0 compris, sans chevauchement."""
-    monkeypatch.setattr(v, "card_tick_count", count)
+    """Dès 21 participants, un chiffre sur 2 est gravé, le 0 compris, sans chevauchement."""
+    monkeypatch.setattr(v, "participants_amount", count)
     monkeypatch.setattr(v, "card_digit_step_from", 21)
     assert digit_step() == step
     groups = digit_groups()
     assert len(groups) == shown
-    assert len(card_ticks()) == count
-    # Les traits de deux chiffres voisins ne se touchent pas, même avec 41 traits
+    assert len(card_ticks()) == count + 1
+    # Les traits de deux chiffres voisins ne se touchent pas, même avec 40 participants
     for a, b in pairwise(groups):
         assert Compound(a).distance_to(Compound(b)) > v.line_width
 
@@ -164,7 +163,7 @@ def test_ticks_fall_on_the_notches(
     participants: int,
 ) -> None:
     """Chaque trait est sur un cran du disque, le 0 à 180°, et le maximum au-dessus."""
-    monkeypatch.setattr(v, "card_tick_count", participants + 1)
+    monkeypatch.setattr(v, "participants_amount", participants)
     angles = tick_angles()
     assert len(angles) == participants + 1
     assert angles[-1] == pytest.approx(180)
@@ -174,3 +173,17 @@ def test_ticks_fall_on_the_notches(
     # Le pas est le plus grand nombre entier de crans qui tient dans les 180°
     assert tick_step() == pytest.approx(u.notch_step * (v.notch_count // participants))
     assert angles[0] == pytest.approx(180 - participants * tick_step())
+
+
+def test_odd_maximum_is_engraved_where_the_next_even_number_would_be(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Avec un chiffre sur 2 et un maximum impair, celui-ci est gravé un pas plus loin."""
+    monkeypatch.setattr(v, "participants_amount", 25)
+    monkeypatch.setattr(v, "card_digit_step_from", 21)
+    first = Compound(digit_groups()[0]).center()
+    # Le nombre maximal est à droite de tous les autres, un pas après son trait
+    angle = degrees(atan2(first.Y, first.X))
+    assert angle == pytest.approx(tick_angles()[0] - tick_step(), abs=3)
+    assert len(digit_groups()) == 13 + 1
+    assert abs(first) < u.disc_radius

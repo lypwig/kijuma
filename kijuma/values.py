@@ -10,7 +10,7 @@ animated_dial = 1  # numéro du cadran à animer, de 1 à len(dials)
 base_support_angle = 180  # angle du pli du support par rapport au panneau arrière
 base_cover_angle = 180  # angle du pli du volet par rapport au panneau avant (180° = replié)
 base_wrap_angle = 180  # angle total des 2 plis du rabat (180° : replié, 0° : à plat)
-participants_amount = 25 + 1  # nombre de participants sur la carte
+participants_amount = 25  # nombre de participants sur la carte, d'où un trait de plus
 
 # === Global ===
 
@@ -133,7 +133,7 @@ proposal_text_content = "Proposition"  # Contenu du texte par défaut à graver 
 card_tick_length = 5  # longueur des traits, dirigés vers le rivet
 card_digit_size = 4.5  # hauteur des chiffres gravés au bout intérieur des traits
 card_digit_gap = 1.5  # distance entre le bout intérieur des traits et les chiffres
-card_digit_step_from = 21 + 1  # nombre de traits dès lequel un seul chiffre sur 2 est gravé
+card_digit_step_from = 21  # nombre de participants dès lequel un chiffre sur 2 est gravé
 card_tick_margin = 0  # distance entre le bout extérieur des traits et le bord de la carte
 
 # === Export SVG ===

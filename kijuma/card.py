@@ -32,11 +32,11 @@ def arc_limits() -> tuple[float, float]:
 def tick_step() -> float:
     """Retourne l'écart angulaire entre deux traits, en nombre entier de crans."""
     # N participants font N intervalles, qui doivent tenir dans les 180° des crans
-    intervals = v.participants_amount - 1
-    if intervals < 1 or intervals > v.notch_count:
-        msg = f"{v.participants_amount} traits ne tiennent pas sur {v.notch_count} crans"
+    count = v.participants_amount
+    if count < 1 or count > v.notch_count:
+        msg = f"{count} participants ne tiennent pas sur {v.notch_count} crans"
         raise ValueError(msg)
-    return u.notch_step * (v.notch_count // intervals)
+    return u.notch_step * (v.notch_count // count)
 
 
 def tick_angles() -> list[float]:
@@ -47,8 +47,8 @@ def tick_angles() -> list[float]:
     (180°) et les suivants avancent vers la droite d'un nombre entier de crans : le trait
     du nombre maximal est donc à 180° moins ce nombre de crans, souvent au-dessus de 0°.
     """
-    step, intervals = tick_step(), v.participants_amount - 1
-    return [180 - step * (intervals - i) for i in range(intervals + 1)]
+    step, count = tick_step(), v.participants_amount
+    return [180 - step * (count - i) for i in range(count + 1)]
 
 
 def tick_ends(angle: float) -> tuple[tuple[float, float], ...]:
@@ -69,7 +69,7 @@ def card_ticks() -> list[Wire]:
 
 
 def digit_step() -> int:
-    """Retourne l'écart entre deux chiffres gravés : 2 quand les traits sont nombreux."""
+    """Retourne l'écart entre deux chiffres gravés : 2 si les participants sont nombreux."""
     return 2 if v.participants_amount >= v.card_digit_step_from else 1
 
 
@@ -78,16 +78,20 @@ def digit_groups() -> list[list[Wire]]:
     Construit les traits de chaque chiffre gravé, de la droite vers la gauche.
 
     Chacun est au bout intérieur de son trait, centré dans son axe, à l'endroit. Quand
-    les traits sont nombreux, un chiffre sur 2 est gravé, en commençant par le 0.
+    les participants sont nombreux, un chiffre sur 2 est gravé, en commençant par le 0.
+    Si le nombre maximal est alors impair, il est quand même gravé, à la place du nombre
+    pair suivant, où le trait n'existe pas.
     """
     inner = u.disc_radius - v.card_tick_margin - v.card_tick_length
     radius = inner - v.card_digit_gap - v.card_digit_size / 2
-    count = v.participants_amount
+    count, step = v.participants_amount, digit_step()
+    numbered = [(count - i, angle) for i, angle in enumerate(tick_angles())]
+    shown = [(number, angle) for number, angle in numbered if number % step == 0]
+    # Le nombre pair suivant le maximal serait un pas plus loin que le trait du maximal
+    if count % step:
+        shown.insert(0, (count, numbered[0][1] - tick_step()))
     groups = []
-    for i, angle in enumerate(tick_angles()):
-        number = count - 1 - i
-        if number % digit_step():
-            continue
+    for number, angle in shown:
         place = Location((radius * cos(radians(angle)), radius * sin(radians(angle))))
         groups.append(
             [
