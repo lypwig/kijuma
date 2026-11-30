@@ -56,10 +56,13 @@ POSITIONS = {
 def parts() -> list[Shape]:
     """Retourne le présentoir, le rivet et les cadrans de l'assemblage."""
     children = {c.label: c for c in merit_profile().children}
-    base_part = next(
-        p for p in children[c.base_group_label].children if p.label == c.base[0]
-    )
-    dials = list(children[c.dials_group_label].children)
+    base_part = children[c.base_group_label]
+    # Chaque cadran est un groupe avec ses smileys : seul son carton compte ici
+    dials = []
+    for group in children[c.dials_group_label].children:
+        dial_part = group.children[0]
+        dial_part.label = group.label
+        dials.append(dial_part)
     return [base_part, children[c.rivet[0]], *dials]
 
 
@@ -73,7 +76,7 @@ def overlaps(parts: list[Shape], angles: tuple[float, ...]) -> list[str]:
     found = []
     for first, second in combinations(moved, 2):
         volume = sum(solid.volume for solid in (first & second).solids())
-        if {first.label, second.label} == {c.base[0], c.rivet[0]}:
+        if {first.label, second.label} == {c.base_group_label, c.rivet[0]}:
             volume -= head_squeeze()
         if volume > VOLUME_TOLERANCE:
             found.append(f"{first.label} / {second.label} : {volume:.3f} mm³")

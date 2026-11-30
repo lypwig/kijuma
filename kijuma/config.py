@@ -42,6 +42,8 @@ cardboard_color = (0.7, 0.7, 0.7)  # couleur (r, g, b) par défaut du carton
 
 # --- Cadrans ---
 dials_group_label = "Cadrans"  # label du groupe contenant les cadrans
+dial_cardboard_label = "Carton"  # label du carton des cadrans, de la couleur de chacun
+dial_smileys = "Smileys", (0.15, 0.15, 0.15)  # label et couleur des smileys gravés
 dials = (  # label et couleur de chaque cadran, de l'arrière à l'avant
     ("Excellent", (0.0, 0.4, 0.1)),
     ("Bien", (0.5, 0.8, 0.3)),
@@ -73,7 +75,6 @@ assembly_label = "Kijuma"
 merit_profile_label = "Profil de mérite"  # label du groupe du présentoir, des cadrans, etc.
 base_group_label = "Présentoir"  # label du groupe du présentoir
 base = "Carton", cardboard_color  # label et couleur du carton du présentoir
-base_smileys = "Smileys", (0.15, 0.15, 0.15)  # label et couleur des smileys
 rivet = "Rivet", (0.3, 0.3, 0.3)  # label et couleur du rivet
 
 # === Présentoir ===
@@ -81,8 +82,6 @@ rivet = "Rivet", (0.3, 0.3, 0.3)  # label et couleur du rivet
 # --- Panneaux et fenêtre ---
 base_size = 210  # largeur et hauteur du présentoir
 base_view_width = 10  # largeur de la fenêtre en arc de cercle
-base_smiley_size = 6  # diamètre du cercle des smileys, côté centre des onglets des cadrans
-base_smiley_gap = 1  # écart entre le bord intérieur de la fenêtre et les smileys
 
 # --- Tenons (fixation traversant le carton via une fenêtre) ---
 base_right_strip_width = 20  # largeur de la base du tenon droit
@@ -121,6 +120,7 @@ dial_slot_step = 18  # décalage de l'angle de la fente d'un cadran au suivant, 
 # --- Onglets ---
 dial_tab_step = 7.4  # décalage de l'angle des onglets d'un cadran au suivant
 dial_tab_height = 5  # largeur des onglets des cadrans
+dial_smiley_size = 5  # diamètre du cercle des smileys gravés sur les onglets
 dial_notch_size = 0.25  # jeu horizontal entre l'entaille cadran et l'onglet
 
 # --- Butée (petite excroissance oblongue à droite des cadrans) ---

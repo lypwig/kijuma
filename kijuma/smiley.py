@@ -35,8 +35,17 @@ def mouth(center: tuple[float, float], humor: float, size: float) -> Wire:
     return Wire([Edge.make_three_point_arc(left, middle, right)])
 
 
-def smiley_faces(center: tuple[float, float], humor: float, size: float) -> list[Face]:
-    """Construit les faces d'un smiley de diamètre `size` : deux yeux et une bouche."""
+def smiley_faces(
+    center: tuple[float, float],
+    humor: float,
+    size: float,
+    angle: float = 0,
+) -> list[Face]:
+    """
+    Construit les faces d'un smiley de diamètre `size` : deux yeux et une bouche.
+
+    Le smiley est tourné de `angle` ° autour de son centre, dans le sens trigonométrique.
+    """
     radius = size / 2
     x, y = center
     eyes = [
@@ -48,4 +57,6 @@ def smiley_faces(center: tuple[float, float], humor: float, size: float) -> list
         )
         for side in (-1, 1)
     ]
-    return [*eyes, stroke_face(mouth(center, humor, size))]
+    faces = [*eyes, stroke_face(mouth(center, humor, size))]
+    axis = Axis((x, y, 0), (0, 0, 1))
+    return [face.rotate(axis, angle) for face in faces]

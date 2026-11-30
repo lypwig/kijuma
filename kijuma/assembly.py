@@ -4,10 +4,10 @@ from build123d import *
 
 from . import config as c
 from . import utils as u
-from .base import base, smileys
+from .base import base
 from .booklet import booklet
 from .card import card
-from .dial import dial
+from .dial import dial, smileys
 from .label import proposal
 from .rivet import rivet
 
@@ -23,10 +23,10 @@ def merit_profile() -> Compound:
     RigidJoint("seat", screw_part, Location((0, 0, 0)))
 
     dials = []
-    for i, (label, color) in enumerate(c.dials):
+    for i, (_, color) in enumerate(c.dials):
         pawl_extra = (len(c.dials) - 1 - i) * c.cardboard_thickness
         dial_part = dial(i * c.dial_tab_step, i * c.dial_slot_step, pawl_extra)
-        dial_part.label = label
+        dial_part.label = c.dial_cardboard_label
         dial_part.color = Color(*color)
         # Rivet : pivot du cadran, sous la tête : jauge, rabat, battant, panneau, cadrans
         depth = u.rivet_seat + (i + 1) * c.cardboard_thickness
@@ -41,11 +41,17 @@ def merit_profile() -> Compound:
     for i, dial_part in enumerate(reversed(dials)):
         screw_part.joints[f"pivot {i + 1}"].attach(dial_part.joints["pivot"])
 
-    dials_group = Compound(label=c.dials_group_label, children=dials)
-    base_group = Compound(label=c.base_group_label, children=[base_part, smileys()])
+    # Chaque cadran forme un groupe avec ses smileys, qui suivent sa position dans le rivet
+    groups = []
+    for i, dial_part in enumerate(dials):
+        smiley_part = smileys(i)
+        smiley_part.location = dial_part.location
+        groups.append(Compound(label=c.dials[i][0], children=[dial_part, smiley_part]))
+    dials_group = Compound(label=c.dials_group_label, children=groups)
+    base_part.label = c.base_group_label
     return Compound(
         label=c.merit_profile_label,
-        children=[base_group, screw_part, dials_group, card(), proposal()],
+        children=[base_part, screw_part, dials_group, card(), proposal()],
     )
 
 
