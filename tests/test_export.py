@@ -3,6 +3,7 @@
 from itertools import combinations
 from math import hypot, pi
 from pathlib import Path
+from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
 import pytest
@@ -302,3 +303,47 @@ def test_cardboard_engravings_have_the_smileys_of_the_dials_and_the_cover() -> N
         assert counts[label] == EYES_AND_MOUTH
     assert counts[c.booklet_cover_group_label] == EYES_AND_MOUTH * len(c.dials)
     assert counts[c.base_group_label] == 0
+
+
+def labelled(pieces: list[Piece], prefix: str) -> list[str]:
+    """Retourne les labels des pièces qui commencent par `prefix`."""
+    return [p.label for p in pieces if p.label.startswith(prefix)]
+
+
+def test_booklets_amount_gives_one_cover_and_one_set_of_pages_per_copy() -> None:
+    """Chaque exemplaire du livret a sa couverture en carton et ses pages en papier."""
+    cover = c.booklet_cover_group_label
+    assert labelled(flat_pieces(3), cover) == [f"{cover} {n}" for n in (1, 2, 3)]
+    pages = labelled(paper_pieces(booklets=2), c.booklet_pages_group_label)
+    assert len(pages) == 2 * len(c.dials)
+    assert len(set(pages)) == len(pages)  # les exemplaires sont numérotés
+
+
+def test_booklets_amount_defaults_to_the_config() -> None:
+    """Sans nombre donné, le livret est exporté `export_booklets_amount` fois."""
+    with patch.object(c, "export_booklets_amount", 2):
+        covers = labelled(flat_pieces(), c.booklet_cover_group_label)
+    assert len(covers) == 2  # noqa: PLR2004
+
+
+def test_zero_booklets_exports_none() -> None:
+    """Avec 0 exemplaire, ni couverture ni page n'est exportée."""
+    labels = [p.label for p in [*flat_pieces(0), *paper_pieces(booklets=0)]]
+    assert not any(
+        label.startswith((c.booklet_cover_group_label, c.booklet_pages_group_label))
+        for label in labels
+    )
+
+
+def test_main_booklets_option_sets_the_number_of_copies(tmp_path: Path) -> None:
+    """Avec `--booklets`, le papier a les pages d'autant d'exemplaires."""
+    main([str(tmp_path), "--paper", "--booklets", "2"])
+    root = ET.parse(tmp_path / PAPER_FILE).getroot()  # noqa: S314
+    layers = {g.get("id"): list(g) for g in root.iter("{http://www.w3.org/2000/svg}g")}
+    assert len(layers["Decoupe"]) == cut_count(paper_pieces(booklets=2))
+
+
+def test_main_booklets_option_rejects_a_negative_number(tmp_path: Path) -> None:
+    """Un nombre d'exemplaires négatif est refusé."""
+    with pytest.raises(SystemExit):
+        main([str(tmp_path), "--booklets", "-1"])

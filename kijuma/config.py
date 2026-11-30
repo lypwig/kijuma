@@ -168,6 +168,7 @@ card_tick_margin = 0  # distance entre le bout extérieur des traits et le bord 
 # --- Feuille de carton ---
 export_cardboard_sheet_size = (1000, 700)  # longueur et largeur de la feuille de carton
 export_paper_sheet_size = (700, 500)  # longueur et largeur de la feuille de papier
+export_booklets_amount = 1  # nombre d'exemplaires du livret exportés
 export_margin = 5  # marge entre les pièces et le bord de la feuille, et autour du cadre
 export_gap = 4  # écart minimal entre deux pièces
 

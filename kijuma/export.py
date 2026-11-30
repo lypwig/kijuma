@@ -2,6 +2,7 @@
 
 import argparse
 import logging
+from dataclasses import replace
 from math import atan2, degrees, pi
 from pathlib import Path
 from unittest.mock import patch
@@ -135,8 +136,21 @@ def cover_piece() -> Piece:
     )
 
 
-def flat_pieces() -> list[Piece]:
-    """Retourne les patrons du présentoir, des cadrans et de la couverture du livret."""
+def copies(piece: Piece, amount: int) -> list[Piece]:
+    """Retourne `amount` exemplaires de la pièce, numérotés s'il y en a plusieurs."""
+    if amount == 1:
+        return [piece]
+    return [replace(piece, label=f"{piece.label} {n}") for n in range(1, amount + 1)]
+
+
+def flat_pieces(booklets: int | None = None) -> list[Piece]:
+    """
+    Retourne les patrons du présentoir, des cadrans et des couvertures du livret.
+
+    Il y a une couverture par exemplaire du livret : `booklets`, sinon
+    `export_booklets_amount`.
+    """
+    amount = c.export_booklets_amount if booklets is None else booklets
     logger.info("Construction de %s", c.base_group_label)
     _, sheet = base_sheet()
     pieces = [flat_piece(c.base_group_label, sheet)]
@@ -146,7 +160,7 @@ def flat_pieces() -> list[Piece]:
         _, sheet = dial_sheet(i * c.dial_tab_step, i * c.dial_slot_step, extra)
         pieces.append(flat_piece(label, sheet, smiley_outlines(i)))
     logger.info("Construction de %s", c.booklet_cover_group_label)
-    return [*pieces, cover_piece()]
+    return [*pieces, *(copies(cover_piece(), amount) if amount else [])]
 
 
 def add_layer(svg: ExportSVG, name: str, line: tuple[float, str, str]) -> None:
@@ -224,13 +238,16 @@ def parse_participants(text: str) -> list[int]:
 def paper_pieces(
     proposals: list[str] | None = None,
     cards: list[int] | None = None,
+    booklets: int | None = None,
 ) -> list[Piece]:
     """
     Retourne les patrons des libellés (un par proposition), jauges (un par effectif), pages.
 
     Sans `proposals`, il n'y a qu'un libellé, avec le texte de `proposal_text_content`. Sans
-    `cards`, il n'y a qu'une jauge, avec `participants_amount` participants.
+    `cards`, il n'y a qu'une jauge, avec `participants_amount` participants. Il y a les
+    pages de `booklets` exemplaires du livret, ou de `export_booklets_amount`.
     """
+    amount = c.export_booklets_amount if booklets is None else booklets
     texts = proposals or [c.proposal_text_content]
     pieces = [
         paper_piece(
@@ -247,8 +264,10 @@ def paper_pieces(
             pieces.append(paper_piece(card_outline(), f"{c.card[0]} {count}", engravings))
     # Les pages du livret, une par cadran, sont découpées avec leur trou de rivet
     for i, (label, _) in enumerate(c.dials):
-        page = flat_face(leaf(0, c.paper_thickness, slot=i))
-        pieces.append(paper_piece(page, f"{c.booklet_pages_group_label} {label}"))
+        if amount:
+            page = flat_face(leaf(0, c.paper_thickness, slot=i))
+            piece = paper_piece(page, f"{c.booklet_pages_group_label} {label}")
+            pieces.extend(copies(piece, amount))
     return pieces
 
 
@@ -294,10 +313,14 @@ def write_sheets(sheets: list[list[Placement]], path: Path) -> list[Path]:
     return paths
 
 
-def export_cardboard(path: Path, size: tuple[float, float] | None = None) -> list[Path]:
-    """Range les patrons du présentoir et des cadrans sur des feuilles de carton."""
+def export_cardboard(
+    path: Path,
+    size: tuple[float, float] | None = None,
+    booklets: int | None = None,
+) -> list[Path]:
+    """Range les patrons du présentoir, des cadrans et du livret sur du carton."""
     size = size or c.export_cardboard_sheet_size
-    sheets = nest(flat_pieces(), sheet=size)
+    sheets = nest(flat_pieces(booklets), sheet=size)
     paths = write_sheets(sheets, path)
     for placements in sheets:
         used = max(p.placed().outline.bounding_box().max.X for p in placements)
@@ -315,9 +338,11 @@ def export_paper(
     proposals: list[str] | None = None,
     cards: list[int] | None = None,
     size: tuple[float, float] | None = None,
+    booklets: int | None = None,
 ) -> list[Path]:
-    """Range les libellés et les jauges sur des feuilles de papier, et les écrit."""
-    sheets = nest(paper_pieces(proposals, cards), sheet=size or c.export_paper_sheet_size)
+    """Range les libellés, jauges et pages sur des feuilles de papier, et les écrit."""
+    pieces = paper_pieces(proposals, cards, booklets)
+    sheets = nest(pieces, sheet=size or c.export_paper_sheet_size)
     return write_sheets(sheets, path)
 
 
@@ -346,6 +371,14 @@ def main(argv: list[str] | None = None) -> None:
         'en plage avec un tiret, comme "5,10-12,25" '
         "(remplace `participants_amount`)",
     )
+    parser.add_argument(
+        "--booklets",
+        type=int,
+        default=None,
+        metavar="N",
+        help="nombre d'exemplaires du livret : N couvertures en carton et N jeux de pages "
+        "en papier, 0 pour aucun (remplace `export_booklets_amount`)",
+    )
     for name, key in (("cardboard", "carton"), ("paper", "papier")):
         parser.add_argument(
             f"--{name}-size",
@@ -364,14 +397,16 @@ def main(argv: list[str] | None = None) -> None:
         paper_size = parse_size(args.paper_size)
     except ValueError as error:
         parser.error(str(error))
+    if args.booklets is not None and args.booklets < 0:
+        parser.error("--booklets : le nombre d'exemplaires ne peut pas être négatif")
 
     setup_logging()
     args.folder.mkdir(parents=True, exist_ok=True)
     if not args.paper:
-        export_cardboard(args.folder / CARDBOARD_FILE, cardboard_size)
+        export_cardboard(args.folder / CARDBOARD_FILE, cardboard_size, args.booklets)
     if not args.cardboard:
         proposals = parse_proposals(args.proposals)
-        export_paper(args.folder / PAPER_FILE, proposals, cards, paper_size)
+        export_paper(args.folder / PAPER_FILE, proposals, cards, paper_size, args.booklets)
 
 
 if __name__ == "__main__":
