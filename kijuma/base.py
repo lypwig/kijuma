@@ -257,6 +257,39 @@ def wrap_slot_arc() -> Edge:
     )
 
 
+def wrap_slot_height() -> float:
+    """Retourne la hauteur de l'axe d'une fente verticale : celle du libellé."""
+    return c.proposal_size[1]
+
+
+def wrap_slot_vertical(side: int) -> Wire:
+    """
+    Retourne l'axe de la fente verticale du côté `side` (-1 gauche, 1 droite) du rabat.
+
+    C'est un trait vertical dont chaque bout se recourbe d'un quart de cercle vers le
+    centre, où il finit à l'horizontale. La hauteur de l'axe de la fente est
+    `wrap_slot_height()` : l'épaisseur du trait dépasse un peu de chaque côté.
+    """
+    radius = c.base_wrap_slot_v_radius
+    x = side * c.base_wrap_slot_spacing / 2
+    middle = -c.base_size / 2 + c.base_wrap_slot_v_height
+    reach = wrap_slot_height() / 2 - radius
+    inward = -side
+    edges = [Edge.make_line((x, middle - reach), (x, middle + reach))]
+    for sign in (-1, 1):
+        z = middle + sign * reach
+        # Le milieu du quart de cercle : à 45° du centre de l'arc
+        offset = radius * (1 - sqrt(0.5))
+        edges.append(
+            Edge.make_three_point_arc(
+                (x, z),
+                (x + inward * offset, z + sign * radius * sqrt(0.5)),
+                (x + inward * radius, z + sign * radius),
+            ),
+        )
+    return Wire(edges)
+
+
 def wrap_plane() -> Plane:
     """Retourne le plan moyen du rabat, dans le repère de la tôle."""
     # Replié contre la face avant du battant, puis déplié
@@ -293,18 +326,15 @@ def chamfer_wrap(sheet: BuildSheet) -> None:
 
 def shape_wrap(sheet: BuildSheet) -> None:
     """Ajoute au rabat le disque des cadrans, centré sur le rivet, et perce ses trous."""
-    half = c.base_size / 2
     mid = wrap_plane()
     # Fentes verticales centrées sur le rivet, à `base_wrap_slot_v_height` du bas du rabat
-    sides = -c.base_wrap_slot_spacing / 2, c.base_wrap_slot_spacing / 2
-    middle = -half + c.base_wrap_slot_v_height
     with BuildSketch(mode=Mode.PRIVATE) as disc:
         Circle(u.disc_radius)
     with BuildSketch(mode=Mode.PRIVATE) as holes:
         Circle(c.rivet_diam / 2)
         SlotCurve(wrap_slot_arc(), c.base_wrap_slot_width)
-        with Locations(*[(x, middle) for x in sides]):
-            SlotOverall(c.base_wrap_slot_v_length, c.base_wrap_slot_width, rotation=90)
+        for side in (-1, 1):
+            SlotCurve(wrap_slot_vertical(side), c.base_wrap_slot_width)
     u.sketch_on(sheet, mid, disc.sketch)
     u.sketch_on(sheet, mid, holes.sketch, Mode.SUBTRACT)
 

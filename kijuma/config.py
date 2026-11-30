@@ -99,9 +99,11 @@ teeth_depth = 0.54  # profondeur des dents (disque denté et cadrans)
 base_wrap_length = 180  # longueur du rabat replié sur la face avant, après la tranche
 base_wrap_chamfer = 20  # côté du chanfrein à 45° du coin haut gauche du rabat
 base_wrap_slot_width = 2  # largeur des fentes verticales et circulaires (arrondis exclus)
-base_wrap_slot_spacing = 100  # écart entre les fentes verticales
+base_wrap_slot_spacing = 110  # écart entre les fentes verticales
 base_wrap_slot_v_height = 50  # hauteur du centre des fentes verticales en partant du bas
-base_wrap_slot_v_length = 60  # longueur des fentes verticales
+base_wrap_slot_v_radius = (
+    10  # rayon des arcs des bouts des fentes verticales, vers le centre
+)
 base_wrap_slot_arc_diam = 60  # diamètre de la fente circulaire
 base_wrap_slot_arc_angle = 200  # angle de la fente circulaire
 
