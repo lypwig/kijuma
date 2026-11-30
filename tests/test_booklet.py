@@ -10,9 +10,11 @@ from build123d.topology import Shape
 from kijuma import config as c
 from kijuma import utils as u
 from kijuma.assembly import assembly
-from kijuma.booklet import booklet, rivet_position, stack_thickness
+from kijuma.base import base
+from kijuma.booklet import booklet, center_x, center_z, rivet_position, stack_thickness
 
 TOLERANCE = 0.01  # mm
+FLAT = 0.99  # composante minimale de la normale d'une face parallèle au plan XZ
 VOLUME_TOLERANCE = 0.05  # mm³, bruit de calcul d'un cylindre confondu avec son trou
 
 
@@ -54,30 +56,30 @@ def test_leaves_are_stacked_without_gap(leaves: list[Shape]) -> None:
     boxes = [p.bounding_box() for p in leaves]
     for behind, front in pairwise(boxes):
         assert pytest.approx(behind.min.Y, abs=TOLERANCE) == front.max.Y
-    assert (
-        pytest.approx(
-            -(u.rivet_seat + c.booklet_distance),
-            abs=TOLERANCE,
-        )
-        == boxes[0].max.Y
-    )
+    assert pytest.approx(u.base_back, abs=TOLERANCE) == boxes[0].max.Y  # dos du socle
     total = boxes[0].max.Y - boxes[-1].min.Y
     assert total == pytest.approx(stack_thickness(), abs=TOLERANCE)
 
 
-def test_booklet_is_on_the_axis_of_the_base(leaves: list[Shape]) -> None:
-    """Le livret est centré sur l'axe des cadrans, qui passe par l'origine."""
+def test_booklet_is_beside_the_base_and_aligned_with_it(leaves: list[Shape]) -> None:
+    """Le livret est à droite du socle, son bas et son dos alignés sur ceux du socle."""
     box = Compound(leaves).bounding_box()
-    assert pytest.approx(0, abs=TOLERANCE) == box.center().X
-    assert pytest.approx(0, abs=TOLERANCE) == box.center().Z
+    assert pytest.approx(u.base_half_width + c.booklet_distance, abs=TOLERANCE) == box.min.X
+    assert pytest.approx(-u.base_half_width, abs=TOLERANCE) == box.min.Z
+    assert pytest.approx(u.base_back, abs=TOLERANCE) == box.max.Y
 
 
 def test_rivet_is_in_the_top_left_corner(pin: Shape) -> None:
     """Le rivet est en haut à gauche, à `booklet_rivet_inset` des bords de la feuille."""
     center = pin.bounding_box().center()
     half = c.booklet_size / 2
-    assert pytest.approx(-half + c.booklet_rivet_inset, abs=TOLERANCE) == center.X
-    assert pytest.approx(half - c.booklet_rivet_inset, abs=TOLERANCE) == center.Z
+    left = center_x() - half
+    assert pytest.approx(left + c.booklet_rivet_inset, abs=TOLERANCE) == center.X
+    bottom = center_z() - half
+    assert (
+        pytest.approx(bottom + c.booklet_size - c.booklet_rivet_inset, abs=TOLERANCE)
+        == center.Z
+    )
     assert rivet_position() == pytest.approx((center.X, center.Z), abs=TOLERANCE)
 
 
@@ -96,13 +98,27 @@ def test_booklet_parts_do_not_intersect(leaves: list[Shape], pin: Shape) -> None
         assert volume < VOLUME_TOLERANCE, f"{first.label} / {second.label}"
 
 
-def test_booklet_does_not_touch_the_rest_of_the_assembly() -> None:
-    """Le livret est à `booklet_distance` du socle, sans rien du profil devant lui."""
+def test_booklet_is_apart_from_the_base_by_the_distance() -> None:
+    """Le livret est à `booklet_distance` du socle, la pièce la plus large du profil."""
     children = {p.label: p for p in assembly().children}
     gap = children[c.booklet_group_label].distance_to(children[c.merit_profile_label])
-    # Le plus proche est la tête avant du rivet du socle, qui dépasse du siège
-    expected = c.booklet_distance - c.rivet_head[1]
-    assert gap == pytest.approx(expected, abs=TOLERANCE)
+    assert gap == pytest.approx(c.booklet_distance, abs=TOLERANCE)
+
+
+def box_faces(part: Shape) -> list[Face]:
+    """Retourne les faces d'une pièce tournées vers l'arrière (+Y)."""
+    return [f for f in part.faces() if f.normal_at().Y > FLAT]
+
+
+def test_base_edges_match_the_derived_values() -> None:
+    """Le bord droit, le bas et le dos du socle valent les valeurs données par `utils`."""
+    box = base().bounding_box()
+    assert pytest.approx(u.base_half_width, abs=TOLERANCE) == box.max.X
+    assert pytest.approx(-u.base_half_width, abs=TOLERANCE) == box.min.Z
+    # Le dos est celui du panneau arrière, seule face tournée vers l'arrière aussi grande
+    # (la patte du support dépasse derrière, plus petite)
+    panel = [f for f in box_faces(base()) if f.area > 0.9 * c.base_size**2]
+    assert max(f.center().Y for f in panel) == pytest.approx(u.base_back, abs=TOLERANCE)
 
 
 def test_assembly_groups_the_merit_profile_and_the_booklet_side_by_side() -> None:

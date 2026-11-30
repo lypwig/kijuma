@@ -124,7 +124,7 @@ rivet_head = 8, 1  # diamètre et épaisseur de la tête du rivet
 
 booklet_size = 60  # largeur et hauteur des couvertures et des pages
 booklet_pages = 5  # nombre de pages en papier, entre les deux couvertures
-booklet_distance = 50  # distance entre le siège du rivet du socle et le dos du livret
+booklet_distance = 50  # écart entre le bord droit du socle et le bord gauche du livret
 booklet_rivet_inset = 10  # distance du rivet à chaque bord du coin haut gauche
 
 # === Papier de proposition ===

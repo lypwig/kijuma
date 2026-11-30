@@ -27,6 +27,13 @@ base_slot_angle = (
 base_right_strip_pos = (c.dial_disc_diam + c.dial_diam) / 4
 base_right_strip_drop = (c.cardboard_thickness + c.bend_radius) / 2  # abaissement languette
 
+# Demi-largeur du socle, et distance de son bas à l'axe des cadrans : l'épaisseur du pli
+# est comprise
+base_half_width = c.base_size / 2 + c.cardboard_thickness + c.bend_radius
+# Dos du socle : la face arrière du panneau arrière, les deux panneaux étant écartés des
+# cadrans (un carton chacun), et le panneau avant étant à y = 0
+base_back = (len(c.dials) + 2) * c.cardboard_thickness
+
 # Distance de la face avant du volet à celle du panneau avant, une fois le volet replié
 cover_offset = 2 * c.bend_radius + c.cardboard_thickness
 
