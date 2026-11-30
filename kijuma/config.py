@@ -6,19 +6,24 @@ Unités exprimées en mm, sauf si indiqué.
 
 # === Rendu 3D ===
 
+# --- Animation ---
 animated_dial = 1  # numéro du cadran à animer, avec sa page du livret
 animated_dial_angle = 180  # course du cadran animé, en °
 animated_page_angle = 270  # course de la page du livret animée avec lui, en °
+
+# --- Pliures ---
 base_wrap_angle = 180  # angle total des 2 plis du rabat
 base_cover_angle = 180  # angle du pli du volet
 base_support_angle = 180  # angle du pli du support
+
+# --- Carte et proposition ---
 participants_amount = 25  # nombre de participants sur la carte
 proposal_text_content = "Proposition"  # Contenu du texte par défaut à graver sur le label
 
 # === Global ===
 
 cardboard_thickness = 1  # épaisseur du carton
-paper_thickness = 0.1  # épaisseur du papier
+paper_thickness = 0.3  # épaisseur du papier
 fillet = 2.5  # rayon des arrondis des angles
 light_fillet = 0.75  # rayon des petits arrondis (rivet, entailles, languettes)
 bend_radius = 0.5  # rayon de courbure intérieur des pliages
@@ -124,7 +129,7 @@ rivet_head = 8, 1  # diamètre et épaisseur de la tête du rivet
 # === Livret ===
 
 booklet_size = 60  # largeur et hauteur des couvertures et des pages
-booklet_distance = 50  # écart entre le bord droit du socle et le bord gauche du livret
+booklet_distance = 70  # écart entre le bord droit du socle et le bord gauche du livret
 booklet_rivet_inset = 10  # distance du rivet à chaque bord du coin haut gauche
 
 # === Papier de proposition ===
