@@ -7,6 +7,9 @@ import pytest
 from kijuma import config as c
 from kijuma.animation import (
     dial_tracks,
+    end_time,
+    fold_duration,
+    fold_step,
     page_tracks,
     reset_start,
     total_duration,
@@ -55,13 +58,27 @@ def test_unfolding_of_the_display_and_the_booklet_end_together() -> None:
     assert page_end == pytest.approx(unfold_duration(), abs=TOLERANCE)
 
 
-def test_there_is_a_pause_between_dial_steps() -> None:
-    """Deux déplacements successifs du 1er cadran sont séparés par la petite pause."""
+def test_there_is_a_pause_between_dial_steps_when_unfolding_only() -> None:
+    """Le dépliage a une petite pause entre deux déplacements, le repliement aucune."""
     times, values = next(iter(dial_tracks().values()))
-    spans = moving_spans(times, values)[:-1]  # sans le retour
-    assert len(spans) == len(c.dials)
-    for (_, end), (start, _) in pairwise(spans):
+    spans = moving_spans(times, values)
+    count = len(c.dials)
+    assert len(spans) == 2 * count  # le dépliage, puis le retour
+    for (_, end), (start, _) in pairwise(spans[:count]):
         assert start - end == pytest.approx(c.animated_step_pause, abs=TOLERANCE)
+    for (_, end), (start, _) in pairwise(spans[count:]):
+        assert start == pytest.approx(end, abs=TOLERANCE)
+
+
+def test_pages_pause_when_unfolded() -> None:
+    """Chaque feuillet reste déplié le temps de la petite pause, puis se replie."""
+    for times, values in page_tracks().values():
+        flat = [
+            t2 - t1
+            for (t1, v1), (t2, v2) in pairwise(zip(times, values, strict=True))
+            if v1 == v2 == c.animated_page_angle
+        ]
+        assert flat == [pytest.approx(c.animated_step_pause, abs=TOLERANCE)]
 
 
 def test_there_is_a_pause_between_pages() -> None:
@@ -92,16 +109,38 @@ def test_each_page_opens_to_the_animated_angle_and_closes() -> None:
         assert max(values, key=abs) == c.animated_page_angle
 
 
-def test_final_pause_then_every_dial_goes_back_together() -> None:
-    """Après la longue pause, tous les cadrans reviennent à 0 en même temps."""
+def test_final_pause_then_dials_go_back_in_the_reverse_order() -> None:
+    """Après la longue pause, le 1er cadran repart seul, puis les 2 premiers, etc."""
     assert reset_start() - unfold_duration() == pytest.approx(c.animated_final_pause)
+    count = len(c.dials)
+    for i, (times, values) in enumerate(dial_tracks().values()):
+        # Un cadran se déplie en autant de déplacements qu'il revient d'étapes
+        back = moving_spans(times, values)[count - i :]
+        # Le cadran n° i part à partir de l'étape n° i du retour, et bouge à chacune
+        starts = [reset_start() + step * fold_step() for step in range(i, count)]
+        assert [s for s, _ in back] == pytest.approx(starts, abs=TOLERANCE)
+
+
+def test_return_has_no_pause() -> None:
+    """Le retour ne dure que ses déplacements, et les cadrans sont tous à 0 à la fin."""
+    assert total_duration() - reset_start() == pytest.approx(fold_duration())
+    # Le repliement entier dure autant que le dépliage d'un seul cadran
+    assert fold_duration() == pytest.approx(c.animated_dial_duration)
+    ends = [moving_spans(*track)[-1][1] for track in dial_tracks().values()]
+    assert max(ends) == pytest.approx(total_duration(), abs=TOLERANCE)
+
+
+def test_animation_ends_with_a_last_pause() -> None:
+    """Les cadrans restent à 0 pendant la toute dernière pause."""
     for times, values in dial_tracks().values():
-        start, end = moving_spans(times, values)[-1]
-        assert start == pytest.approx(reset_start(), abs=TOLERANCE)
-        assert end == pytest.approx(total_duration(), abs=TOLERANCE)
+        assert times[-1] == pytest.approx(end_time(), abs=TOLERANCE)
+        assert times[-1] - moving_spans(times, values)[-1][1] == pytest.approx(
+            c.animated_end_pause,
+            abs=TOLERANCE,
+        )
 
 
-def test_pages_stay_still_during_the_return_of_the_dials() -> None:
+def test_pages_stay_still_after_the_unfolding() -> None:
     """Les feuillets ne bougent plus à partir de la fin du dépliage."""
     for times, values in page_tracks().values():
         assert moving_spans(times, values)[-1][1] <= unfold_duration() + TOLERANCE

@@ -18,13 +18,28 @@ def unfold_duration() -> float:
 
 
 def reset_start() -> float:
-    """Retourne l'instant où les cadrans repartent en position initiale."""
+    """Retourne l'instant où les cadrans commencent à revenir en position initiale."""
     return unfold_duration() + c.animated_final_pause
 
 
+def fold_step() -> float:
+    """Retourne la durée d'un déplacement du retour : le repliement dure un dépliage."""
+    return c.animated_dial_duration / len(dial_moves())
+
+
+def fold_duration() -> float:
+    """Retourne la durée du retour des cadrans, égale à celle d'un seul déplacement."""
+    return len(dial_moves()) * fold_step()
+
+
 def total_duration() -> float:
-    """Retourne la durée de toute l'animation, jusqu'au retour des cadrans."""
-    return reset_start() + c.animated_reset_duration
+    """Retourne la durée des déplacements, jusqu'au retour des cadrans."""
+    return reset_start() + fold_duration()
+
+
+def end_time() -> float:
+    """Retourne la fin de l'animation, après la toute dernière pause."""
+    return total_duration() + c.animated_end_pause
 
 
 def move_to(track: Track, start: float, end: float, value: float) -> None:
@@ -43,19 +58,38 @@ def dial_tracks() -> dict[str, Track]:
 
     Les cadrans se déplient par groupes : d'abord tous, puis tous sauf le dernier, et ainsi
     de suite jusqu'au 1er seul. Chaque déplacement dure `animated_dial_duration`, suivi
-    d'une petite pause. Après une pause plus longue en position finale, tous les cadrans
-    reviennent ensemble à leur position initiale.
+    d'une petite pause. Après une pause plus longue en position finale, les cadrans
+    reviennent à leur position initiale par les mêmes déplacements, dans l'ordre inverse
+    et sans pause : d'abord le 1er seul, puis les 2 premiers, et ainsi de suite jusqu'à
+    tous. Le retour entier dure autant qu'un seul déplacement. Une toute dernière pause
+    termine l'animation.
     """
+    moves = dial_moves()
+    count = len(moves)
     tracks = {}
     for i, (label, _) in enumerate(c.dials):
         track: Track = [0.0], [0.0]
-        for phase, (count, angle) in enumerate(dial_moves()):
-            if i < count:
+        for phase, (moving, angle) in enumerate(moves):
+            if i < moving:
                 start = phase * step_period()
                 move_to(
-                    track, start, start + c.animated_dial_duration, track[1][-1] + angle,
+                    track,
+                    start,
+                    start + c.animated_dial_duration,
+                    track[1][-1] + angle,
                 )
-        move_to(track, reset_start(), total_duration(), 0.0)
+        for step in range(count):
+            moving, angle = moves[count - 1 - step]
+            if i < moving:
+                start = reset_start() + step * fold_step()
+                move_to(
+                    track,
+                    start,
+                    start + fold_step(),
+                    track[1][-1] - angle,
+                )
+        track[0].append(end_time())
+        track[1].append(track[1][-1])
         tracks[label] = track
     return tracks
 
@@ -64,19 +98,21 @@ def page_tracks() -> dict[str, Track]:
     """
     Retourne la piste de chaque feuillet du livret, par label.
 
-    Les feuillets se déplient puis se replient un à un, en commençant par le dernier cadran
-    (le rouge), séparés par la même petite pause. Ils se partagent la durée du dépliage du
-    présentoir : les deux finissent donc ensemble. Ils ne bougent plus ensuite.
+    Les feuillets se déplient, restent dépliés le temps d'une petite pause, puis se
+    replient, un à un, en commençant par le dernier cadran (le rouge), avec une petite
+    pause entre deux feuillets. Ils se partagent la durée du dépliage du présentoir : les
+    deux finissent donc ensemble. Ils ne bougent plus ensuite.
     """
-    count = len(c.dials)
-    # Chaque feuillet a une part égale, pause comprise : le dernier finit avec le dépliage
-    period = (unfold_duration() + c.animated_step_pause) / count
-    duration = period - c.animated_step_pause
+    count, pause = len(c.dials), c.animated_step_pause
+    # Chaque feuillet a une part égale, pause suivante comprise ; le dernier n'en a pas
+    period = (unfold_duration() + pause) / count
+    # Le feuillet s'ouvre, reste ouvert pendant la pause, puis se referme
+    swing = (period - 2 * pause) / 2
     tracks = {}
     for i, (label, _) in enumerate(reversed(c.dials)):
         track: Track = [0.0], [0.0]
         start = i * period
-        move_to(track, start, start + duration / 2, c.animated_page_angle)
-        move_to(track, start + duration / 2, start + duration, 0.0)
+        move_to(track, start, start + swing, c.animated_page_angle)
+        move_to(track, start + swing + pause, start + 2 * swing + pause, 0.0)
         tracks[label] = track
     return tracks

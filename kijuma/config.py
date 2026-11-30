@@ -14,7 +14,7 @@ animated_votes = (5, 5, 5, 5, 5)  # participants par mention, de la 1re à la de
 animated_dial_duration = 2  # durée de chaque déplacement des cadrans
 animated_step_pause = 0.5  # pause entre deux étapes de l'animation
 animated_final_pause = 2  # pause en position finale, avant le retour des cadrans
-animated_reset_duration = 3  # durée du retour des cadrans en position initiale
+animated_end_pause = 2  # toute dernière pause, à la fin de l'animation
 animated_page_angle = -90  # course des feuillets du livret, en ° (négatif : vers la gauche)
 
 # --- Plis ---
@@ -142,7 +142,7 @@ rivet_head = 8, 1  # diamètre et épaisseur de la tête du rivet
 # === Livret ===
 
 booklet_size = 60  # largeur et hauteur des couvertures et des pages
-booklet_distance = 70  # écart entre le bord droit du présentoir et le bord gauche du livret
+booklet_distance = 30  # écart entre le bord droit du présentoir et le bord gauche du livret
 booklet_notch_height = 5  # hauteur de l'encoche des couvertures, en haut à droite
 booklet_notch_inset = 20  # largeur de l'encoche : celle du livret, moins cette valeur
 booklet_smiley_size = 6  # diamètre du cercle des smileys, sous les onglets
