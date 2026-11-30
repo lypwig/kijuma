@@ -70,7 +70,8 @@ def booklet() -> Compound:
             label, color = c.booklet_cover
             label, thickness = f"{label} {side}", c.cardboard_thickness
         else:
-            label, color = c.booklet_page
+            # Les pages ont les couleurs des cadrans, reprises dans l'ordre
+            label, (_, color) = c.booklet_page, c.dials[(number - 1) % len(c.dials)]
             label, thickness = f"{label} {number}", c.paper_thickness
         leaves.append(leaf(label, color, depth, thickness))
         depth += thickness

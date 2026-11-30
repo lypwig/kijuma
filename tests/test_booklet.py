@@ -134,3 +134,21 @@ def test_assembly_groups_the_merit_profile_and_the_booklet_side_by_side() -> Non
     assert c.base[0] in labels
     assert c.dials_group_label in labels
     assert c.booklet_group_label not in labels
+
+
+def rgba(part: Shape) -> tuple[float, ...]:
+    """Retourne la couleur d'une pièce, qui doit en avoir une."""
+    assert part.color is not None
+    return tuple(part.color)
+
+
+def test_covers_are_cardboard_colored_and_pages_have_the_dial_colors(
+    leaves: list[Shape],
+) -> None:
+    """Les couvertures ont la couleur du socle, et les pages celles des cadrans."""
+    cardboard = tuple(Color(*c.cardboard_color))
+    assert rgba(leaves[0]) == cardboard == rgba(leaves[-1])
+    assert c.base[1] == c.cardboard_color
+    pages = leaves[1:-1]
+    expected = [tuple(Color(*color)) for _, color in c.dials]
+    assert [rgba(p) for p in pages] == expected[: len(pages)]

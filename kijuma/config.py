@@ -25,6 +25,8 @@ text_font = "futural"  # police Hershey du texte du label
 
 # === Labels et couleurs de l'assemblage ===
 
+cardboard_color = (0.7, 0.7, 0.7)  # couleur (r, g, b) par défaut du carton
+
 # --- Cadrans ---
 dials_group_label = "Cadrans"  # label du groupe contenant les cadrans
 dials = (  # label et couleur de chaque cadran, de l'arrière à l'avant
@@ -47,17 +49,14 @@ card_ticks = "Graduations", (0.15, 0.15, 0.15)  # label et couleur des traits gr
 
 # --- Livret ---
 booklet_group_label = "Livret"  # label du groupe du livret
-booklet_cover = (
-    "Couverture",
-    (0.78, 0.62, 0.42),
-)  # label et couleur du carton des couvertures
-booklet_page = "Page", (0.96, 0.94, 0.86)  # label et couleur du papier des pages
+booklet_cover = "Couverture", cardboard_color  # label et couleur des couvertures
+booklet_page = "Page"  # label des pages, colorées comme les cadrans, de l'arrière à l'avant
 booklet_rivet = "Rivet", (0.3, 0.3, 0.3)  # label et couleur du rivet du livret
 
 # --- Autre ---
 assembly_label = "Kijuma"
 merit_profile_label = "Profil de mérite"  # label du groupe du socle, des cadrans, etc.
-base = "Socle", (0.7, 0.7, 0.7)  # label et couleur (r, g, b) du socle
+base = "Socle", cardboard_color  # label et couleur du socle
 rivet = "Rivet", (0.3, 0.3, 0.3)  # label et couleur du rivet
 
 # === Socle ===
