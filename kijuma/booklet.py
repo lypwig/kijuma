@@ -5,6 +5,7 @@ from build123d import *
 from . import config as c
 from . import utils as u
 from .rivet import rivet
+from .smiley import mood, smiley_faces
 
 EPSILON = 1e-3  # mm, pour reconnaître un sommet de l'esquisse
 
@@ -215,6 +216,24 @@ def cover() -> Part:
     return part
 
 
+def smileys() -> Part:
+    """Construit les smileys gravés sur la couverture avant, sous chaque onglet."""
+    count = len(c.dials)
+    width = notch_width() / count
+    start = center_x() + c.booklet_size / 2 - notch_width()
+    top = center_z() + c.booklet_size / 2 - c.booklet_notch_height - c.booklet_smiley_gap
+    faces = []
+    for rank in range(count):
+        center = start + (rank + 0.5) * width, top - c.booklet_smiley_size / 2
+        faces += smiley_faces(center, mood(rank, count))
+    # Le plan XZ a sa normale vers -Y : la gravure ressort de la face avant, vers l'avant
+    front = u.base_back - stack_thickness()
+    part = u.engrave(faces, Plane.XZ.offset(-front), c.cardboard_thickness / 10)
+    part.label = c.booklet_smileys[0]
+    part.color = Color(*c.booklet_smileys[1])
+    return part
+
+
 def booklet() -> Compound:
     """
     Construit le livret, à droite du présentoir, aligné sur lui par le bas et par le dos.
@@ -243,4 +262,7 @@ def booklet() -> Compound:
     pin.color = Color(*c.booklet_rivet[1])
     pin.locate(Location((x, -depth, z), (90, 0, 0)))
     pages_group = Compound(label=c.booklet_pages_group_label, children=pages)
-    return Compound(label=c.booklet_group_label, children=[cover(), pages_group, pin])
+    return Compound(
+        label=c.booklet_group_label,
+        children=[cover(), smileys(), pages_group, pin],
+    )

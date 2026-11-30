@@ -60,6 +60,7 @@ card_ticks = "Graduations", (0.15, 0.15, 0.15)  # label et couleur des traits gr
 # --- Livret ---
 booklet_group_label = "Livret"  # label du groupe du livret
 booklet_cover = "Couverture", cardboard_color  # label et couleur de la couverture
+booklet_smileys = "Smileys", (0.15, 0.15, 0.15)  # label et couleur des smileys gravés
 booklet_pages_group_label = "Feuillets"  # label du groupe des feuillets du livret
 booklet_rivet = "Rivet", (0.3, 0.3, 0.3)  # label et couleur du rivet du livret
 
@@ -136,6 +137,8 @@ booklet_size = 60  # largeur et hauteur des couvertures et des pages
 booklet_distance = 70  # écart entre le bord droit du présentoir et le bord gauche du livret
 booklet_notch_height = 5  # hauteur de l'encoche des couvertures, en haut à droite
 booklet_notch_inset = 20  # largeur de l'encoche : celle du livret, moins cette valeur
+booklet_smiley_size = 6  # diamètre du cercle des smileys, sous les onglets
+booklet_smiley_gap = 2  # écart entre le bas de l'encoche et le haut des smileys
 booklet_clearance = 0.5  # jeu entre la couverture et les feuillets, de chaque côté
 booklet_rivet_inset = 10  # distance du rivet à chaque bord du coin haut gauche
 

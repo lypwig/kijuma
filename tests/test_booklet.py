@@ -41,6 +41,12 @@ def pages() -> list[Shape]:
 
 
 @pytest.fixture(scope="module")
+def engraving() -> Shape:
+    """Retourne les smileys gravés sur la couverture avant."""
+    return next(p for p in booklet().children if p.label == c.booklet_smileys[0])
+
+
+@pytest.fixture(scope="module")
 def pin() -> Shape:
     """Retourne le rivet du livret."""
     return next(p for p in booklet().children if p.label == c.booklet_rivet[0])
@@ -263,9 +269,10 @@ def test_booklet_parts_do_not_intersect(
     cover: Shape,
     pages: list[Shape],
     pin: Shape,
+    engraving: Shape,
 ) -> None:
-    """Aucune page ne traverse une autre, ni la couverture, ni le rivet."""
-    for first, second in combinations([cover, *pages, pin], 2):
+    """Aucune page ne traverse une autre, ni la couverture, ni les smileys, ni le rivet."""
+    for first, second in combinations([cover, engraving, *pages, pin], 2):
         overlap = volume(first & second)
         assert overlap < VOLUME_TOLERANCE, f"{first.label} / {second.label}"
 
@@ -325,14 +332,15 @@ def test_cover_is_cardboard_colored_and_pages_have_the_dial_colors(
 
 
 def test_pages_are_in_their_own_group() -> None:
-    """Le livret a trois enfants : la couverture, le groupe des pages et le rivet."""
+    """Le livret a la couverture, ses smileys, le groupe des pages et le rivet."""
     children = booklet().children
     assert [p.label for p in children] == [
         c.booklet_cover[0],
+        c.booklet_smileys[0],
         c.booklet_pages_group_label,
         c.booklet_rivet[0],
     ]
-    assert len(children[1].children) == len(c.dials)
+    assert len(children[2].children) == len(c.dials)
 
 
 def test_pages_are_named_like_the_dials(pages: list[Shape]) -> None:
@@ -368,3 +376,83 @@ def test_top_left_corner_is_rounded_around_the_rivet(
         for arc in arcs:
             assert pytest.approx(center.X, abs=TOLERANCE) == arc.arc_center.X
             assert pytest.approx(center.Z, abs=TOLERANCE) == arc.arc_center.Z
+
+
+def smiley_solids(engraving: Shape, rank: int) -> list[Solid]:
+    """Retourne les 3 solides (2 yeux, la bouche) du smiley n° `rank`, sous l'onglet."""
+    width = notch_width() / len(c.dials)
+    left = center_x() + c.booklet_size / 2 - notch_width() + rank * width
+    return [s for s in engraving.solids() if left < s.center().X < left + width]
+
+
+def test_smileys_are_engraved_on_the_front_of_the_cover(
+    cover: Shape,
+    engraving: Shape,
+) -> None:
+    """Les smileys sont gravés sur la face avant de la couverture, contre elle."""
+    outer, box = cover.bounding_box(), engraving.bounding_box()
+    assert pytest.approx(outer.min.Y, abs=TOLERANCE) == box.max.Y
+    assert pytest.approx(c.cardboard_thickness / 10, abs=TOLERANCE) == box.size.Y
+    assert len(engraving.solids()) == 3 * len(c.dials)
+
+
+def test_each_smiley_is_below_its_tab(engraving: Shape) -> None:
+    """Chaque smiley est centré sous son onglet, sous l'encoche, à `booklet_smiley_gap`."""
+    width = notch_width() / len(c.dials)
+    left = center_x() + c.booklet_size / 2 - notch_width()
+    notch_bottom = center_z() + c.booklet_size / 2 - c.booklet_notch_height
+    for rank in range(len(c.dials)):
+        solids = smiley_solids(engraving, rank)
+        assert len(solids) == 3  # noqa: PLR2004 - 2 yeux, 1 bouche
+        box = Compound(solids).bounding_box()
+        assert pytest.approx(left + (rank + 0.5) * width, abs=TOLERANCE) == box.center().X
+        assert notch_bottom - c.booklet_smiley_gap + TOLERANCE >= box.max.Z
+        assert min(width, c.booklet_smiley_size) + TOLERANCE >= box.size.X
+
+
+def test_smiley_moods_go_from_big_smile_to_big_frown(engraving: Shape) -> None:
+    """La bouche passe du grand sourire à la grande moue, en étant droite au milieu."""
+    bends = []
+    for rank in range(len(c.dials)):
+        mouth = max(smiley_solids(engraving, rank), key=lambda s: s.bounding_box().size.X)
+        # Le milieu d'un sourire est plus bas que les bouts, donc sa masse aussi
+        bends.append(mouth.bounding_box().center().Z - mouth.center().Z)
+    assert bends == sorted(bends, reverse=True)
+    assert bends[0] > 0 > bends[-1]
+    assert bends[0] == pytest.approx(-bends[-1], abs=TOLERANCE)
+    assert abs(bends[len(bends) // 2]) < TOLERANCE
+
+
+def test_smiley_mouths_are_aligned_vertically(engraving: Shape) -> None:
+    """Les bouches sont centrées à la même hauteur, quelle que soit leur courbure."""
+    heights = []
+    for rank in range(len(c.dials)):
+        mouth = max(smiley_solids(engraving, rank), key=lambda s: s.bounding_box().size.X)
+        heights.append(mouth.bounding_box().center().Z)
+    assert heights == pytest.approx([heights[0]] * len(heights), abs=TOLERANCE)
+
+
+def test_smiley_eyes_are_round_and_symmetric(engraving: Shape) -> None:
+    """Les deux yeux sont de petits ronds, à la même hauteur, de part et d'autre."""
+    for rank in range(len(c.dials)):
+        solids = smiley_solids(engraving, rank)
+        eyes = sorted(solids, key=lambda s: s.bounding_box().size.X)[:2]
+        left, right = sorted(eyes, key=lambda s: s.center().X)
+        assert pytest.approx(right.center().Z, abs=TOLERANCE) == left.center().Z
+        for eye in eyes:
+            assert (
+                pytest.approx(
+                    2 * c.line_width,
+                    abs=TOLERANCE,
+                )
+                == eye.bounding_box().size.X
+            )
+            assert (
+                pytest.approx(
+                    2 * c.line_width,
+                    abs=TOLERANCE,
+                )
+                == eye.bounding_box().size.Z
+            )
+        middle = (left.center().X + right.center().X) / 2
+        assert middle == pytest.approx(Compound(solids).bounding_box().center().X, abs=0.01)
