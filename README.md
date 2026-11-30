@@ -18,8 +18,8 @@ Le dossier de sortie (`export` par défaut) reçoit alors `carton.svg` et `papie
 
 ### Options CLI
 
-- `--proposals TEXTE` : noms des propositions, séparés par des virgules, un label chacune (`config.proposal_text_content` par défaut)
-- `--cards PLAGE` : nombres de participants, une carte chacun, séparés par des virgules ou en plage avec un tiret, comme "5,10-12,25" (`config.participants_amount` par défaut)
+- `--proposals TEXTE` : noms des propositions, séparés par des virgules, un libellé chacune (`config.proposal_text_content` par défaut)
+- `--cards PLAGE` : nombres de participants, une jauge chacun, séparés par des virgules ou en plage avec un tiret, comme "5,10-12,25" (`config.participants_amount` par défaut)
 - `--cardboard-size LxL` : longueur et largeur des feuilles de carton en mm (`config.export_cardboard_sheet_size` par défaut)
 - `--paper-size LxL` : longueur et largeur des feuilles de papier en mm (remplace `config.export_paper_sheet_size`  par défaut)
 - `--cardboard` : n'exporter que le carton
@@ -55,7 +55,7 @@ De là vous pouvez lancer le linter et la vérification du typage :
 
 ### Execution des tests
 
-Ils permettent de vérifier la non-intersection des pièces, la non superposition de la tôle dépliée, etc :
+Ils permettent de vérifier la non-intersection des pièces, la non superposition du développé, etc :
 
     uv run pytest
 

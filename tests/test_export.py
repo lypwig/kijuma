@@ -28,7 +28,7 @@ ROTATION_STEP = 90  # pas grossier, pour que le test reste rapide
 
 @pytest.fixture(scope="module")
 def placements() -> list[Placement]:
-    """Les patrons du socle et des cadrans, rangés sur l'unique feuille nécessaire."""
+    """Les patrons du présentoir et des cadrans, rangés sur l'unique feuille nécessaire."""
     (sheet,) = nest(flat_pieces(), step=ROTATION_STEP)
     return sheet
 
@@ -39,7 +39,7 @@ def placed_outlines(placements: list[Placement]) -> list[Face]:
 
 
 def test_every_piece_is_placed(placements: list[Placement]) -> None:
-    """Le socle et chaque cadran ont un patron sur la feuille."""
+    """Le présentoir et chaque cadran ont un patron sur la feuille."""
     labels = sorted(p.piece.label for p in placements)
     assert labels == sorted([c.base[0], *(label for label, _ in c.dials)])
 
@@ -72,19 +72,19 @@ def test_svg_has_cuts_and_folds(placements: list[Placement], tmp_path: Path) -> 
     assert layers["Pliage"]
 
 
-def test_flap_sides_are_cut() -> None:
-    """Les côtés de la languette dépliée, contre la tôle voisine, sont à découper."""
+def test_pawl_sides_are_cut() -> None:
+    """Les côtés du cliquet déplié, contre le développé voisin, sont à découper."""
     piece = flat_piece("Cadran", dial_sheet(0)[1])
     contour = sum(
         w.length for w in (piece.outline.outer_wire(), *piece.outline.inner_wires())
     )
     cut = sum(w.length for w in piece.cuts)
-    # Sans les côtés, la languette, fusionnée à la tôle, n'aurait aucun trait de découpe
-    assert cut > contour + c.dial_flap_fold
+    # Sans les côtés, le cliquet, fusionné au développé, n'aurait aucun trait de découpe
+    assert cut > contour + c.dial_pawl_fold
 
 
 def test_paper_svg_has_cuts_and_text(tmp_path: Path) -> None:
-    """Le SVG du papier a un contour à découper par pièce, et le texte du label."""
+    """Le SVG du papier a un contour à découper par pièce, et le texte du libellé."""
     path = tmp_path / "papier.svg"
     main([str(tmp_path), "--paper"])
     root = ET.parse(path).getroot()  # noqa: S314
@@ -107,7 +107,7 @@ def test_parse_proposals_splits_on_commas() -> None:
 
 
 def test_paper_has_a_label_per_proposal() -> None:
-    """Chaque proposition a son label, avec son texte, en plus de la carte graduée."""
+    """Chaque proposition a son libellé, avec son texte, en plus de la jauge."""
     pieces = paper_pieces(["Pierre", "Paul"])
     assert len(pieces) == len(paper_pieces()) + 1
     assert [p.label for p in pieces[:2]] == [
@@ -144,7 +144,7 @@ def test_parse_participants_rejects_invalid_text(text: str) -> None:
 
 
 def test_paper_has_a_card_per_participant_count() -> None:
-    """Chaque nombre de participants a sa carte, et la valeur par défaut est conservée."""
+    """Chaque nombre de participants a sa jauge, et la valeur par défaut est conservée."""
     before = c.participants_amount
     pieces = paper_pieces(cards=[8, 20])
     assert [p.label for p in pieces[1:]] == [f"{c.card[0]} 8", f"{c.card[0]} 20"]
@@ -154,7 +154,7 @@ def test_paper_has_a_card_per_participant_count() -> None:
 
 
 def test_main_cards_option_adds_cards(tmp_path: Path) -> None:
-    """Avec `--cards`, le SVG a un contour de découpe par carte demandée."""
+    """Avec `--cards`, le SVG a un contour de découpe par jauge demandée."""
     main([str(tmp_path), "--paper", "--cards", "5,8-9"])
     root = ET.parse(tmp_path / PAPER_FILE).getroot()  # noqa: S314
     layers = {g.get("id"): list(g) for g in root.iter("{http://www.w3.org/2000/svg}g")}

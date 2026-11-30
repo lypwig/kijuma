@@ -1,4 +1,4 @@
-"""Vérifie la carte graduée, en papier fin, plaquée contre le rabat."""
+"""Vérifie la jauge, en papier fin, plaquée contre le rabat."""
 
 from itertools import pairwise
 from math import atan2, degrees, pi, radians
@@ -24,18 +24,18 @@ from kijuma.label import proposal
 
 
 def card_paper() -> Solid:
-    """Retourne le papier de la carte, sans sa graduation, à sa place sur l'assemblage."""
+    """Retourne le papier de la jauge, sans sa graduation, à sa place sur l'assemblage."""
     return max(card().solids(), key=lambda s: s.volume)
 
 
 def notch_edges(shape: Face | Solid) -> list[Edge]:
-    """Retourne les arcs de l'encoche du centre de la carte, du rayon de la tige."""
+    """Retourne les arcs de l'encoche du centre de la jauge, du rayon de la tige."""
     return [
         e
         for e in shape.edges()
         if e.geom_type == GeomType.CIRCLE
         and pytest.approx(c.rivet_diam / 2) == e.radius
-        # Les congés des angles ont le même rayon, mais pas le même centre
+        # Les arrondis des angles ont le même rayon, mais pas le même centre
         and Vector(e.arc_center.X, 0, e.arc_center.Z).length == pytest.approx(0, abs=1e-6)
     ]
 
@@ -47,7 +47,7 @@ def folded(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_card_is_an_arc_of_the_dials_disc() -> None:
-    """La carte est un secteur du rayon du disque des cadrans, centré vers le haut."""
+    """La jauge est un secteur du rayon du disque des cadrans, centré vers le haut."""
     outline = card_outline()
     box = outline.bounding_box()
     assert pytest.approx(u.disc_radius) == box.max.Y
@@ -55,7 +55,7 @@ def test_card_is_an_arc_of_the_dials_disc() -> None:
     # Le secteur de l'angle de la fente circulaire, moins l'encoche centrale
     sector = u.disc_radius**2 * radians(c.base_wrap_slot_arc_angle) / 2
     notch = pi * (c.rivet_diam / 2) ** 2 * c.base_wrap_slot_arc_angle / 360
-    # Les congés des angles ôtent un peu de papier
+    # Les arrondis des angles ôtent un peu de papier
     assert sector - notch - 50 < outline.area < sector - notch
 
 
@@ -69,7 +69,7 @@ def test_card_center_is_cut_for_the_rivet_stem() -> None:
 
 @pytest.mark.usefixtures("folded")
 def test_card_notch_is_centered_on_the_rivet() -> None:
-    """Une fois en place, le centre de l'arc de la carte est sur l'axe du rivet."""
+    """Une fois en place, le centre de l'arc de la jauge est sur l'axe du rivet."""
     notch = notch_edges(card_paper())
     assert notch
     for edge in notch:
@@ -79,7 +79,7 @@ def test_card_notch_is_centered_on_the_rivet() -> None:
 
 @pytest.mark.usefixtures("folded")
 def test_card_rests_against_wrap_without_crossing_it() -> None:
-    """La carte est plaquée contre la face avant du rabat, et le label devant elle."""
+    """La jauge est plaquée contre la face avant du rabat, et le libellé devant elle."""
     part, wrap = card_paper(), base()
     assert pytest.approx(wrap.bounding_box().min.Y) == part.bounding_box().max.Y
     assert not part.intersect(wrap)
@@ -89,7 +89,7 @@ def test_card_rests_against_wrap_without_crossing_it() -> None:
 
 @pytest.mark.parametrize("angle", [0, 90])
 def test_card_follows_open_wrap(monkeypatch: pytest.MonkeyPatch, angle: float) -> None:
-    """La carte suit le rabat ouvert, sans traverser le socle."""
+    """La jauge suit le rabat ouvert, sans traverser le présentoir."""
     monkeypatch.setattr(c, "base_wrap_angle", angle)
     part = card_paper()
     assert not part.intersect(base())
@@ -122,7 +122,7 @@ def test_ticks_are_radial_on_the_upper_half() -> None:
 
 
 def test_ordinary_ticks_have_the_tick_length() -> None:
-    """Chaque trait ordinaire part du bord de la carte, sur la longueur des traits."""
+    """Chaque trait ordinaire part du bord de la jauge, sur la longueur des traits."""
     longs = long_angles()
     ordinary = [
         a for a in tick_angles() if all(abs(a - x) > ANGLE_TOLERANCE for x in longs)
@@ -188,7 +188,7 @@ def test_long_line_is_interrupted_where_it_passes_over_a_digit(
 
 
 def test_digits_are_engraved_inside_the_card_at_the_inner_end_of_ticks() -> None:
-    """Chaque trait a son chiffre, entre le rivet et son bout intérieur, sur la carte."""
+    """Chaque trait a son chiffre, entre le rivet et son bout intérieur, sur la jauge."""
     digits = card_digits()
     assert digits
     inner = u.disc_radius - c.card_tick_margin - c.card_tick_length

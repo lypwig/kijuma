@@ -1,4 +1,4 @@
-"""Vérifie le livret : ses feuilles, son rivet et sa place sur l'axe du socle."""
+"""Vérifie le livret : ses feuillets, son rivet et sa place sur l'axe du présentoir."""
 
 from itertools import combinations, pairwise
 from math import asin, pi, sqrt, tan
@@ -47,7 +47,7 @@ def pin() -> Shape:
 
 
 def fold_top() -> float:
-    """Retourne la hauteur d'un volet ou d'une page, au-dessus de la pliure."""
+    """Retourne la hauteur d'un plat ou d'une page, au-dessus du pli."""
     return fold_height() - center_z() + c.booklet_size / 2
 
 
@@ -74,13 +74,13 @@ def test_booklet_has_a_single_cover_around_the_pages(
 
 
 def test_pages_are_squarish_with_rounded_corners(pages: list[Shape]) -> None:
-    """Les pages sont à coins ronds, `booklet_size` de large, et reposent sur la pliure."""
+    """Les pages sont à coins ronds, `booklet_size` de large, et reposent sur le pli."""
     height = c.booklet_size - fold_top()
     hole = pi * (c.rivet_diam / 2) ** 2
     area = c.booklet_size * height - hole - corners(c.fillet)  # coin bas droit
     area -= corners(c.booklet_rivet_inset)
-    # Sous l'encoche, il ne reste que l'onglet. Les petits arrondis des onglets (au plus
-    # 7 par page, de 0,12 mm² chacun) restent dans la tolérance
+    # Sous l'encoche, il ne reste que l'onglet. Les arrondis de ses coins (au plus 7 par
+    # page, de moins de 0,6 mm² chacun) restent dans la tolérance
     area -= (len(c.dials) - 1) / len(c.dials) * notch_width() * c.booklet_notch_height
     # Le bas gauche est coupé sous l'arc centré sur le rivet, de rayon `swing`
     swing, side = rivet_position()[1] - fold_height(), c.booklet_rivet_inset
@@ -110,13 +110,13 @@ def test_pages_turn_without_touching_the_cover(cover: Shape, pages: list[Shape])
 
 
 def test_cover_is_two_flaps_joined_by_a_fold(cover: Shape) -> None:
-    """La couverture est un carré de `booklet_size` : deux volets et une pliure en tube."""
+    """La couverture est un carré de `booklet_size` : deux plats et un pli en tube."""
     box = cover.bounding_box()
     assert pytest.approx(c.booklet_size, abs=TOLERANCE) == box.size.X
     assert pytest.approx(c.booklet_size, abs=TOLERANCE) == box.size.Z
     hole = pi * (c.rivet_diam / 2) ** 2
     notch = c.booklet_notch_height * (c.booklet_size - c.booklet_notch_inset)
-    # Le volet arrière a un coin haut droit de plus. Le volet avant a l'encoche : avec
+    # Le plat arrière a un coin haut droit de plus. Le plat avant a l'encoche : avec
     # le haut gauche, 3 coins convexes et 1 concave, soit 1 petit net
     back = c.booklet_size * (c.booklet_size - fold_top()) - hole
     back -= corners(c.fillet) + corners(c.booklet_rivet_inset)
@@ -129,12 +129,12 @@ def test_cover_is_two_flaps_joined_by_a_fold(cover: Shape) -> None:
 
 
 def test_fold_is_at_the_bottom_of_the_booklet(cover: Shape) -> None:
-    """La pliure est au bas de la couverture, sous les pages, qu'elle relie aux volets."""
+    """Le pli est au bas de la couverture, sous les pages, qu'il relie aux plats."""
     box, middle = cover.bounding_box(), cover.bounding_box().center().Y
     x = box.center().X
-    # Sous les pages, la matière est continue d'un volet à l'autre
+    # Sous les pages, la matière est continue d'un plat à l'autre
     assert inside(cover, x, middle, box.min.Z + c.cardboard_thickness / 2)
-    # Au-dessus de la pliure, les deux volets sont séparés par les pages
+    # Au-dessus du pli, les deux plats sont séparés par les pages
     assert not inside(cover, x, middle, fold_height() + 1)
     for flap in (
         box.max.Y - c.cardboard_thickness / 2,
@@ -144,7 +144,7 @@ def test_fold_is_at_the_bottom_of_the_booklet(cover: Shape) -> None:
 
 
 def test_fold_is_bent_like_the_base(cover: Shape) -> None:
-    """Les plis ont le rayon de courbure intérieur du socle, et la tranche est plane."""
+    """Les plis ont le rayon de courbure du présentoir, et la tranche est plane."""
     arcs = [
         e
         for e in cover.edges()
@@ -167,14 +167,14 @@ def inside(part: Shape, x: float, y: float, z: float) -> bool:
 
 
 def test_front_flap_is_notched_to_show_the_pages(cover: Shape, pages: list[Shape]) -> None:
-    """Le volet avant a une encoche en haut à droite, qui laisse voir les pages."""
+    """Le plat avant a une encoche en haut à droite, qui laisse voir les pages."""
     box = cover.bounding_box()
     # Au milieu de l'encoche, à égale distance de ses côtés
     x = box.max.X - (c.booklet_size - c.booklet_notch_inset) / 2
     z = box.max.Z - c.booklet_notch_height / 2
     back = box.max.Y - c.cardboard_thickness / 2
     front = box.min.Y + c.cardboard_thickness / 2
-    assert inside(cover, x, back, z)  # le volet arrière est entier
+    assert inside(cover, x, back, z)  # le plat arrière est entier
     assert not inside(cover, x, front, z)
     # L'encoche s'arrête à `booklet_notch_inset` du bord gauche, et à sa hauteur du haut
     assert inside(cover, box.min.X + c.booklet_notch_inset / 2, front, box.max.Z - 1)
@@ -207,12 +207,12 @@ def test_pages_are_stacked_without_gap_inside_the_cover(
     cover: Shape,
     pages: list[Shape],
 ) -> None:
-    """Les pages se touchent, entre les volets, la plus ancienne étant près du socle."""
+    """Les pages se touchent entre les plats, la plus ancienne près du présentoir."""
     boxes = [p.bounding_box() for p in pages]
     for behind, front in pairwise(boxes):
         assert pytest.approx(behind.min.Y, abs=TOLERANCE) == front.max.Y
     outer = cover.bounding_box()
-    assert pytest.approx(u.base_back, abs=TOLERANCE) == outer.max.Y  # dos du socle
+    assert pytest.approx(u.base_back, abs=TOLERANCE) == outer.max.Y  # dos du présentoir
     assert (
         pytest.approx(
             outer.max.Y - c.cardboard_thickness,
@@ -231,7 +231,7 @@ def test_pages_are_stacked_without_gap_inside_the_cover(
 
 
 def test_booklet_is_beside_the_base_and_aligned_with_it(cover: Shape) -> None:
-    """Le livret est à droite du socle, son bas et son dos alignés sur ceux du socle."""
+    """Le livret est à droite du présentoir, son bas et son dos alignés sur les siens."""
     box = cover.bounding_box()
     assert pytest.approx(u.base_half_width + c.booklet_distance, abs=TOLERANCE) == box.min.X
     assert pytest.approx(-u.base_half_width, abs=TOLERANCE) == box.min.Z
@@ -239,7 +239,7 @@ def test_booklet_is_beside_the_base_and_aligned_with_it(cover: Shape) -> None:
 
 
 def test_rivet_is_in_the_top_left_corner(pin: Shape) -> None:
-    """Le rivet est en haut à gauche, à `booklet_rivet_inset` des bords de la feuille."""
+    """Le rivet est en haut à gauche, à `booklet_rivet_inset` des bords du feuillet."""
     center = pin.bounding_box().center()
     half = c.booklet_size / 2
     left = center_x() - half
@@ -253,7 +253,7 @@ def test_rivet_is_in_the_top_left_corner(pin: Shape) -> None:
 
 
 def test_rivet_heads_rest_against_the_cover(cover: Shape, pin: Shape) -> None:
-    """Chaque tête du rivet est contre la face extérieure d'un volet de la couverture."""
+    """Chaque tête du rivet est contre la face extérieure d'un plat de la couverture."""
     head = c.rivet_head[1]
     box, stack = pin.bounding_box(), cover.bounding_box()
     assert box.max.Y - head == pytest.approx(stack.max.Y, abs=TOLERANCE)
@@ -272,7 +272,7 @@ def test_booklet_parts_do_not_intersect(
 
 
 def test_booklet_is_apart_from_the_base_by_the_distance() -> None:
-    """Le livret est à `booklet_distance` du socle, la pièce la plus large du profil."""
+    """Le livret est à `booklet_distance` du présentoir, pièce la plus large du profil."""
     children = {p.label: p for p in assembly().children}
     gap = children[c.booklet_group_label].distance_to(children[c.merit_profile_label])
     assert gap == pytest.approx(c.booklet_distance, abs=TOLERANCE)
@@ -284,12 +284,12 @@ def box_faces(part: Shape) -> list[Face]:
 
 
 def test_base_edges_match_the_derived_values() -> None:
-    """Le bord droit, le bas et le dos du socle valent les valeurs données par `utils`."""
+    """Le bord droit, le bas et le dos du présentoir suivent les valeurs de `utils`."""
     box = base().bounding_box()
     assert pytest.approx(u.base_half_width, abs=TOLERANCE) == box.max.X
     assert pytest.approx(-u.base_half_width, abs=TOLERANCE) == box.min.Z
     # Le dos est celui du panneau arrière, seule face tournée vers l'arrière aussi grande
-    # (la patte du support dépasse derrière, plus petite)
+    # (la jambe dépasse derrière, plus petite)
     panel = [f for f in box_faces(base()) if f.area > 0.9 * c.base_size**2]
     assert max(f.center().Y for f in panel) == pytest.approx(u.base_back, abs=TOLERANCE)
 
@@ -319,7 +319,7 @@ def test_cover_is_cardboard_colored_and_pages_have_the_dial_colors(
     cover: Shape,
     pages: list[Shape],
 ) -> None:
-    """La couverture a la couleur du socle, et les pages celles des cadrans."""
+    """La couverture a la couleur du présentoir, et les pages celles des cadrans."""
     assert rgba(cover) == tuple(Color(*c.cardboard_color))
     assert c.base[1] == c.cardboard_color
     assert [rgba(p) for p in pages] == [tuple(Color(*color)) for _, color in c.dials]
@@ -354,7 +354,7 @@ def test_top_left_corner_is_rounded_around_the_rivet(
             if e.geom_type == GeomType.CIRCLE
             and e.radius == pytest.approx(c.booklet_rivet_inset, abs=TOLERANCE)
         ]
-        assert len(arcs) == faces  # un arc par face de feuille
+        assert len(arcs) == faces  # un arc par face de feuillet
         for arc in arcs:
             assert pytest.approx(center.X, abs=TOLERANCE) == arc.arc_center.X
             assert pytest.approx(center.Z, abs=TOLERANCE) == arc.arc_center.Z

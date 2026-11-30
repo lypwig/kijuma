@@ -15,24 +15,24 @@ from kijuma.assembly import merit_profile, rivet
 # diamètre, leurs cylindres confondus donnent environ 0,03 mm³ de bruit de calcul.
 VOLUME_TOLERANCE = 0.05  # mm³
 
-# Épaisseur empilée entre les 2 têtes du rivet : carte, rabat, volet, panneaux, cadrans et
+# Épaisseur empilée entre les 2 têtes du rivet : jauge, rabat, battant, panneaux, cadrans et
 # plis. Le rivet standard, plus court, serre l'empilement : sa tête arrière mord dans le
 # carton de la différence, ce qui est voulu et n'est pas compté comme un recouvrement.
 STACK = (4 + len(c.dials)) * c.cardboard_thickness + 2 * c.bend_radius + c.paper_thickness
 
 
 def head_squeeze() -> float:
-    """Retourne le volume dont la tête arrière du rivet mord dans le socle."""
+    """Retourne le volume dont la tête arrière du rivet mord dans le présentoir."""
     head_diam = c.rivet_head[0]
     ring = pi * (head_diam**2 - c.rivet_diam**2) / 4
     return ring * max(0, STACK - c.rivet_length)
 
 
-# Un cadran ne peut pas tourner plus que ceux qui sont derrière lui : leurs languettes
+# Un cadran ne peut pas tourner plus que ceux qui sont derrière lui : leurs cliquets
 # passent dans sa fente et le bloqueraient. Les angles décroissent donc de l'arrière à
 # l'avant (en degrés, dans le sens de l'animation). Ils sont tous des multiples du pas des
-# dents du volet : entre deux crans, les dents des languettes tombent en face de celles du
-# volet et se recouvrent de 0,1 mm, un cadran ne s'y arrête donc pas.
+# dents du battant : entre deux crans, les dents des cliquets tombent en face de celles du
+# battant et se recouvrent de 0,1 mm, un cadran ne s'y arrête donc pas.
 POSITIONS = {
     "initial": (0, 0, 0, 0, 0),
     "arrière seul": (90, 0, 0, 0, 0),
@@ -50,7 +50,7 @@ POSITIONS = {
 
 @pytest.fixture(scope="module")
 def parts() -> list[Shape]:
-    """Retourne le socle, le rivet et les cadrans de l'assemblage."""
+    """Retourne le présentoir, le rivet et les cadrans de l'assemblage."""
     children = {c.label: c for c in merit_profile().children}
     dials = list(children[c.dials_group_label].children)
     return [children[c.base[0]], children[c.rivet[0]], *dials]
@@ -95,7 +95,7 @@ def test_rivet_has_an_identical_head_at_each_end() -> None:
 
 
 def test_rivet_heads_rest_on_the_card_and_on_the_back_panel(parts: list[Shape]) -> None:
-    """La tête avant est contre la carte, et la tête arrière contre le panneau arrière."""
+    """La tête avant est contre la jauge, et la tête arrière contre le panneau arrière."""
     # Si le rivet est plus court que l'empilement, la tête arrière s'enfonce dans le panneau
     rivet_box = parts[1].bounding_box()
     head_thickness = c.rivet_head[1]

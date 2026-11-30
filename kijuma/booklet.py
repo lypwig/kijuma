@@ -10,17 +10,17 @@ EPSILON = 1e-3  # mm, pour reconnaître un sommet de l'esquisse
 
 
 def stack_thickness() -> float:
-    """Retourne l'épaisseur du livret fermé : les deux volets et les pages."""
+    """Retourne l'épaisseur du livret fermé : les deux plats et les pages."""
     return 2 * c.cardboard_thickness + len(c.dials) * c.paper_thickness
 
 
 def center_x() -> float:
-    """Retourne l'abscisse du centre du livret, `booklet_distance` après le socle."""
+    """Retourne l'abscisse du centre du livret, `booklet_distance` après le présentoir."""
     return u.base_half_width + c.booklet_distance + c.booklet_size / 2
 
 
 def center_z() -> float:
-    """Retourne la hauteur du centre du livret, dont le bas est celui du socle."""
+    """Retourne la hauteur du centre du livret, dont le bas est celui du présentoir."""
     return c.booklet_size / 2 - u.base_half_width
 
 
@@ -36,7 +36,7 @@ def pages_thickness() -> float:
 
 
 def fold_height() -> float:
-    """Retourne la hauteur où les volets quittent la pliure, au-dessus du bas du livret."""
+    """Retourne la hauteur où les plats quittent le pli, au-dessus du bas du livret."""
     return center_z() - c.booklet_size / 2 + c.cardboard_thickness + c.bend_radius
 
 
@@ -46,7 +46,7 @@ def notch_width() -> float:
 
 
 def spine_width() -> float:
-    """Retourne la largeur de la tranche : le plat de la pliure, entre ses deux plis."""
+    """Retourne la largeur de la tranche : la bande plane entre les deux quarts de tube."""
     return pages_thickness() - 2 * c.bend_radius
 
 
@@ -58,22 +58,22 @@ def leaf(
     notched: bool = False,
 ) -> Part:
     """
-    Construit une feuille aux coins arrondis, percée pour le rivet.
+    Construit un feuillet aux coins arrondis, percé pour le rivet.
 
     Le coin haut gauche, autour du rivet, est arrondi de `booklet_rivet_inset`.
 
-    Sans `slot`, la feuille est un volet de la couverture : son bas, qui se prolonge par la
-    pliure, est droit et à la hauteur de son axe. Avec `notched`, une encoche rectangulaire
+    Sans `slot`, le feuillet est un plat de la couverture : son bas, qui se prolonge par le
+    pli, est droit et à la hauteur de son axe. Avec `notched`, une encoche rectangulaire
     coupe son coin haut droit, sur toute sa largeur sauf `booklet_notch_inset`.
 
-    Avec `slot`, c'est une page : aussi haute que le volet, elle repose sur la pliure sans
+    Avec `slot`, c'est une page : aussi haute que le plat, elle repose sur le pli sans
     la traverser. Son bas gauche est découpé en arc de cercle autour du rivet, pour passer
-    sans toucher la pliure quand elle pivote. Sous l'encoche, elle est coupée, sauf son
+    sans toucher le pli quand elle pivote. Sous l'encoche, elle est coupée, sauf son
     onglet n° `slot`. Les onglets se répartissent à égale largeur sur l'encoche, pour que
     toutes les pages se voient.
 
-    `depth` est la distance de sa face arrière au plan XZ, vers l'avant (-Y). La feuille
-    est dessinée autour de l'axe du rivet, qui est l'origine de son repère, puis placée
+    `depth` est la distance de sa face arrière au plan XZ, vers l'avant (-Y). Le feuillet
+    est dessiné autour de l'axe du rivet, qui est l'origine de son repère, puis placé
     sur le livret : l'animer tourne donc autour du rivet.
     """
     x, z = rivet_position()
@@ -105,7 +105,7 @@ def leaf(
                             )
                 # Le bas gauche, qui passe sous le rivet quand la page pivote, est coupé en
                 # arc de cercle centré sur le rivet, tangent au bas de la page, pour ne pas
-                # toucher la pliure. La découpe déborde à gauche et en bas
+                # toucher le pli. La découpe déborde à gauche et en bas
                 swing = -bottom
                 side = center_x() - x - c.booklet_size / 2 - 1
                 zone = Pos(side / 2, (bottom - 1 - 0) / 2) * Rectangle(
@@ -115,7 +115,7 @@ def leaf(
                 )
                 insert(zone - Circle(swing, mode=Mode.PRIVATE), mode=Mode.SUBTRACT)
             if notched:
-                # L'encoche déborde de la feuille, pour ne laisser aucune arête au bord
+                # L'encoche déborde du feuillet, pour ne laisser aucune arête au bord
                 over = 1
                 with Locations((right + over, top + over)):
                     Rectangle(
@@ -125,8 +125,8 @@ def leaf(
                         mode=Mode.SUBTRACT,
                     )
             # Les sommets de l'esquisse sont dans le plan : (x, z) devient (x, y). Le coin
-            # haut gauche, concentrique au rivet, a son propre rayon. Le bas d'un volet
-            # reste vif : il se prolonge par la pliure
+            # haut gauche, concentrique au rivet, a son propre rayon. Le bas d'un plat
+            # reste vif : il se prolonge par le pli
             top_left = Vector(center_x() - x - c.booklet_size / 2, top)
             vertices = sketch.vertices().sort_by_distance(top_left)[1:]
             if slot is None:
@@ -136,7 +136,7 @@ def leaf(
                 vertices = vertices.filter_by(
                     lambda v: Vector(v).sub(Vector(0, bottom)).length > EPSILON,
                 )
-                # Les onglets ont les petits arrondis : leurs côtés sont trop courts
+                # Les onglets sont arrondis à part : leurs coins ne dépendent pas des autres
                 tabs = vertices.filter_by(
                     lambda v: (
                         top - c.booklet_notch_height - EPSILON < v.Y
@@ -160,14 +160,14 @@ def leaf(
 
 def fold() -> Part:
     """
-    Construit la pliure de la couverture, qui relie ses deux volets par le bas.
+    Construit le pli de la couverture, qui relie ses deux plats par le bas.
 
-    Comme le socle, la tôle est pliée à `bend_radius` de rayon intérieur : un quart de
-    tube à chaque volet, reliés par la tranche, une bande plane sous les pages. Elle est
+    Comme le présentoir, la tôle est pliée à `bend_radius` de rayon intérieur : un quart de
+    tube à chaque plat, reliés par la tranche, une bande plane sous les pages. Il est
     aussi large que le livret.
     """
     thickness, radius = c.cardboard_thickness, c.bend_radius
-    inner = u.base_back - thickness  # face intérieure du volet arrière
+    inner = u.base_back - thickness  # face intérieure du plat arrière
     behind, front = inner - radius, inner - pages_thickness() + radius  # axes des plis
     bottom = fold_height() - radius - thickness  # bas du livret
     with BuildPart() as builder:
@@ -178,7 +178,7 @@ def fold() -> Part:
             with BuildSketch(plane), Locations((axis, fold_height())):
                 Circle(reach)
                 Circle(radius, mode=Mode.SUBTRACT)
-                # Le quart de tube du côté du volet, sous l'axe du pli
+                # Le quart de tube du côté du plat, sous l'axe du pli
                 Rectangle(
                     2 * reach,
                     2 * reach,
@@ -193,12 +193,12 @@ def fold() -> Part:
 
 
 def cover() -> Part:
-    """Construit la couverture, d'une pièce : deux volets reliés par la pliure du bas."""
+    """Construit la couverture, d'une pièce : deux plats reliés par le pli du bas."""
     cover_label, color = c.booklet_cover
     thickness = c.cardboard_thickness
     depth = -u.base_back
     front_depth = depth + stack_thickness() - thickness
-    # Seul le volet avant est encoché : les pages se voient de face
+    # Seul le plat avant est encoché : les pages se voient de face
     flaps = [leaf(depth, thickness), leaf(front_depth, thickness, notched=True)]
     with BuildPart() as builder:
         for piece in (*flaps, fold()):
@@ -211,12 +211,13 @@ def cover() -> Part:
 
 def booklet() -> Compound:
     """
-    Construit le livret, à droite du socle, aligné sur lui par le bas et par le dos.
+    Construit le livret, à droite du présentoir, aligné sur lui par le bas et par le dos.
 
-    Son dos est dans le plan du dos du socle, son bas à la hauteur du bas du socle, et son
-    bord gauche à `booklet_distance` du bord droit du socle. Sa couverture, pliée en bas
-    et dont le volet avant est encoché en haut à droite, enferme les pages, une par cadran
-    et du même nom. Le rivet est dans le coin haut gauche, tête avant contre le volet avant.
+    Son dos est dans le plan du dos du présentoir, son bas à la hauteur du bas du
+    présentoir, et son bord gauche à `booklet_distance` du bord droit du présentoir. Sa
+    couverture, pliée en bas et dont le plat avant est encoché en haut à droite, enferme
+    les pages, une par cadran et du même nom. Le rivet est dans le coin haut gauche, tête
+    avant contre le plat avant.
     """
     # Le plan XZ a sa normale vers -Y : l'avant est à une profondeur positive
     depth = -u.base_back + c.cardboard_thickness

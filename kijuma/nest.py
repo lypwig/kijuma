@@ -23,7 +23,7 @@ class Piece:
 
     label: str
     outline: Face  # surface du patron, pour le rangement
-    cuts: list[Wire]  # traits de découpe : le contour, et les bords des languettes
+    cuts: list[Wire]  # traits de découpe : le contour, et les bords des tenons
     folds: list[Edge]
     engravings: list[Wire] = field(default_factory=list)  # textes à graver ou imprimer
 

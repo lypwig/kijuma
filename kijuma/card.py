@@ -1,4 +1,4 @@
-"""La carte graduée, en papier fin, en arc de cercle, plaquée contre le rabat."""
+"""La jauge, en papier fin, en arc de cercle, plaquée contre le rabat."""
 
 from math import cos, hypot, inf, isclose, radians, sin
 
@@ -11,7 +11,7 @@ from .text import stroke_face, text_strokes
 
 
 def card_outline() -> Face:
-    """Construit le contour de la carte, un secteur de disque entaillé en son centre."""
+    """Construit le contour de la jauge, un secteur de disque entaillé en son centre."""
     start, end = arc_limits()
     with BuildSketch() as sketch:
         with BuildLine():
@@ -96,7 +96,7 @@ def long_tick_ends(angle: float) -> list[tuple[tuple[float, float], ...]]:
     """
     Retourne les morceaux du grand trait radial à `angle` degrés, qui évitent les chiffres.
 
-    Le trait va du bord de la carte à la fente circulaire. Là où il passerait sur un
+    Le trait va du bord de la jauge à la fente circulaire. Là où il passerait sur un
     chiffre, il s'interrompt, avec un peu de jeu autour du chiffre, au lieu de le barrer.
     """
     inner = (c.base_wrap_slot_arc_diam + c.base_wrap_slot_width) / 2
@@ -187,7 +187,7 @@ def card_digits() -> list[Wire]:
 
 def card_location() -> Location:
     """
-    Retourne la place de la carte sur l'assemblage.
+    Retourne la place de la jauge sur l'assemblage.
 
     Elle est plaquée contre la face avant du rabat replié, et le trou de son centre est
     centré sur le rivet : son arc épouse ainsi celui du disque des cadrans. Elle suit le
@@ -199,7 +199,7 @@ def card_location() -> Location:
 
 
 def card() -> Compound:
-    """Construit la carte graduée : le papier et sa graduation sur la face avant."""
+    """Construit la jauge : le papier et sa graduation sur la face avant."""
     # Le plan XZ a sa normale vers -Y, vers l'avant : le papier va de y = -épaisseur à 0
     with BuildPart() as paper_builder:
         with BuildSketch(Plane.XZ.offset(c.paper_thickness)):

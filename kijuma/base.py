@@ -1,5 +1,5 @@
 """
-Construit le modèle du socle du profil de mérite, qui reçoit les cadrans.
+Construit le modèle du présentoir du profil de mérite, qui reçoit les cadrans.
 
 Les esquisses et pièces auxiliaires sont construites dans leur propre fonction,
 puis ajoutées à base() : un constructeur imbriqué n'agit sur son parent que s'il est
@@ -23,7 +23,7 @@ def front_cutter() -> Sketch:
     with BuildSketch() as sketch:
         align = (Align.CENTER, Align.MIN)
         Rectangle(c.base_size, c.base_size / 2, align=align)
-        # Bande du bord droit, pour enfoncer le pli du volet dans le socle
+        # Bande du bord droit, pour enfoncer le pli du battant dans le présentoir
         with Locations((c.base_size / 2 - u.cover_inset / 2 + 0.5, 0)):
             Rectangle(u.cover_inset + 1, c.base_size + 2)
         Circle(u.disc_radius, mode=Mode.SUBTRACT, align=None)
@@ -40,9 +40,9 @@ def view_radii() -> tuple[float, float]:
 
 
 def window_bottom() -> tuple[float, float]:
-    """Construit le point bas de la fenêtre en arc de cercle, au bout de son congé."""
-    # Le congé du coin intérieur du bout de la fenêtre est un cercle tangent à l'arc
-    # intérieur et au bord radial du bout, son centre est à (rayon intérieur + congé) du
+    """Construit le point bas de la fenêtre en arc de cercle, au bout de son arrondi."""
+    # L'arrondi du coin intérieur du bout de la fenêtre est un cercle tangent à l'arc
+    # intérieur et au bord radial du bout, son centre est à (rayon intérieur + arrondi) du
     # centre du cadran. Il quitte le bord radial à la distance `radius` de ce centre.
     inner = view_radii()[1]
     radius = sqrt((inner + c.fillet) ** 2 - c.fillet**2)
@@ -58,7 +58,7 @@ def view_tip_end() -> tuple[float, float]:
 
 
 def support_gaps(edge: Edge, height: float) -> tuple[float, float]:
-    """Construit le retrait des bouts du pli du support, pour ne garder que `height`."""
+    """Construit le retrait des bouts du pli de la jambe, pour ne garder que `height`."""
     # Le pli part du bas du bord, la hauteur est mesurée vers le haut
     start, end = edge.position_at(0).Y, edge.position_at(1).Y
     top = edge.length - height
@@ -66,43 +66,43 @@ def support_gaps(edge: Edge, height: float) -> tuple[float, float]:
 
 
 def support_angle() -> float:
-    """Retourne l'angle du pli du support en radians, jamais nul (0° est refusé)."""
+    """Retourne l'angle du pli de la jambe en radians, jamais nul (0° est refusé)."""
     return radians(max(c.base_support_angle, MIN_BEND_ANGLE))
 
 
 def support_fold_length() -> float:
-    """Retourne la longueur verticale du pli : la largeur de la patte, vue de biais."""
+    """Retourne la longueur verticale du pli : la largeur de la jambe, vue de biais."""
     return c.base_support_height / cos(radians(c.base_support_tilt))
 
 
 def support_plane() -> Plane:
-    """Retourne le plan moyen de la patte : x le long de la patte, y vertical."""
+    """Retourne le plan moyen de la jambe : x le long de la jambe, y vertical."""
     thickness, radius = c.cardboard_thickness, c.bend_radius
     angle = support_angle()
-    # La patte s'éloigne du panneau dans la direction `along`, `outward` est sa normale
+    # La jambe s'éloigne du panneau dans la direction `along`, `outward` est sa normale
     # extérieure. Le centre du pliage est derrière la face arrière du panneau arrière.
     along = -cos(angle), sin(angle)
     outward = -sin(angle), -cos(angle)
     center = -c.base_size / 2, (len(c.dials) + 2) * thickness + radius
-    # L'origine est à la fin du pli, sur le plan moyen de la patte : c'est de là que
-    # est mesurée la longueur de la patte, ce qui reste valable de 0° à 180°.
+    # L'origine est à la fin du pli, sur le plan moyen de la jambe : c'est de là que
+    # est mesurée la longueur de la jambe, ce qui reste valable de 0° à 180°.
     x = center[0] + (radius + thickness / 2) * outward[0]
     y = center[1] + (radius + thickness / 2) * outward[1]
     return Plane((x, y, 0), x_dir=(*along, 0), z_dir=(-outward[0], -outward[1], 0))
 
 
 def trim_support(sheet: BuildSheet) -> None:
-    """Taille la patte du support en parallélogramme au bout carré, aux coins arrondis."""
-    # Posé sur son support, le socle est incliné de `tilt` vers l'arrière : le bas de la
-    # patte est alors horizontal. Dans le modèle (qui ne pivote pas), il monte donc vers
-    # l'arrière, de `tilt` mesuré dans le plan de la patte, quel que soit son angle de
-    # pli. La patte est large de `width` entre le bas et le haut, la longueur du bas est
-    # `length` le long de la patte, et le bout est perpendiculaire au bas et au haut. Le
-    # côté du panneau, vertical, est donc plus long que `width`.
+    """Taille la jambe en parallélogramme au bout carré, aux coins arrondis."""
+    # Posé sur sa jambe, le présentoir est incliné de `tilt` vers l'arrière : le bas de
+    # la jambe est alors horizontal. Dans le modèle (qui ne pivote pas), il monte donc vers
+    # l'arrière, de `tilt` mesuré dans le plan de la jambe, quel que soit son angle de pli.
+    # La jambe est large de `width` entre le bas et le haut, la longueur du bas est `length`
+    # le long de la jambe, et le bout est perpendiculaire au bas et au haut. Le côté du
+    # panneau, vertical, est donc plus long que `width`.
     width, length = c.base_support_height, c.base_support_length
     fold = support_fold_length()
     tilt = radians(c.base_support_tilt)
-    slope = tan(tilt)  # montée par longueur de patte
+    slope = tan(tilt)  # montée par longueur de jambe
     bottom = -c.base_size / 2
     # Coins du bout : le haut est à la distance perpendiculaire `width`
     far_bottom = length, bottom + length * slope
@@ -115,7 +115,7 @@ def trim_support(sheet: BuildSheet) -> None:
         Locations((length / 2, bottom + fold / 2)),
     ):
         Rectangle(length, fold)
-    # Le pli ne fait que la hauteur du côté du panneau : la patte est d'abord un
+    # Le pli ne fait que la hauteur du côté du panneau : la jambe est d'abord un
     # rectangle, que l'on rogne en bas et que l'on complète en haut pour en faire le
     # parallélogramme
     mid = u.to_sheet(support_plane())
@@ -140,7 +140,7 @@ def fold_support(sheet: BuildSheet) -> None:
 
 
 def cover_angle() -> float:
-    """Retourne l'angle du pli du volet en degrés, jamais nul (0° est refusé)."""
+    """Retourne l'angle du pli du battant en degrés, jamais nul (0° est refusé)."""
     return max(c.base_cover_angle, MIN_BEND_ANGLE)
 
 
@@ -151,16 +151,16 @@ def rotation(axis: tuple[float, float], angle: float) -> Location:
 
 
 def cover_fold() -> Location:
-    """Retourne le déplacement qui fait pivoter le volet, de replié à 180° à son angle."""
-    # Le pli est vertical, à l'angle du bord droit du panneau avant, enfoncé dans le socle :
-    # son centre est à `bend_radius` devant la face avant (y = 0)
+    """Retourne le déplacement qui fait pivoter le battant, de replié à 180° à son angle."""
+    # Le pli est vertical, à l'angle du bord droit du panneau avant, enfoncé dans le
+    # présentoir : son centre est à `bend_radius` devant la face avant (y = 0)
     axis = c.base_size / 2 - u.cover_inset, -c.bend_radius
     return rotation(axis, 180 - cover_angle())
 
 
 def bottom_gaps(edge: Edge, height: float) -> tuple[float, float]:
     """Construit le retrait des bouts d'un bord vertical, pour garder `height` du bas."""
-    # Le pli part du bas du panneau, quels que soient les congés du bord
+    # Le pli part du bas du panneau, quels que soient les arrondis du bord
     low, high = sorted((edge.position_at(0).Y, edge.position_at(1).Y))
     gap_low = -c.base_size / 2 - low
     gap_high = high - (height - c.base_size / 2)
@@ -173,7 +173,7 @@ def fold_cover(sheet: BuildSheet) -> None:
     target = c.base_size / 2 - u.cover_inset, 0, 0
     edge = sheet.rims().filter_by(Axis.Y).sort_by_distance(target)[0]
     gaps = bottom_gaps(edge, c.base_size / 2)
-    # La longueur est mesurée depuis le bord du socle : le bout reste à la même place
+    # La longueur est mesurée depuis le bord du présentoir : le bout reste à la même place
     flange(edge, c.base_size / 2 - u.cover_inset, cover_angle(), gaps=gaps)
 
 
@@ -186,8 +186,8 @@ def wrap_bend_angle() -> float:
 
 def wrap_wall_length() -> float:
     """Retourne la longueur droite de la tranche du rabat, entre ses deux plis."""
-    # Replié, le rabat va de la face avant du panneau arrière jusqu'à devant le volet : il
-    # fait l'épaisseur du socle
+    # Replié, le rabat va de la face avant du panneau arrière jusqu'à devant le battant : il
+    # fait l'épaisseur du présentoir
     return (len(c.dials) + 2) * c.cardboard_thickness + u.min_gap
 
 
@@ -218,13 +218,13 @@ def wrap_tip() -> tuple[float, float]:
 
 
 def wrap_fold() -> Location:
-    """Retourne le déplacement du rabat, de replié à son angle de pliure."""
+    """Retourne le déplacement du rabat, de replié à son angle de pli."""
     # Les deux plis sont verticaux. Le 2e pivote d'abord, autour de son centre, puis le
     # 1er emporte la tranche et le rabat autour de son propre centre.
     thickness, radius, half = c.cardboard_thickness, c.bend_radius, c.base_size / 2
     delta = 90 - wrap_bend_angle()
     first = rotation((half, (len(c.dials) + 1) * thickness - radius), delta)
-    # Replié, le 2e pli est contre l'extérieur du pli du volet, devant le rabat
+    # Replié, le 2e pli est contre l'extérieur du pli du battant, devant le rabat
     second = rotation((half, -(radius + thickness + u.min_gap)), delta)
     return first * second
 
@@ -258,7 +258,7 @@ def wrap_slot_arc() -> Edge:
 
 def wrap_plane() -> Plane:
     """Retourne le plan moyen du rabat, dans le repère de la tôle."""
-    # Replié contre la face avant du volet, puis déplié
+    # Replié contre la face avant du battant, puis déplié
     mid = Plane.XZ.offset(u.cover_offset + u.min_gap + c.cardboard_thickness / 2)
     return u.to_sheet(Plane(wrap_fold() * mid.location))
 
@@ -309,13 +309,13 @@ def shape_wrap(sheet: BuildSheet) -> None:
 
 
 def shape_cover(sheet: BuildSheet) -> None:
-    """Ajoute au volet le disque centré sur le rivet, denté et percé du trou du rivet."""
+    """Ajoute au battant le disque centré sur le rivet, denté et percé du trou du rivet."""
     radius = c.base_cover_disc_diam / 2
-    # Le plan moyen du volet, replié à `bend_radius * 2` de la face avant du panneau avant
+    # Le plan moyen du battant, replié à `bend_radius * 2` de la face avant du panneau avant
     # (y = 0), puis déplié
     mid = Plane.XZ.offset(u.cover_offset - c.cardboard_thickness / 2)
     mid = u.to_sheet(Plane(cover_fold() * mid.location))
-    # Le bord gauche du volet descend à 45° vers la droite, depuis le point le plus bas du
+    # Le bord gauche du battant descend à 45° vers la droite, depuis le point le plus bas du
     # disque : on retire ce qui dépasse la droite x + z = -rayon
     reach = c.base_size
     below = (0, -radius), (reach, -radius - reach), (0, -radius - reach)
@@ -325,13 +325,13 @@ def shape_cover(sheet: BuildSheet) -> None:
         Polygon(*below, align=None)
     u.sketch_on(sheet, mid, disc.sketch)
     u.sketch_on(sheet, mid, slope.sketch, Mode.SUBTRACT)
-    # Congé de l'angle entre la pente et le bas du volet ; l'arc du disque reste vif. Il est
-    # fait avant les dents : la recherche de sommets et le congé coûtent d'autant plus cher
-    # que la tôle a d'arêtes.
+    # Arrondi de l'angle entre la pente et le bas du battant ; l'arc du disque reste vif. Il
+    # est fait avant les dents : la recherche de sommets et l'arrondi coûtent d'autant plus
+    # cher que la tôle a d'arêtes.
     corner = Vector(c.base_size / 2 - radius, -c.base_size / 2, 0)
     corner = cast("Vector", mid.from_local_coords(corner))
     fillet(sheet.vertices().sort_by_distance(corner)[:1], c.fillet)
-    # Les dents ne touchent que le disque, hors du volet
+    # Les dents ne touchent que le disque, hors du battant
     with BuildSketch(mode=Mode.PRIVATE) as holes:
         Polygon(*cover_teeth_outline(), align=None)
         Circle(c.rivet_diam / 2)
@@ -339,8 +339,8 @@ def shape_cover(sheet: BuildSheet) -> None:
 
 
 def wrap_tab_edge() -> tuple[tuple[float, float], tuple[float, float]]:
-    """Retourne les bouts de la languette du rabat, sur le bord à 45° du panneau avant."""
-    # La languette est au milieu du bord à 45°
+    """Retourne les bouts du tenon du rabat, sur le bord à 45° du panneau avant."""
+    # Le tenon est au milieu du bord à 45°
     (x, y), (end_x, end_y) = window_bottom(), view_tip_end()
     length = hypot(end_x - x, end_y - y)
     ux, uy = (end_x - x) / length, (end_y - y) / length
@@ -359,8 +359,8 @@ def wrap_tab_out() -> tuple[float, float]:
 
 
 def wrap_tab_hinge() -> tuple[tuple[float, float], tuple[float, float]]:
-    """Retourne les bouts de la charnière de la languette du rabat, dans la fente."""
-    # La languette est logée dans la fente du bord : son mur est à l'épaisseur du carton
+    """Retourne les bouts de la charnière du tenon du rabat, dans la fente."""
+    # Le tenon est logé dans la fente du bord : son mur est à l'épaisseur du carton
     # derrière le bord, et la charnière est de `rayon + épaisseur` plus loin encore,
     # l'arrondi du pli et le mur étant au-delà de la charnière
     shift = c.bend_radius + c.cardboard_thickness
@@ -370,12 +370,12 @@ def wrap_tab_hinge() -> tuple[tuple[float, float], tuple[float, float]]:
 
 
 def fold_wrap_tab(sheet: BuildSheet) -> None:
-    """Ajoute au rabat une languette le long de la découpe à 45°, qui passe derrière."""
+    """Ajoute au rabat un tenon le long de la découpe à 45°, qui passe derrière."""
     thickness, radius = c.cardboard_thickness, c.bend_radius
     mid = wrap_plane()
     first, second = wrap_tab_hinge()
     # Le rabat est prolongé du bout du rabat jusqu'à la charnière, assez dans le rabat
-    # pour combler le congé de son coin bas. Sous la languette, le bord du prolongement
+    # pour combler l'arrondi de son coin bas. Sous le tenon, le bord du prolongement
     # descend à la verticale jusqu'au bas.
     tip = c.base_size / 2 - c.base_wrap_length + c.fillet + 1
     bottom = -c.base_size / 2
@@ -393,8 +393,8 @@ def fold_wrap_tab(sheet: BuildSheet) -> None:
     corner = cast("Vector", mid.from_local_coords((second[0], bottom)))
     fillet(sheet.vertices().sort_by_distance(corner)[:1], c.fillet)
 
-    # La charnière est le bord libre du prolongement, à 45° : la languette est pliée vers
-    # l'arrière, et sa tête traverse le panneau arrière comme celle des autres languettes
+    # La charnière est le bord libre du prolongement, à 45° : le tenon est plié vers
+    # l'arrière, et son bec traverse le panneau arrière comme celui des autres tenons
     middle = (first[0] + second[0]) / 2, (first[1] + second[1]) / 2
     target = cast("Vector", mid.from_local_coords(middle))
     edge = sheet.rims().sort_by_distance(target)[0]
@@ -402,13 +402,13 @@ def fold_wrap_tab(sheet: BuildSheet) -> None:
     length = back_face + u.cover_offset - radius - u.min_gap
     flange(edge, length, -90)
 
-    # Le mur de la languette est à `rayon + demi-épaisseur` de la charnière, côté vide
+    # Le mur du tenon est à `rayon + demi-épaisseur` de la charnière, côté vide
     dx, dy = second[0] - first[0], second[1] - first[1]
     norm = hypot(dx, dy)
     reach = radius + thickness / 2
     wall = middle[0] + reach * dy / norm, middle[1] - reach * dx / norm
     angle = degrees(atan2(dy, dx))
-    # Avec le rabat déplié, la languette le suit : sa tête n'est plus au panneau arrière
+    # Avec le rabat déplié, le tenon le suit : son bec n'est plus au panneau arrière
     frame = Plane.XZ.location
     moved = frame.inverse() * wrap_fold() * frame
     shape_strip_head(sheet, wall, angle, c.base_left_strip_width, moved)
@@ -416,7 +416,7 @@ def fold_wrap_tab(sheet: BuildSheet) -> None:
 
 
 def fold_sides(sheet: BuildSheet) -> None:
-    """Plie les côtés du socle : support, volet de la face avant et rabat de la tranche."""
+    """Plie les côtés du présentoir : jambe, battant avant et rabat de la tranche."""
     # Les pliages d'abord : chercher les bords libres de la tôle coûte d'autant plus
     # cher qu'elle a d'arêtes, et les dents du disque en ajoutent beaucoup
     fold_support(sheet)
@@ -430,7 +430,7 @@ def fold_sides(sheet: BuildSheet) -> None:
 
 def cover_teeth_span() -> tuple[float, float]:
     """Retourne les angles, en °, entre lesquels l'arc libre du disque est denté."""
-    # L'arc libre du disque, sans congé à ses bouts, va du haut du volet (0°) jusqu'au
+    # L'arc libre du disque, sans arrondi à ses bouts, va du haut du battant (0°) jusqu'au
     # point le plus bas du disque, où part la pente (270°)
     return 0, 270
 
@@ -463,10 +463,10 @@ def cover_teeth_outline() -> list[tuple[float, float]]:
 
 def view_tip() -> Sketch:
     """Construit l'esquisse de la matière à retirer entre la fenêtre et le bord à 45°."""
-    # La fenêtre sort du bord gauche du socle en laissant une pointe de matière effilée.
-    # Le triangle va du point bas de la fenêtre à la sortie du bord à 45°, puis remonte
-    # côté fenêtre, où il ne touche que du vide : le bord radial du bout de la fenêtre
-    # est remplacé par le bord à 45°.
+    # La fenêtre sort du bord gauche du présentoir en laissant une pointe de matière
+    # effilée. Le triangle va du point bas de la fenêtre à la sortie du bord à 45°, puis
+    # remonte côté fenêtre, où il ne touche que du vide : le bord radial du bout de la
+    # fenêtre est remplacé par le bord à 45°.
     half, outer = c.base_size / 2, view_radii()[0]
     top = -sqrt(outer**2 - half**2) + 5  # au-dessus de la sortie de la fenêtre
     (x, y), (end_x, end_y) = window_bottom(), view_tip_end()
@@ -483,7 +483,7 @@ def view_tip() -> Sketch:
 
 
 def wrap_tab_slot() -> Sketch:
-    """Construit la fente du bord à 45°, où se loge la languette du rabat."""
+    """Construit la fente du bord à 45°, où se loge le tenon du rabat."""
     (x1, y1), (x2, y2) = wrap_tab_edge()
     nx, ny = wrap_tab_out()
     depth = c.cardboard_thickness
@@ -513,8 +513,9 @@ def front_corners(vertices: ShapeList[Vertex]) -> list[Vertex]:
     """Retourne les sommets du panneau avant à arrondir, sauf au bas de la fenêtre."""
     min_pos, max_pos = -c.base_size / 2 + 1, c.base_size
     corners = vertices.filter_by_position(Axis.Y, min_pos, max_pos)
-    # Pas de congé au bas de la fenêtre, ni à droite du disque intérieur (début de la fente)
-    # ni en haut du pli du volet (milieu du bord droit), où le pli commence à angle vif
+    # Pas d'arrondi au bas de la fenêtre, ni à droite du disque intérieur (début de la
+    # fente) ni en haut du pli du battant (milieu du bord droit), où le pli commence à angle
+    # vif
     skipped = [
         p
         for angle in (u.base_slot_angle, 0)
@@ -525,7 +526,7 @@ def front_corners(vertices: ShapeList[Vertex]) -> list[Vertex]:
 
 
 class Strip(NamedTuple):
-    """Languette du socle : abscisse du centre, ordonnée du bord, échancrure et largeur."""
+    """Tenon : abscisse du centre, ordonnée du bord, échancrure et largeur."""
 
     x: float
     edge_y: float
@@ -534,15 +535,15 @@ class Strip(NamedTuple):
 
 
 def strips() -> list[Strip]:
-    """Construit les languettes du socle."""
+    """Construit les tenons du présentoir."""
     # Une seule, à droite juste sous l'axe du cadran
     drop = u.base_right_strip_drop
     return [Strip(u.base_right_strip_pos, -drop, drop, c.base_right_strip_width)]
 
 
 def strip_fit(edge: Edge, x: float, width: float) -> tuple[float, float]:
-    """Construit le retrait des deux bouts de la pliure, pour la largeur et la position."""
-    # La pliure ne garde que la largeur voulue, centrée en x sur le bord libre
+    """Construit le retrait des deux bouts du pli, pour la largeur et la position."""
+    # Le pli ne garde que la largeur voulue, centrée en x sur le bord libre
     start, end = edge.position_at(0).X, edge.position_at(1).X
     low, high = (
         max(0, x - width / 2 - min(start, end)),
@@ -559,16 +560,17 @@ def shape_strip_head(
     moved: Location | None = None,
 ) -> None:
     """
-    Taille le bout de la languette en tête étroite, qui traverse le panneau arrière.
+    Taille le bout du tenon en bec étroit, qui traverse le panneau arrière.
 
-    Si la languette n'est pas à sa place repliée, `moved` est le déplacement, dans le
+    Si le tenon n'est pas à sa place repliée, `moved` est le déplacement, dans le
     repère de la tôle, qui l'emmène de sa place repliée à sa place courante.
     """
     thickness = c.cardboard_thickness
     head = width - 2 * c.base_strip_stop - 2 * c.base_strip_clearance
-    # La base vient en butée sur la face avant du panneau arrière, la tête la traverse
+    # La base vient en butée sur la face avant du panneau arrière, le bec la traverse
     back_front = (len(c.dials) + 1) * thickness
-    # Le plan de la languette : son axe x suit la languette, à `angle` de l'axe x du socle
+    # Le plan du tenon : son axe x suit le tenon, à `angle` de l'axe x du
+    # présentoir
     cos_a, sin_a = cos(radians(angle)), sin(radians(angle))
     mid = Plane(
         (*center, -(back_front + thickness / 2)),
@@ -578,7 +580,7 @@ def shape_strip_head(
     if moved:
         mid = Plane(moved * mid.location)
     inner, outer = head / 2, width / 2 + 1
-    # Dans le plan de la languette : x depuis son centre, y depuis la face du panneau
+    # Dans le plan du tenon : x depuis son centre, y depuis la face du panneau
     with BuildSketch(mode=Mode.PRIVATE) as shoulders:
         for sign in (-1, 1):
             with Locations((sign * (inner + outer) / 2, thickness / 2)):
@@ -592,7 +594,7 @@ def cut_strip_window(
     angle: float,
     width: float,
 ) -> None:
-    """Perce dans le panneau arrière la fenêtre où passe la tête d'une languette."""
+    """Perce dans le panneau arrière la fenêtre où passe le bec d'un tenon."""
     back_z = sheet.flats().sort_by(Face.area)[-1].center().Z
     window = (
         width - 2 * c.base_strip_stop,
@@ -604,7 +606,7 @@ def cut_strip_window(
 
 def base_sheet() -> tuple[Part, BuildSheet]:
     """
-    Construit la tôle du socle.
+    Construit la tôle du présentoir.
 
     Retourne la pièce épaissie et la tôle de référence, que l'on peut déplier.
     """
@@ -632,14 +634,14 @@ def base_sheet() -> tuple[Part, BuildSheet]:
             with Locations(Plane(sheet.flats().sort_by(Axis.Z)[0])):
                 Circle(c.rivet_diam / 2, mode=Mode.SUBTRACT)
 
-            # Fenêtre du panneau avant, pour voir le bout des languettes, avec ses congés
+            # Fenêtre du panneau avant, pour voir le bout des tenons, avec ses arrondis
             with BuildSketch(mode=Mode.SUBTRACT):
                 insert(view_window())
             end_angle = base_view_angle - 180
             fillet(u.polar_vertices(sheet.vertices(), end_angle, view_radii()), c.fillet)
 
-            # Bord à 45° sous la fenêtre, jusqu'au côté gauche, avec son congé, et la fente
-            # où se loge la languette du rabat
+            # Bord à 45° sous la fenêtre, jusqu'au côté gauche, avec son arrondi, et la
+            # fente où se loge le tenon du rabat
             with BuildSketch(mode=Mode.SUBTRACT):
                 insert(view_tip())
             fillet(u.point_vertices(sheet.vertices(), [view_tip_end()]), c.fillet)
@@ -650,17 +652,17 @@ def base_sheet() -> tuple[Part, BuildSheet]:
                 # Le panneau avant est échancré pour abaisser la bande sous son bord
                 if notch_height:
                     notch_pos = x, edge_y + notch_height / 2
-                    # Même largeur que l'entaille des cadrans, pour aligner les congés
+                    # Même largeur que l'entaille des cadrans, pour aligner les arrondis
                     half = u.notch_half(width)
                     with BuildSketch(mode=Mode.SUBTRACT), Locations(notch_pos):
                         Rectangle(2 * half, notch_height)
-                    # Congés des coins du panneau qui bordent l'entrée de l'échancrure
+                    # Arrondis des coins du panneau qui bordent l'entrée de l'échancrure
                     mouth = [(x + s * half, edge_y + notch_height) for s in (-1, 1)]
                     fillet(u.point_vertices(sheet.vertices(), mouth), c.light_fillet)
 
                 # Bande pliée vers l'arrière depuis le bord libre.
-                # Sa base vient en butée contre le panneau arrière, sa tête traverse la
-                # fenêtre de la tôle arrière, qui retient la base de la languette.
+                # Sa base vient en butée contre le panneau arrière, son bec traverse la
+                # fenêtre de la tôle arrière, qui retient la base du tenon.
                 edge = sheet.rims().filter_by(Axis.X).sort_by_distance((x, edge_y, 0))[0]
                 # Elle se prolonge d'une épaisseur, pour traverser la fenêtre du panneau
                 # arrière, sans que son bout soit dans le plan de la face arrière
@@ -678,7 +680,7 @@ def base_sheet() -> tuple[Part, BuildSheet]:
 
 
 def base() -> Part:
-    """Construit la pièce correspondant au socle."""
+    """Construit la pièce correspondant au présentoir."""
     part, _ = base_sheet()
     part.label = c.base[0]
     part.color = Color(c.base[1])

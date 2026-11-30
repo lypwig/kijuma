@@ -8,19 +8,19 @@ from . import config as c
 from . import utils as u
 
 
-def flap_angles(slot_extra: float) -> tuple[float, float]:
-    """Retourne les angles du début et de la fin de la fenêtre de la languette."""
+def pawl_angles(slot_extra: float) -> tuple[float, float]:
+    """Retourne les angles du début et de la fin de la fenêtre du cliquet."""
     slot_length = 180 + slot_extra + c.dial_slot_step
     return slot_length - c.dial_slot_step, slot_length
 
 
-def flap_hinge(start: float, end: float) -> tuple[float, float, float]:
-    """Retourne l'angle médian, le demi-angle et le rayon de la corde de la languette."""
+def pawl_hinge(start: float, end: float) -> tuple[float, float, float]:
+    """Retourne l'angle médian, le demi-angle et le rayon de la corde du cliquet."""
     half = radians((end - start) / 2)
     return radians((start + end) / 2), half, u.disc_radius * cos(half)
 
 
-def flap_window(start: float, end: float) -> Sketch:
+def pawl_window(start: float, end: float) -> Sketch:
     """Construit le bout de la fente, dont le bord extérieur est une corde et non un arc."""
     outer, inner = u.slot_radii
     points = [
@@ -32,15 +32,15 @@ def flap_window(start: float, end: float) -> Sketch:
     return sketch.sketch_local
 
 
-def fold_flap(sheet: BuildSheet, edge: Edge | ShapeList[Edge], depth: float) -> None:
-    """Plie la languette vers l'avant depuis le bord, puis rabat son bout vers le centre."""
-    flange(edge, depth, -90, gaps=c.dial_flap_gap, length_from=LengthFrom.INNER_SHARP)
+def fold_pawl(sheet: BuildSheet, edge: Edge | ShapeList[Edge], depth: float) -> None:
+    """Plie le cliquet vers l'avant depuis le bord, puis rabat son bout vers le centre."""
+    flange(edge, depth, -90, gaps=c.dial_pawl_gap, length_from=LengthFrom.INNER_SHARP)
     tip = sheet.rims().filter_by(GeomType.LINE).sort_by(Axis.Z)[0]
-    flange(tip, c.dial_flap_fold, 90)
+    flange(tip, c.dial_pawl_fold, 90)
 
 
-def flap_span(depth: float) -> tuple[float, float]:
-    """Retourne la longueur développée de la languette et son retrait une fois repliée."""
+def pawl_span(depth: float) -> tuple[float, float]:
+    """Retourne la longueur développée du cliquet et son retrait une fois replié."""
     # Mesuré sur une tôle d'essai pliée comme le cadran : le dépliage tient compte des
     # rayons de pliage, et le retrait est la distance entre la charnière et le bout.
     size = 10
@@ -48,27 +48,25 @@ def flap_span(depth: float) -> tuple[float, float]:
     with BuildSheet(Plane.XZ, thickness=thickness, bend_radius=radius) as sheet:
         with BuildSketch():
             Rectangle(size, size)
-        fold_flap(sheet, sheet.rims().group_by(Axis.Y)[0], depth)
+        fold_pawl(sheet, sheet.rims().group_by(Axis.Y)[0], depth)
         reach = -size / 2 - min(p.Y for p in sheet.vertices())
         flat, _ = unfold()
     box = flat.bounding_box()
     return box.max.Y - box.min.Y - size, reach
 
 
-def flap_pocket(flap_start: float, end: float, depth: float) -> Sketch:
-    """Construit l'empreinte de la languette dépliée, à retirer du disque central."""
-    # Dépliée, la languette repartirait de sa charnière vers le centre du cadran, sur le
-    # disque : sans ce vide, la tôle se superposerait à elle-même. Le bout rabattu est
+def pawl_pocket(pawl_start: float, end: float, depth: float) -> Sketch:
+    """Construit l'empreinte du cliquet déplié, à retirer du disque central."""
+    # Déplié, le cliquet repartirait de sa charnière vers le centre du cadran, sur le
+    # disque : sans ce vide, le développé se superposerait à lui-même. Le bout rabattu est
     # taillé selon les côtés radiaux du secteur, l'empreinte suit donc le même trapèze.
-    mid, half, hinge = flap_hinge(flap_start, end)
+    mid, half, hinge = pawl_hinge(pawl_start, end)
     slope = sin(half) / cos(half)  # demi-largeur du secteur par unité de rayon
-    width = (
-        u.disc_radius * sin(half) - c.dial_flap_gap
-    )  # la pliure est retirée à chaque bout
-    length, reach = flap_span(depth)
-    # Le bout rabattu rétrécit dès que le secteur devient plus étroit que la languette
-    bend = max(0, length - reach + c.dial_flap_gap / slope)
-    tip = min(width, (hinge - reach) * slope)  # demi-largeur au bout de la languette
+    width = u.disc_radius * sin(half) - c.dial_pawl_gap  # le pli est retiré à chaque bout
+    length, reach = pawl_span(depth)
+    # Le bout rabattu rétrécit dès que le secteur devient plus étroit que le cliquet
+    bend = max(0, length - reach + c.dial_pawl_gap / slope)
+    tip = min(width, (hinge - reach) * slope)  # demi-largeur au bout du cliquet
     outline = [
         (0, width),
         (bend, width),
@@ -89,16 +87,16 @@ def flap_pocket(flap_start: float, end: float, depth: float) -> Sketch:
     return sketch.sketch_local
 
 
-def flap_teeth_points(start: float, end: float, depth: float) -> list[tuple[float, float]]:
+def pawl_teeth_points(start: float, end: float, depth: float) -> list[tuple[float, float]]:
     """Retourne les points (abscisse, profondeur) du zigzag des dents du bout rabattu."""
     # Le bout rabattu est un segment perpendiculaire à la direction médiane du secteur,
     # à la distance `charnière - retrait` du centre, aussi large que le secteur à ce rayon
-    mid, half, hinge = flap_hinge(start, end)
-    _, reach = flap_span(depth)
+    mid, half, hinge = pawl_hinge(start, end)
+    _, reach = pawl_span(depth)
     radius = hinge - reach
     width = 2 * radius * tan(half)
     tooth = c.teeth_depth
-    # Les dents s'emboîtent dans celles du disque du volet, dont les sommets sont sur les
+    # Les dents s'emboîtent dans celles du disque denté, dont les sommets sont sur les
     # crans : les sommets du bout sont entre deux crans, et ses creux sur les crans. Une
     # dent est à l'abscisse `distance * tan(angle - direction médiane)`, la distance étant
     # celle de son sommet au centre, ou celle de son creux, plus profond d'une dent.
@@ -108,7 +106,7 @@ def flap_teeth_points(start: float, end: float, depth: float) -> list[tuple[floa
         return distance * tan(radians(notch * u.notch_step) - mid)
 
     # Dents entières seulement, à une dent de chaque bord : le zigzag y finit par une
-    # demi-dent descendante, qui se prolonge à fond de dent jusqu'au bord de la languette
+    # demi-dent descendante, qui se prolonge à fond de dent jusqu'au bord du cliquet
     notches = [
         k
         for k in range(
@@ -119,7 +117,7 @@ def flap_teeth_points(start: float, end: float, depth: float) -> list[tuple[floa
     ]
     if not notches:
         return []
-    edge = width / 2 + 1  # au-delà du bord de la languette, pour couper franchement
+    edge = width / 2 + 1  # au-delà du bord du cliquet, pour couper franchement
     deep = radius + tooth
     points = [(-edge, tooth), (across(notches[0], deep), tooth)]
     for k in notches:
@@ -127,13 +125,13 @@ def flap_teeth_points(start: float, end: float, depth: float) -> list[tuple[floa
     return [*points, (edge, tooth)]
 
 
-def flap_teeth(start: float, end: float, depth: float) -> Sketch | None:
-    """Construit la matière à retirer du bout de la languette pour y faire des dents."""
-    points = flap_teeth_points(start, end, depth)
+def pawl_teeth(start: float, end: float, depth: float) -> Sketch | None:
+    """Construit la matière à retirer du bout du cliquet pour y faire des dents."""
+    points = pawl_teeth_points(start, end, depth)
     if not points:
         return None
-    mid, _, hinge = flap_hinge(start, end)
-    radius = hinge - flap_span(depth)[1]  # distance du bout de la languette au centre
+    mid, _, hinge = pawl_hinge(start, end)
+    radius = hinge - pawl_span(depth)[1]  # distance du bout du cliquet au centre
 
     # Les dents sont creusées vers la charnière, le zigzag est refermé côté extérieur
     def place(offset: float, across: float) -> tuple[float, float]:
@@ -150,9 +148,9 @@ def flap_teeth(start: float, end: float, depth: float) -> Sketch | None:
     return sketch.sketch_local
 
 
-def flap_clip(start: float, end: float) -> Sketch:
-    """Construit la matière à retirer du bout de la languette, hors du secteur."""
-    # Les côtés du secteur sont radiaux : les bouts rabattus de deux languettes voisines,
+def pawl_clip(start: float, end: float) -> Sketch:
+    """Construit la matière à retirer du bout du cliquet, hors du secteur."""
+    # Les côtés du secteur sont radiaux : les bouts rabattus de deux cliquets voisins,
     # qui convergent vers le centre, se touchent ainsi sur toute leur longueur.
     size = c.dial_diam
     points = [(0, 0)] + [
@@ -165,13 +163,13 @@ def flap_clip(start: float, end: float) -> Sketch:
     return sketch.sketch_local
 
 
-def trim_flap(sheet: BuildSheet, start: float, end: float, depth: float) -> None:
-    """Taille le bout rabattu de la languette en trapèze, et y fait les dents."""
+def trim_pawl(sheet: BuildSheet, start: float, end: float, depth: float) -> None:
+    """Taille le bout rabattu du cliquet en trapèze, et y fait les dents."""
     # Le bout rabattu est la face de la tôle la plus éloignée du disque, et parallèle à lui
     tip = max(sheet.flats(), key=lambda f: abs(f.center().Z))
     mid = Plane((0, 0, tip.center().Z), x_dir=(1, 0, 0), z_dir=(0, 0, 1))
-    u.sketch_on(sheet, mid, flap_clip(start, end), Mode.SUBTRACT)
-    teeth = flap_teeth(start, end, depth)
+    u.sketch_on(sheet, mid, pawl_clip(start, end), Mode.SUBTRACT)
+    teeth = pawl_teeth(start, end, depth)
     if teeth is not None:
         u.sketch_on(sheet, mid, teeth, Mode.SUBTRACT)
 
@@ -181,8 +179,8 @@ def rounded_corners(
     tab_angle: float,
     slot_ends: tuple[float, ...],
 ) -> list[Vertex]:
-    """Retourne les sommets à arrondir : disque central et bout de la languette."""
-    # Pas de congés sur les bouts de la fente
+    """Retourne les sommets à arrondir : disque central et bout de l'onglet."""
+    # Pas d'arrondis sur les bouts de la fente
     slot = [p for a in slot_ends for p in u.polar_vertices(vertices, a, u.slot_radii)]
     center = [p for p in vertices if hypot(p.X, p.Y) < u.disc_radius + 1]
     tab_radii = u.dial_radius, u.dial_radius - c.dial_tab_height
@@ -203,15 +201,15 @@ def notch_corners() -> list[tuple[float, float]]:
 def dial_sheet(
     tab_angle: int,
     slot_extra: float = 0,
-    flap_extra: float = 0,
+    pawl_extra: float = 0,
 ) -> tuple[Part, BuildSheet]:
     """
     Construit la tôle du cadran, côté +Y.
 
     Retourne la pièce épaissie et la tôle de référence, que l'on peut déplier.
     """
-    flap_start, slot_length = flap_angles(slot_extra)
-    depth = c.dial_flap_depth + flap_extra
+    pawl_start, slot_length = pawl_angles(slot_extra)
+    depth = c.dial_pawl_depth + pawl_extra
     thickness, radius = c.cardboard_thickness, c.bend_radius
     with BuildPart() as builder:
         with BuildSheet(Plane.XZ, thickness=thickness, bend_radius=radius) as sheet:
@@ -221,20 +219,21 @@ def dial_sheet(
                 Circle(u.dial_radius, -180 + tab_angle, None)
 
                 with BuildSketch(Rotation(90, 0, 0), mode=Mode.SUBTRACT):
-                    Circle(u.disc_radius, flap_start, None)
+                    Circle(u.disc_radius, pawl_start, None)
                     Circle(u.slot_radii[1], mode=Mode.SUBTRACT)
                 with BuildSketch(mode=Mode.SUBTRACT):
-                    insert(flap_window(flap_start, slot_length))
+                    insert(pawl_window(pawl_start, slot_length))
 
-                slot_ends = 0, flap_start, slot_length
+                slot_ends = 0, pawl_start, slot_length
                 fillet(rounded_corners(sketch.vertices(), tab_angle, slot_ends), c.fillet)
                 Circle(c.rivet_diam / 2, mode=Mode.SUBTRACT)
 
-                # Vide du disque central où la languette se déplierait, sans congés
+                # Vide du disque central où le cliquet se déplierait, sans arrondis
                 with BuildSketch(mode=Mode.SUBTRACT):
-                    insert(flap_pocket(flap_start, slot_length, depth))
+                    insert(pawl_pocket(pawl_start, slot_length, depth))
 
-                # Entailles aux deux bouts du bord plat, pour dégager la languette du socle
+                # Entailles aux deux bouts du bord plat, pour dégager le tenon du
+                # présentoir
                 with Locations((u.base_right_strip_pos, 0), (-u.base_right_strip_pos, 0)):
                     Rectangle(
                         2 * u.notch_half(c.base_right_strip_width),
@@ -247,33 +246,33 @@ def dial_sheet(
                 with Locations((u.dial_radius - c.dial_stop_loc, 0)):
                     SlotOverall(*c.dial_stop_size)
 
-            # Languette pliée à 90° vers l'avant, sur la corde qui ferme le bout de la fente
-            mid, _, hinge = flap_hinge(flap_start, slot_length)
+            # Cliquet plié à 90° vers l'avant, sur la corde qui ferme le bout de la fente
+            mid, _, hinge = pawl_hinge(pawl_start, slot_length)
             edge = (
                 sheet.rims()
                 .filter_by(GeomType.LINE)
                 .sort_by_distance((hinge * cos(mid), hinge * sin(mid), 0))[0]
             )
-            fold_flap(sheet, edge, depth)
-            trim_flap(sheet, flap_start, slot_length, depth)
+            fold_pawl(sheet, edge, depth)
+            trim_pawl(sheet, pawl_start, slot_length, depth)
         thicken()
     return builder.part, sheet
 
 
-def dial(tab_angle: int, slot_extra: float = 0, flap_extra: float = 0) -> Part:
+def dial(tab_angle: int, slot_extra: float = 0, pawl_extra: float = 0) -> Part:
     """
-    Construit le cadran configuré pour l'angle de languette donné.
+    Construit le cadran configuré pour l'angle d'onglet donné.
 
     La fente en arc de cercle démarre toujours à 0°, comme la fenêtre du panneau avant,
-    et son extrémité est prolongée de `slot_extra` degrés. Une languette est pliée vers
+    et son extrémité est prolongée de `slot_extra` degrés. Un cliquet est plié vers
     l'avant au bout de la fente : sa place est prise sur la fente, d'où l'allongement.
-    Son bout est lui-même replié vers le centre du cadran ; `flap_extra` allonge la
-    languette pour compenser l'épaisseur des cadrans placés devant, de sorte que ce
+    Son bout est lui-même replié vers le centre du cadran ; `pawl_extra` allonge le
+    cliquet pour compenser l'épaisseur des cadrans placés devant, de sorte que ce
     second pli soit au même niveau pour tous les cadrans.
     """
-    sheet_part, _ = dial_sheet(tab_angle, slot_extra, flap_extra)
+    sheet_part, _ = dial_sheet(tab_angle, slot_extra, pawl_extra)
 
-    # La tôle est construite côté +Y : on la retourne pour que la languette soit à l'avant
+    # La tôle est construite côté +Y : on la retourne pour que le cliquet soit à l'avant
     part = Part(sheet_part.mirror(Plane.XZ))
     part.label = "Dial"
     part.color = Color(0, 0.5, 0.5)

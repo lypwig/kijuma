@@ -6,7 +6,7 @@ from . import config as c
 
 
 def rivet(length: float) -> Part:
-    """Construit le rivet des cadrans au socle, avec une tête à chaque bout."""
+    """Construit le rivet des cadrans au présentoir, avec une tête à chaque bout."""
     head_diam, head_thickness = c.rivet_head
     center = Align.CENTER, Align.CENTER
     with BuildPart() as builder:

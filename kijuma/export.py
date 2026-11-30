@@ -39,11 +39,11 @@ def fold_joints(flat: Shape, folds: list[Edge]) -> list[Edge]:
 
 def cut_lines(flat: Shape, joints: list[Edge]) -> list[Wire]:
     """
-    Retourne les traits de découpe d'une tôle dépliée.
+    Retourne les traits de découpe d'un développé.
 
     Ce sont tous les bords des faces dépliées, sauf ceux par lesquels elles se raccordent
-    à un pliage. En particulier, les bords d'une languette dépliée, qui touchent la tôle
-    voisine sans en être reliés, sont à découper, même s'ils ne sont plus un contour.
+    à un pliage. En particulier, les bords d'un cliquet déplié, qui touchent le développé
+    voisin sans en être reliés, sont à découper, même s'ils ne sont plus un contour.
     """
     edges = [edge for face in flat.faces() for edge in face.edges()]
     pieces = edges[0].fuse(*edges[1:]).edges()  # coupés là où ils se chevauchent
@@ -73,7 +73,7 @@ def flat_piece(label: str, sheet: BuildSheet) -> Piece:
 
 
 def flat_pieces() -> list[Piece]:
-    """Retourne les patrons du socle et des cadrans."""
+    """Retourne les patrons du présentoir et des cadrans."""
     logger.info("Construction de %s", c.base[0])
     _, sheet = base_sheet()
     pieces = [flat_piece(c.base[0], sheet)]
@@ -162,10 +162,10 @@ def paper_pieces(
     cards: list[int] | None = None,
 ) -> list[Piece]:
     """
-    Retourne les patrons d'un label par proposition et d'une carte par effectif.
+    Retourne les patrons d'un libellé par proposition et d'une jauge par effectif.
 
-    Sans `proposals`, il n'y a qu'un label, avec le texte de `proposal_text_content`. Sans
-    `cards`, il n'y a qu'une carte, avec `participants_amount` participants.
+    Sans `proposals`, il n'y a qu'un libellé, avec le texte de `proposal_text_content`. Sans
+    `cards`, il n'y a qu'une jauge, avec `participants_amount` participants.
     """
     texts = proposals or [c.proposal_text_content]
     pieces = [
@@ -177,7 +177,7 @@ def paper_pieces(
         for text in texts
     ]
     for count in cards or [c.participants_amount]:
-        # La carte lit `participants_amount` : on le change le temps de la dessiner
+        # La jauge lit `participants_amount` : on le change le temps de la dessiner
         with patch.object(c, "participants_amount", count):
             engravings = card_ticks() + card_digits()
             pieces.append(paper_piece(card_outline(), f"{c.card[0]} {count}", engravings))
@@ -227,7 +227,7 @@ def write_sheets(sheets: list[list[Placement]], path: Path) -> list[Path]:
 
 
 def export_cardboard(path: Path, size: tuple[float, float] | None = None) -> list[Path]:
-    """Range les patrons du socle et des cadrans sur des feuilles de carton, et écrit."""
+    """Range les patrons du présentoir et des cadrans sur des feuilles de carton."""
     size = size or c.export_cardboard_sheet_size
     sheets = nest(flat_pieces(), sheet=size)
     paths = write_sheets(sheets, path)
@@ -248,7 +248,7 @@ def export_paper(
     cards: list[int] | None = None,
     size: tuple[float, float] | None = None,
 ) -> list[Path]:
-    """Range les labels et les cartes graduées sur des feuilles de papier, et les écrit."""
+    """Range les libellés et les jauges sur des feuilles de papier, et les écrit."""
     sheets = nest(paper_pieces(proposals, cards), sheet=size or c.export_paper_sheet_size)
     return write_sheets(sheets, path)
 
@@ -274,7 +274,7 @@ def main(argv: list[str] | None = None) -> None:
         "--cards",
         default="",
         metavar="PLAGE",
-        help="nombres de participants, une carte chacun, séparés par des virgules ou "
+        help="nombres de participants, une jauge chacun, séparés par des virgules ou "
         'en plage avec un tiret, comme "5,10-12,25" '
         "(remplace `participants_amount`)",
     )

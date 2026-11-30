@@ -1,4 +1,4 @@
-"""Vérifie la forme du socle : patte du support, volet, rabat, languettes et dents."""
+"""Vérifie la forme du présentoir : jambe, battant, rabat, tenons et dents."""
 
 from math import atan2, cos, degrees, hypot, pi, radians, sin, sqrt, tan
 
@@ -25,13 +25,13 @@ FLAT_NORMAL = 0.99  # composante minimale de la normale d'une face orientée sel
 
 @pytest.fixture(scope="module")
 def body() -> Solid:
-    """Retourne le corps du socle, construit une fois avec la configuration courante."""
+    """Retourne le corps du présentoir, construit une fois avec la configuration."""
     return max(base().solids(), key=lambda s: s.volume)
 
 
 @pytest.fixture(scope="module")
 def outline() -> list[Edge]:
-    """Retourne les arêtes de la face extérieure de la patte, pliée à 90°."""
+    """Retourne les arêtes de la face extérieure de la jambe, pliée à 90°."""
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(c, "base_support_angle", 90)
         body = max(base().solids(), key=lambda s: s.volume)
@@ -43,22 +43,22 @@ def outline() -> list[Edge]:
         and f.normal_at().X < -FLAT_NORMAL
         and outer_x > f.center().X
     ]
-    assert len(faces) == 1, "face extérieure de la patte introuvable"
+    assert len(faces) == 1, "face extérieure de la jambe introuvable"
     return list(faces[0].edges())
 
 
 @pytest.fixture(scope="module")
 def open_cover() -> Solid:
-    """Retourne le corps du socle, avec le volet déplié à 90° du panneau avant."""
+    """Retourne le corps du présentoir, avec le battant déplié à 90° du panneau avant."""
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(c, "base_cover_angle", 90)
-        patch.setattr(c, "base_wrap_angle", 0)  # replié, le rabat traverserait le volet
+        patch.setattr(c, "base_wrap_angle", 0)  # replié, le rabat traverserait le battant
         return max(base().solids(), key=lambda s: s.volume)
 
 
 @pytest.fixture(scope="module")
 def open_wrap() -> Solid:
-    """Retourne le corps du socle, avec le rabat de la tranche déplié à plat (0°)."""
+    """Retourne le corps du présentoir, avec le rabat de la tranche déplié à plat (0°)."""
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(c, "base_wrap_angle", 0)
         return max(base().solids(), key=lambda s: s.volume)
@@ -90,7 +90,7 @@ def test_support_has_two_rounded_corners(outline: list[Edge]) -> None:
 
 
 def test_support_panel_side_is_vertical(outline: list[Edge]) -> None:
-    """Le côté du panneau est vertical, et plus long que la largeur de la patte."""
+    """Le côté du panneau est vertical, et plus long que la largeur de la jambe."""
     near = lines(outline)[0]
     assert direction(near)[0] == pytest.approx(0, abs=TOLERANCE)
     width = c.base_support_height / cos(radians(c.base_support_tilt))
@@ -98,14 +98,14 @@ def test_support_panel_side_is_vertical(outline: list[Edge]) -> None:
 
 
 def test_support_width(outline: list[Edge]) -> None:
-    """Le bout mesure la largeur voulue, moins les deux congés."""
+    """Le bout mesure la largeur voulue, moins les deux arrondis."""
     end = lines(outline)[3]
     expected = c.base_support_height - 2 * c.fillet
     assert end.length == pytest.approx(expected, abs=TOLERANCE)
 
 
 def test_support_bottom_rises_by_tilt(outline: list[Edge]) -> None:
-    """Le bas et le haut de la patte montent vers l'arrière de l'inclinaison du socle."""
+    """Le bas et le haut de la jambe montent vers l'arrière selon l'inclinaison."""
     _, bottom, top, _ = lines(outline)
     for edge in (bottom, top):
         dy, dz = direction(edge)
@@ -120,10 +120,10 @@ def test_support_end_is_square(outline: list[Edge]) -> None:
 
 
 def test_support_length(outline: list[Edge]) -> None:
-    """Le bas de la patte s'étend de la longueur voulue derrière le panneau arrière."""
+    """Le bas de la jambe s'étend de la longueur voulue derrière le panneau arrière."""
     near, bottom, _, _ = lines(outline)
     back = (len(c.dials) + 2) * c.cardboard_thickness + c.bend_radius  # fin du pli
-    # Le congé retire `fillet` de chaque côté du coin vif (angle droit)
+    # L'arrondi retire `fillet` de chaque côté du coin vif (angle droit)
     reach = (bottom.length + c.fillet) * cos(radians(c.base_support_tilt))
     assert near.center().Y + reach == pytest.approx(
         back + c.base_support_length,
@@ -132,8 +132,8 @@ def test_support_length(outline: list[Edge]) -> None:
 
 
 def test_cover_is_folded_over_front_face(body: Solid) -> None:
-    """Le volet recouvre la face avant, du bas du panneau et jusqu'au disque du rivet."""
-    outer_y = -u.cover_offset  # face avant du volet
+    """Le battant recouvre la face avant, du bas du panneau et jusqu'au disque du rivet."""
+    outer_y = -u.cover_offset  # face avant du battant
     covers = [
         f
         for f in body.faces()
@@ -141,19 +141,19 @@ def test_cover_is_folded_over_front_face(body: Solid) -> None:
         and f.normal_at().Y < -FLAT_NORMAL
         and pytest.approx(outer_y, abs=TOLERANCE) == f.center().Y
     ]
-    assert len(covers) == 1, "face extérieure du volet introuvable"
+    assert len(covers) == 1, "face extérieure du battant introuvable"
     box = covers[0].bounding_box()
     disc = c.base_cover_disc_diam / 2
-    # Le pli du volet est enfoncé dans le socle, pour laisser passer le rabat
+    # Le pli du battant est enfoncé dans le présentoir, pour laisser passer le rabat
     assert pytest.approx(c.base_size / 2 - u.cover_inset, abs=TOLERANCE) == box.max.X
     assert pytest.approx(-c.base_size / 2, abs=TOLERANCE) == box.min.Z
-    # Le disque déborde du volet, à gauche et en haut, autour du rivet à l'origine
+    # Le disque déborde du battant, à gauche et en haut, autour du rivet à l'origine
     assert pytest.approx(-disc, abs=TOLERANCE) == box.min.X
     assert pytest.approx(disc, abs=TOLERANCE) == box.max.Z
 
 
 def test_cover_has_rivet_hole(body: Solid) -> None:
-    """Le volet est percé d'un trou du diamètre du rivet, centré sur l'origine."""
+    """Le battant est percé d'un trou du diamètre du rivet, centré sur l'origine."""
     holes = [
         e
         for e in body.edges()
@@ -162,11 +162,11 @@ def test_cover_has_rivet_hole(body: Solid) -> None:
         and pytest.approx(0, abs=TOLERANCE) == e.arc_center.X
         and e.arc_center.Y < 0
     ]
-    assert holes, "trou du rivet introuvable dans le volet"
+    assert holes, "trou du rivet introuvable dans le battant"
 
 
 def test_cover_unfolds_to_its_angle(open_cover: Solid) -> None:
-    """Déplié à 90°, le volet part vers l'avant, avec son disque et son trou du rivet."""
+    """Déplié à 90°, le battant part vers l'avant, avec son disque et son trou du rivet."""
     # Le rivet est à la distance `base_size / 2` du pli, moins son enfoncement, le centre
     # du pli est à `bend_radius` devant la face avant, et le disque déborde du rivet de
     # son rayon
@@ -184,13 +184,13 @@ def test_cover_unfolds_to_its_angle(open_cover: Solid) -> None:
 
 
 def wrap_outer_y() -> float:
-    """Retourne l'ordonnée de la face avant du rabat, replié devant le volet."""
-    # Le rabat est contre la face avant du volet, à un jeu symbolique près
+    """Retourne l'ordonnée de la face avant du rabat, replié devant le battant."""
+    # Le rabat est contre la face avant du battant, à un jeu symbolique près
     return -(u.cover_offset + u.min_gap + c.cardboard_thickness)
 
 
 def test_wrap_is_folded_over_cover(body: Solid) -> None:
-    """Le rabat contourne la tranche et recouvre le volet, du bas à la moitié du socle."""
+    """Le rabat contourne la tranche et recouvre le battant, du bas à mi-hauteur."""
     wraps = [
         f
         for f in body.faces()
@@ -202,7 +202,7 @@ def test_wrap_is_folded_over_cover(body: Solid) -> None:
     box = wraps[0].bounding_box()
     half, disc = c.base_size / 2, c.dial_disc_diam / 2
     # Replié, le rabat part de la tranche et va vers la gauche. Le disque déborde au-delà
-    # de son bord haut, et le disque ou la languette, le long de la découpe à 45°, au-delà
+    # de son bord haut, et le disque ou le tenon, le long de la découpe à 45°, au-delà
     # de son bout.
     tab = min(x for x, _ in wrap_tab_hinge())
     tip = half - c.base_wrap_length
@@ -246,7 +246,7 @@ def test_wrap_has_disc_and_rivet_hole(body: Solid) -> None:
 
 
 def chamfer_fillet_centers() -> list[tuple[float, float]]:
-    """Retourne les centres des congés des 2 angles du chanfrein du rabat."""
+    """Retourne les centres des arrondis des 2 angles du chanfrein du rabat."""
     (x1, z1), (x2, z2) = wrap_chamfer()
     r = c.fillet
     # Chaque centre est à `r` du chanfrein à 45° et à `r` du bord qui le rejoint, dans la
@@ -255,7 +255,7 @@ def chamfer_fillet_centers() -> list[tuple[float, float]]:
 
 
 def wrap_arcs(body: Solid) -> list[Edge]:
-    """Retourne les arcs de congé de la face avant du rabat, sans le trou du rivet."""
+    """Retourne les arcs d'arrondi de la face avant du rabat, sans le trou du rivet."""
     return [
         e
         for e in body.edges()
@@ -268,9 +268,9 @@ def wrap_arcs(body: Solid) -> list[Edge]:
 
 
 def test_wrap_has_three_rounded_corners(body: Solid) -> None:
-    """Le coin bas de la languette et les deux angles du chanfrein sont arrondis."""
+    """Le coin bas du tenon et les deux angles du chanfrein sont arrondis."""
     centers = sorted((e.arc_center.X, e.arc_center.Z) for e in wrap_arcs(body))
-    # Le coin bas est celui du prolongement de la languette, qui descend à la verticale
+    # Le coin bas est celui du prolongement du tenon, qui descend à la verticale
     low = wrap_tab_hinge()[1][0] + c.fillet, -c.base_size / 2 + c.fillet
     expected = sorted([low, *chamfer_fillet_centers()])
     assert len(centers) == len(expected)
@@ -296,7 +296,7 @@ def test_wrap_top_left_corner_is_chamfered_at_45_degrees(body: Solid) -> None:
         )
     ]
     assert len(slopes) == 1
-    # Les congés des 2 bouts raccourcissent la droite de leur longueur de tangente
+    # Les arrondis des 2 bouts raccourcissent la droite de leur longueur de tangente
     tangent = c.fillet * tan(radians(22.5))
     expected = c.base_wrap_chamfer * sqrt(2) - 2 * tangent
     assert slopes[0].length == pytest.approx(expected, abs=TOLERANCE)
@@ -335,14 +335,14 @@ def test_wrap_has_three_rounded_slots(body: Solid) -> None:
 def test_wrap_unfolds_to_its_angle(open_wrap: Solid) -> None:
     """Déplié à 0°, la tranche et le rabat prolongent à plat le panneau arrière."""
     box = open_wrap.bounding_box()
-    # Les deux plis sont dépliés : le rabat part vers la droite, sans rien devant le volet
+    # Les deux plis sont dépliés : le rabat part vers la droite, sans rien devant le battant
     reach = c.base_size / 2 + wrap_wall_length() + c.base_wrap_length
-    # La languette prolonge le bout du rabat, jusqu'à sa charnière
+    # Le tenon prolonge le bout du rabat, jusqu'à sa charnière
     reach += c.base_size / 2 - c.base_wrap_length - min(x for x, _ in wrap_tab_hinge())
     # À 0,1 mm près, car le pli ne peut pas être nul (0,01°), ce qui dévie le bout du
-    # rabat. La languette, pliée à la charnière, dépasse encore d'au plus son pli.
+    # rabat. Le tenon, plié à la charnière, dépasse encore d'au plus son pli.
     assert reach - 0.1 <= box.max.X <= reach + c.bend_radius + c.cardboard_thickness
-    # Seul le pli de la languette dépasse devant le volet, de l'épaisseur du pli
+    # Seul le pli du tenon dépasse devant le battant, de l'épaisseur du pli
     fold = c.bend_radius + c.cardboard_thickness
     assert -u.cover_offset - fold - 0.1 <= box.min.Y <= -u.cover_offset + 0.1
     # Le trou du rivet suit le rabat : il est dans son plan, au bout de la tranche
@@ -368,9 +368,9 @@ def test_wrap_unfolds_to_its_angle(open_wrap: Solid) -> None:
 
 
 def test_cover_left_side_goes_down_at_45_degrees(body: Solid) -> None:
-    """Depuis le point le plus bas du disque, le bord du volet descend à 45° à droite."""
-    outer_y = -u.cover_offset  # face avant du volet
-    # Arêtes obliques de la face avant du volet
+    """Depuis le point le plus bas du disque, le bord du battant descend à 45° à droite."""
+    outer_y = -u.cover_offset  # face avant du battant
+    # Arêtes obliques de la face avant du battant
     slanted = [
         e
         for e in body.edges()
@@ -393,8 +393,8 @@ def test_cover_left_side_goes_down_at_45_degrees(body: Solid) -> None:
 
 
 def test_cover_has_one_rounded_corner(body: Solid) -> None:
-    """Seul l'angle entre la pente et le bas du volet est arrondi, au rayon des angles."""
-    outer_y = -u.cover_offset  # face avant du volet
+    """Seul l'angle entre la pente et le bas du battant est arrondi, au rayon des angles."""
+    outer_y = -u.cover_offset  # face avant du battant
     # Le trou du rivet est exclu : son centre est sur l'axe, à l'origine. Le rabat, à un
     # jeu symbolique de là, a les mêmes arcs à son bout : le jeu les distingue.
     arcs = [
@@ -409,7 +409,7 @@ def test_cover_has_one_rounded_corner(body: Solid) -> None:
 
 
 def test_front_panel_corner_above_fold_is_sharp(body: Solid) -> None:
-    """Le coin du panneau avant en haut du pli du volet n'est pas arrondi."""
+    """Le coin du panneau avant en haut du pli du battant n'est pas arrondi."""
     half = c.base_size / 2
     rounded = [
         f
@@ -423,8 +423,8 @@ def test_front_panel_corner_above_fold_is_sharp(body: Solid) -> None:
 
 
 def support_area() -> float:
-    """Retourne l'aire attendue de la face extérieure de la patte, quel que soit son pli."""
-    # Dans le plan de la patte : x le long de la patte depuis la fin du pli, y vertical
+    """Retourne l'aire attendue de la face extérieure de la jambe, quel que soit son pli."""
+    # Dans le plan de la jambe : x le long de la jambe depuis la fin du pli, y vertical
     width, length = c.base_support_height, c.base_support_length
     tilt = radians(c.base_support_tilt)
     far = length, length * tan(tilt)
@@ -442,13 +442,13 @@ def test_support_angle_is_configurable(
     angle: float,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """La patte garde le même contour dans son plan, quel que soit l'angle de pli."""
+    """La jambe garde le même contour dans son plan, quel que soit l'angle de pli."""
     monkeypatch.setattr(c, "base_support_angle", angle)
     part = base()
     assert part.is_valid
     body = max(part.solids(), key=lambda s: s.volume)
     rad = radians(max(angle, 0.01))
-    normal = -sin(rad), -cos(rad)  # normale extérieure de la patte
+    normal = -sin(rad), -cos(rad)  # normale extérieure de la jambe
     back_y = (len(c.dials) + 2) * c.cardboard_thickness
     walls = [
         f
@@ -459,13 +459,13 @@ def test_support_angle_is_configurable(
         # Hors du panneau arrière lui-même : à côté de lui, ou derrière lui
         and (-c.base_size / 2 - TOLERANCE > f.center().X or back_y + 0.2 < f.center().Y)
     ]
-    assert len(walls) == 1, "face extérieure de la patte introuvable"
+    assert len(walls) == 1, "face extérieure de la jambe introuvable"
     assert pytest.approx(support_area(), abs=0.1) == walls[0].area
 
 
 def test_cover_disc_arc_has_teeth(body: Solid) -> None:
-    """L'arc du disque du volet est denté au pas exact, avec des dents entières."""
-    outer_y = -u.cover_offset  # face avant du volet
+    """L'arc du disque est denté au pas exact, avec des dents entières."""
+    outer_y = -u.cover_offset  # face avant du battant
     radius, step = c.base_cover_disc_diam / 2, radians(u.notch_step)
     # Un côté de dent relie un sommet, sur le cercle, au creux à mi-pas, plus profond
     deep = radius - c.teeth_depth
@@ -501,7 +501,7 @@ def test_view_edge_leaves_the_window_at_45_degrees_to_the_left_side(body: Solid)
 
 
 def test_wrap_cut_goes_down_vertically_from_the_tab_to_the_bottom(body: Solid) -> None:
-    """Sous la languette, le bord du rabat descend à la verticale jusqu'au congé du bas."""
+    """Sous le tenon, le bord du rabat descend à la verticale jusqu'à l'arrondi du bas."""
     x = wrap_tab_hinge()[1][0]
     verticals = [
         e
@@ -513,16 +513,16 @@ def test_wrap_cut_goes_down_vertically_from_the_tab_to_the_bottom(body: Solid) -
         and min(e.position_at(0).Z, e.position_at(1).Z)
         == pytest.approx(-c.base_size / 2 + c.fillet)
     ]
-    assert verticals, "bord vertical du rabat introuvable jusqu'au bas du socle"
+    assert verticals, "bord vertical du rabat introuvable jusqu'au bas du présentoir"
 
 
 def test_cut_has_a_slot_for_the_wrap_tab(body: Solid) -> None:
-    """Le bord à 45° a une fente, aussi large que la languette, profonde d'un carton."""
+    """Le bord à 45° a une fente, aussi large que le tenon, profonde d'un carton."""
     (x1, z1), _ = wrap_tab_edge()
     nx, nz = wrap_tab_out()
     depth = c.cardboard_thickness
     # Le fond de la fente est à l'épaisseur du carton derrière le bord, de la largeur de
-    # la languette
+    # le tenon
     bottoms = [
         e
         for e in body.edges()
@@ -534,14 +534,14 @@ def test_cut_has_a_slot_for_the_wrap_tab(body: Solid) -> None:
 
 
 def test_base_has_a_single_strip() -> None:
-    """Le socle n'a plus que la languette de droite, sous l'axe du cadran."""
+    """Le présentoir n'a plus que le tenon de droite, sous l'axe du cadran."""
     (strip,) = strips()
     assert strip.x == pytest.approx(u.base_right_strip_pos)
     assert strip.width == c.base_right_strip_width
 
 
 def test_wrap_tab_follows_the_cut_and_reaches_the_back_panel(body: Solid) -> None:
-    """Une languette du rabat longe la découpe à 45° et traverse le panneau arrière."""
+    """Un tenon du rabat longe la découpe à 45° et traverse le panneau arrière."""
     (x1, z1), (x2, z2) = wrap_tab_hinge()
     assert hypot(x2 - x1, z2 - z1) == pytest.approx(c.base_left_strip_width)
     middle = Vector((x1 + x2) / 2, 0, (z1 + z2) / 2)
@@ -555,7 +555,7 @@ def test_wrap_tab_follows_the_cut_and_reaches_the_back_panel(body: Solid) -> Non
         and hypot(f.center().X - middle.X, f.center().Z - middle.Z)
         < c.base_left_strip_width
     ]
-    assert walls, "mur de la languette introuvable"
+    assert walls, "mur du tenon introuvable"
     # Le mur va du rabat jusqu'à la face arrière du panneau arrière
     back_face = (len(c.dials) + 2) * c.cardboard_thickness
     assert max(f.bounding_box().max.Y for f in walls) == pytest.approx(back_face)

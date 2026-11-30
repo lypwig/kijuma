@@ -1,4 +1,4 @@
-"""Le label de la proposition, en papier fin, tenu par les fentes verticales du rabat."""
+"""Le libellé de la proposition, en papier fin, tenu par les fentes verticales du rabat."""
 
 from build123d import *
 
@@ -9,12 +9,12 @@ from .text import stroke_face, text_strokes
 
 
 def label_size() -> tuple[float, float]:
-    """Retourne la largeur et la hauteur du papier du label."""
+    """Retourne la largeur et la hauteur du papier du libellé."""
     return c.proposal_size
 
 
 def label_outline() -> Face:
-    """Construit le contour du label, centré sur l'origine."""
+    """Construit le contour du libellé, centré sur l'origine."""
     width, height = label_size()
     with BuildSketch() as sketch:
         Rectangle(width, height)
@@ -24,7 +24,7 @@ def label_outline() -> Face:
 
 def label_text(text: str | None = None) -> list[Wire]:
     """
-    Construit les traits du texte du label, d'une seule ligne, centrés sur l'origine.
+    Construit les traits du texte du libellé, d'une seule ligne, centrés sur l'origine.
 
     Sans `text`, c'est `proposal_text_content`.
     """
@@ -36,13 +36,13 @@ def label_text(text: str | None = None) -> list[Wire]:
 
 def label_location() -> Location:
     """
-    Retourne la place du label sur l'assemblage.
+    Retourne la place du libellé sur l'assemblage.
 
     Il est plaqué contre la face avant du rabat replié, et centré sur le rivet en
     largeur, entre les fentes verticales, et sur elles en hauteur.
     Il suit le rabat quand celui-ci est ouvert.
     """
-    # La carte graduée est ailleurs sur le rabat : le label n'a rien entre lui et le rabat
+    # La jauge est ailleurs sur le rabat : le libellé n'a rien entre lui et le rabat
     wrap_front = u.cover_offset + u.min_gap + c.cardboard_thickness
     folded = Location(
         (
@@ -55,7 +55,7 @@ def label_location() -> Location:
 
 
 def proposal() -> Compound:
-    """Construit le label : le papier et son texte sur la face avant."""
+    """Construit le libellé : le papier et son texte sur la face avant."""
     # Le plan XZ a sa normale vers -Y, vers l'avant : le papier va de y = -épaisseur à 0
     with BuildPart() as paper_builder:
         with BuildSketch(Plane.XZ.offset(c.paper_thickness)):
