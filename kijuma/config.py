@@ -60,6 +60,7 @@ card_ticks = "Graduations", (0.15, 0.15, 0.15)  # label et couleur des traits gr
 # --- Livret ---
 booklet_group_label = "Livret"  # label du groupe du livret
 booklet_cover = "Couverture", cardboard_color  # label et couleur de la couverture
+booklet_pages_group_label = "Feuillets"  # label du groupe des feuillets du livret
 booklet_rivet = "Rivet", (0.3, 0.3, 0.3)  # label et couleur du rivet du livret
 
 # --- Autre ---

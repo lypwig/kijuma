@@ -36,8 +36,8 @@ def cover() -> Shape:
 @pytest.fixture(scope="module")
 def pages() -> list[Shape]:
     """Retourne les pages du livret, de l'arrière à l'avant."""
-    labels = [label for label, _ in c.dials]
-    return [p for p in booklet().children if p.label in labels]
+    group = next(p for p in booklet().children if p.label == c.booklet_pages_group_label)
+    return list(group.children)
 
 
 @pytest.fixture(scope="module")
@@ -323,6 +323,17 @@ def test_cover_is_cardboard_colored_and_pages_have_the_dial_colors(
     assert rgba(cover) == tuple(Color(*c.cardboard_color))
     assert c.base[1] == c.cardboard_color
     assert [rgba(p) for p in pages] == [tuple(Color(*color)) for _, color in c.dials]
+
+
+def test_pages_are_in_their_own_group() -> None:
+    """Le livret a trois enfants : la couverture, le groupe des pages et le rivet."""
+    children = booklet().children
+    assert [p.label for p in children] == [
+        c.booklet_cover[0],
+        c.booklet_pages_group_label,
+        c.booklet_rivet[0],
+    ]
+    assert len(children[1].children) == len(c.dials)
 
 
 def test_pages_are_named_like_the_dials(pages: list[Shape]) -> None:

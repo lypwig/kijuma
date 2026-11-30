@@ -236,4 +236,5 @@ def booklet() -> Compound:
     pin.label = c.booklet_rivet[0]
     pin.color = Color(*c.booklet_rivet[1])
     pin.locate(Location((x, -depth, z), (90, 0, 0)))
-    return Compound(label=c.booklet_group_label, children=[cover(), *pages, pin])
+    pages_group = Compound(label=c.booklet_pages_group_label, children=pages)
+    return Compound(label=c.booklet_group_label, children=[cover(), pages_group, pin])
