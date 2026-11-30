@@ -2,17 +2,19 @@
 
 import argparse
 import logging
+from math import atan2, degrees, pi
 from pathlib import Path
 from unittest.mock import patch
 
 from build123d import *
+from build123d.sheet_utils import FaceMap, UnfoldedFace
 from build123d.topology.shape_core import Shape
 
 from . import config as c
 from .base import base_sheet
 from .booklet import bend_length, flat_cover, flat_face, leaf, spine_width
 from .card import card_digits, card_outline, card_ticks
-from .dial import dial_sheet
+from .dial import dial_sheet, smiley_outlines
 from .label import label_outline, label_text
 from .nest import Piece, Placement, nest
 
@@ -54,8 +56,41 @@ def cut_lines(flat: Shape, joints: list[Edge]) -> list[Wire]:
     return list(Wire.combine(kept))
 
 
-def flat_piece(label: str, sheet: BuildSheet) -> Piece:
-    """Déplie la tôle, et retourne son patron : surface, traits de découpe et pliages."""
+def flat_placement(flat: Shape, faces: FaceMap[UnfoldedFace]) -> Location:
+    """
+    Retourne le déplacement de l'esquisse d'un cadran à son développé.
+
+    C'est une rotation, puis une translation, qui amènent le trou du rivet (l'origine) à sa
+    place.
+
+    Le dépliage ne dit pas où il pose la face principale : on le déduit des centres de
+    gravité de la face avant et de son développé, qui ne sont pas confondus avec le trou.
+    """
+    flat_face = next(
+        f
+        for f in flat.faces()
+        if any(abs(w.length - pi * c.rivet_diam) < TOLERANCE for w in f.inner_wires())
+    )
+    hole_wire = next(
+        w for w in flat_face.inner_wires() if abs(w.length - pi * c.rivet_diam) < TOLERANCE
+    )
+    hole = hole_wire.edges()[0].arc_center
+    sketch = faces[flat_face].sheet_face.center()
+    offset = flat_face.center() - hole
+    angle = degrees(atan2(offset.Y, offset.X) - atan2(sketch.Y, sketch.X))
+    return Location((hole.X, hole.Y, 0), (0, 0, angle))
+
+
+def flat_piece(
+    label: str,
+    sheet: BuildSheet,
+    engravings: list[Face] | None = None,
+) -> Piece:
+    """
+    Déplie la tôle, et retourne son patron : surface, traits de découpe et pliages.
+
+    `engravings` sont des faces à graver, dans le plan de l'esquisse de la tôle.
+    """
     logger.info("Dépliage de %s", label)
     flat, faces = unfold(sheet.sheet_local, sheet_parameters=sheet.sheet_parameters)
     folds = [f.bend_line for f in faces.values() if f.is_bend and f.bend_line]
@@ -65,11 +100,13 @@ def flat_piece(label: str, sheet: BuildSheet) -> Piece:
     outline = parts[0].fuse(*parts[1:]).clean().face()
     box = outline.bounding_box()
     shift = Location((-box.min.X, -box.min.Y, 0))
+    place = shift * flat_placement(flat, faces) if engravings else shift
     return Piece(
         label,
         outline.moved(shift),
         [cut.moved(shift) for cut in cuts],
         [fold.moved(shift) for fold in folds],
+        [face.outer_wire().moved(place) for face in engravings or []],
     )
 
 
@@ -107,7 +144,7 @@ def flat_pieces() -> list[Piece]:
         extra = (len(c.dials) - 1 - i) * c.cardboard_thickness
         logger.info("Construction de %s", label)
         _, sheet = dial_sheet(i * c.dial_tab_step, i * c.dial_slot_step, extra)
-        pieces.append(flat_piece(label, sheet))
+        pieces.append(flat_piece(label, sheet, smiley_outlines(i)))
     logger.info("Construction de %s", c.booklet_cover_group_label)
     return [*pieces, cover_piece()]
 

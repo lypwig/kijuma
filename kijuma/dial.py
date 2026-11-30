@@ -355,22 +355,30 @@ def dial(tab_angle: float, slot_extra: float = 0, pawl_extra: float = 0) -> Part
     return part
 
 
-def smileys(rank: int) -> Part:
+def smiley_outlines(rank: int) -> list[Face]:
     """
-    Construit le smiley gravé sur la face avant de l'onglet du cadran n° `rank`.
+    Retourne les faces du smiley de l'onglet du cadran n° `rank`, dans l'esquisse.
 
     Il est centré sur la partie visible de l'onglet, qui s'étend sur un pas angulaire à
     partir de 180° (côté gauche, vu de face), et tourné pour que sa bouche regarde le
-    rivet. Comme le cadran, il est dans son repère local.
+    rivet.
     """
     angle = 180 + (rank + 0.5) * c.dial_tab_step
     radius = u.dial_radius - c.dial_tab_height / 2
     center = radius * cos(radians(angle)), radius * sin(radians(angle))
     # La bouche est vers le bas du smiley : la tourner vers le rivet demande `angle - 90`
-    faces = smiley_faces(center, mood(rank, len(c.dials)), c.dial_smiley_size, angle - 90)
+    return smiley_faces(center, mood(rank, len(c.dials)), c.dial_smiley_size, angle - 90)
+
+
+def smileys(rank: int) -> Part:
+    """
+    Construit le smiley gravé sur la face avant de l'onglet du cadran n° `rank`.
+
+    Comme le cadran, il est dans son repère local.
+    """
     # Le plan XZ a sa normale vers -Y : la face avant du cadran est à y = -épaisseur
     plane = Plane.XZ.offset(c.cardboard_thickness)
-    part = u.engrave(faces, plane, c.cardboard_thickness / 10)
+    part = u.engrave(smiley_outlines(rank), plane, c.cardboard_thickness / 10)
     part.label = c.dial_smileys[0]
     part.color = Color(*c.dial_smileys[1])
     return part

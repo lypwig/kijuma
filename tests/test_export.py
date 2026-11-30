@@ -1,6 +1,7 @@
 """Vérifie le rangement des patrons sur la feuille et l'export SVG."""
 
 from itertools import combinations
+from math import hypot, pi
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -8,14 +9,16 @@ import pytest
 from build123d import *
 
 from kijuma import config as c
+from kijuma import utils as u
 from kijuma.booklet import bend_length, leaf, spine_width
-from kijuma.dial import dial_sheet
+from kijuma.dial import dial_sheet, smiley_outlines
 from kijuma.export import (
     PAPER_FILE,
     cover_piece,
     export_svg,
     flat_piece,
     flat_pieces,
+    flat_placement,
     main,
     paper_pieces,
     parse_participants,
@@ -25,6 +28,8 @@ from kijuma.export import (
 )
 from kijuma.nest import Piece, Placement, nest
 
+EYES_AND_MOUTH = 3
+TOLERANCE = 1e-3  # mm
 ROTATION_STEP = 90  # pas grossier, pour que le test reste rapide
 
 
@@ -260,3 +265,40 @@ def test_paper_pieces_have_the_booklet_pages() -> None:
     assert [p.label.split(" ", 1)[1] for p in pages] == [label for label, _ in c.dials]
     for page in pages:
         assert len(page.cuts) == 2  # le contour et le trou du rivet  # noqa: PLR2004
+
+
+def test_flat_placement_brings_the_sketch_onto_the_flat_pattern() -> None:
+    """Le déplacement trouvé pose l'esquisse d'un cadran exactement sur son développé."""
+    _, sheet = dial_sheet(2 * c.dial_tab_step)
+    flat, faces = unfold(sheet.sheet_local, sheet_parameters=sheet.sheet_parameters)
+    place = flat_placement(flat, faces)
+    main_face = max(flat.faces(), key=lambda f: f.area)
+    sketch_face = faces[main_face].sheet_face
+    assert sketch_face.moved(place).center() == pytest.approx(
+        main_face.center(),
+        abs=TOLERANCE,
+    )
+
+
+@pytest.mark.parametrize("rank", range(len(c.dials)))
+def test_dial_pattern_has_its_smiley_on_the_tab(rank: int) -> None:
+    """Le patron d'un cadran a son smiley à graver, sur la partie visible de l'onglet."""
+    _, sheet = dial_sheet(rank * c.dial_tab_step, rank * c.dial_slot_step)
+    piece = flat_piece("Cadran", sheet, smiley_outlines(rank))
+    assert len(piece.engravings) == EYES_AND_MOUTH
+    hole = next(w for w in piece.cuts if abs(w.length - pi * c.rivet_diam) < TOLERANCE)
+    center = hole.edges()[0].arc_center
+    # Une rotation autour du rivet garde les distances : les smileys sont sur l'onglet
+    for wire in piece.engravings:
+        for vertex in wire.vertices():
+            radius = hypot(vertex.X - center.X, vertex.Y - center.Y)
+            assert u.dial_radius - c.dial_tab_height < radius < u.dial_radius
+
+
+def test_cardboard_engravings_have_the_smileys_of_the_dials_and_the_cover() -> None:
+    """Le carton grave les smileys des 5 cadrans et de la couverture."""
+    counts = {p.label: len(p.engravings) for p in flat_pieces()}
+    for label, _ in c.dials:
+        assert counts[label] == EYES_AND_MOUTH
+    assert counts[c.booklet_cover_group_label] == EYES_AND_MOUTH * len(c.dials)
+    assert counts[c.base_group_label] == 0
