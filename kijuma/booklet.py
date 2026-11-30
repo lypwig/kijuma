@@ -40,6 +40,11 @@ def fold_height() -> float:
     return center_z() - c.booklet_size / 2 + c.cardboard_thickness + c.bend_radius
 
 
+def notch_width() -> float:
+    """Retourne la largeur de l'encoche, celle sur laquelle se répartissent les onglets."""
+    return c.booklet_size - c.booklet_notch_inset
+
+
 def spine_width() -> float:
     """Retourne la largeur de la tranche : le plat de la pliure, entre ses deux plis."""
     return pages_thickness() - 2 * c.bend_radius
@@ -51,17 +56,20 @@ def leaf(
     depth: float,
     thickness: float,
     *,
-    cover: bool = False,
+    slot: int | None = None,
 ) -> Part:
     """
     Construit une feuille aux coins arrondis, percée pour le rivet.
 
     Le coin haut gauche, autour du rivet, est arrondi de `booklet_rivet_inset`.
 
-    Une feuille de `cover` est un volet de la couverture : son bas, qui se prolonge par la
+    Sans `slot`, la feuille est un volet de la couverture : son bas, qui se prolonge par la
     pliure, est droit et à la hauteur de son axe, et une encoche rectangulaire coupe son
-    coin haut droit, sur toute sa largeur sauf `booklet_notch_inset`. Une page, elle, est
-    aussi haute que le volet et repose sur la pliure, qu'elle touche sans la traverser.
+    coin haut droit, sur toute sa largeur sauf `booklet_notch_inset`.
+
+    Avec `slot`, c'est une page : aussi haute que le volet, elle repose sur la pliure sans
+    la traverser. Sous l'encoche, elle est coupée, sauf son onglet n° `slot`. Les onglets
+    se répartissent à égale largeur sur l'encoche, pour que toutes les pages se voient.
 
     `depth` est la distance de sa face arrière au plan XZ, vers l'avant (-Y). La feuille
     est dessinée autour de l'axe du rivet, qui est l'origine de son repère, puis placée
@@ -76,12 +84,30 @@ def leaf(
         with BuildSketch(Plane.XZ) as sketch:
             with Locations((center_x() - x, (top + bottom) / 2)):
                 Rectangle(c.booklet_size, top - bottom)
-            if cover:
+            if slot is not None:
+                tab_width = notch_width() / len(c.dials)
+                start = right - notch_width()
+                # Avant et après l'onglet, la page est coupée sur la hauteur de l'encoche
+                for left, end in (
+                    (start, start + slot * tab_width),
+                    (start + (slot + 1) * tab_width, right),
+                ):
+                    if end - left > EPSILON:
+                        # La coupe déborde en haut, et à droite au bord de la page
+                        reach = 1 if end == right else 0
+                        with Locations((end + reach, top + 1)):
+                            Rectangle(
+                                end - left + reach,
+                                c.booklet_notch_height + 1,
+                                align=(Align.MAX, Align.MAX),
+                                mode=Mode.SUBTRACT,
+                            )
+            if slot is None:
                 # L'encoche déborde de la feuille, pour ne laisser aucune arête au bord
                 over = 1
                 with Locations((right + over, top + over)):
                     Rectangle(
-                        c.booklet_size - c.booklet_notch_inset + over,
+                        notch_width() + over,
                         c.booklet_notch_height + over,
                         align=(Align.MAX, Align.MAX),
                         mode=Mode.SUBTRACT,
@@ -91,8 +117,22 @@ def leaf(
             # reste vif : il se prolonge par la pliure
             top_left = Vector(center_x() - x - c.booklet_size / 2, top)
             vertices = sketch.vertices().sort_by_distance(top_left)[1:]
-            if cover:
+            if slot is None:
                 vertices = vertices.filter_by(lambda v: bottom + EPSILON < v.Y)
+            else:
+                # Les onglets ont les petits arrondis : leurs côtés sont trop courts
+                tabs = vertices.filter_by(
+                    lambda v: (
+                        top - c.booklet_notch_height - EPSILON < v.Y
+                        and right - notch_width() - EPSILON < v.X
+                    ),
+                )
+                vertices = ShapeList(v for v in vertices if v not in tabs)
+                if tabs:
+                    fillet(tabs, c.fillet)
+                    vertices = ShapeList(
+                        sketch.vertices().sort_by_distance(v)[0] for v in vertices
+                    )
             fillet(vertices, c.fillet)
             fillet(sketch.vertices().sort_by_distance(top_left)[:1], c.booklet_rivet_inset)
             Circle(c.rivet_diam / 2, mode=Mode.SUBTRACT)
@@ -126,7 +166,10 @@ def fold() -> Part:
                 Circle(radius, mode=Mode.SUBTRACT)
                 # Le quart de tube du côté du volet, sous l'axe du pli
                 Rectangle(
-                    2 * reach, 2 * reach, align=(align, Align.MAX), mode=Mode.INTERSECT,
+                    2 * reach,
+                    2 * reach,
+                    align=(align, Align.MAX),
+                    mode=Mode.INTERSECT,
                 )
             extrude(amount=c.booklet_size)
         with BuildSketch(plane), Locations(((behind + front) / 2, bottom + thickness / 2)):
@@ -141,9 +184,7 @@ def cover() -> Part:
     thickness = c.cardboard_thickness
     depth = -u.base_back
     front_depth = depth + stack_thickness() - thickness
-    flaps = [
-        leaf(cover_label, color, d, thickness, cover=True) for d in (depth, front_depth)
-    ]
+    flaps = [leaf(cover_label, color, d, thickness) for d in (depth, front_depth)]
     with BuildPart() as builder:
         for piece in (*flaps, fold()):
             insert(piece)
@@ -166,7 +207,7 @@ def booklet() -> Compound:
     depth = -u.base_back + c.cardboard_thickness
     pages = []
     for label, color in c.dials:
-        pages.append(leaf(label, color, depth, c.paper_thickness))
+        pages.append(leaf(label, color, depth, c.paper_thickness, slot=len(pages)))
         depth += c.paper_thickness
     depth += c.cardboard_thickness
 

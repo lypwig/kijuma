@@ -16,6 +16,7 @@ from kijuma.booklet import (
     center_x,
     center_z,
     fold_height,
+    notch_width,
     rivet_position,
     spine_width,
     stack_thickness,
@@ -73,16 +74,19 @@ def test_booklet_has_a_single_cover_around_the_pages(
 
 
 def test_pages_are_squarish_with_rounded_corners(pages: list[Shape]) -> None:
-    """Les pages ont 4 coins ronds, `booklet_size` de large et reposent sur la pliure."""
+    """Les pages sont à coins ronds, `booklet_size` de large, et reposent sur la pliure."""
     height = c.booklet_size - fold_top()
     hole = pi * (c.rivet_diam / 2) ** 2
-    area = c.booklet_size * height - hole - 3 * corners(c.fillet)
+    area = c.booklet_size * height - hole - 2 * corners(c.fillet)
     area -= corners(c.booklet_rivet_inset)
+    # Sous l'encoche, il ne reste que l'onglet. Les petits arrondis des onglets (au plus
+    # 7 par page, de 0,12 mm² chacun) restent dans la tolérance
+    area -= (len(c.dials) - 1) / len(c.dials) * notch_width() * c.booklet_notch_height
     for page in pages:
         box = page.bounding_box()
         assert pytest.approx(c.booklet_size, abs=TOLERANCE) == box.size.X
         assert pytest.approx(height, abs=TOLERANCE) == box.size.Z
-        assert volume(page) / box.size.Y == pytest.approx(area, abs=0.1)
+        assert volume(page) / box.size.Y == pytest.approx(area, abs=1)
 
 
 def test_cover_is_two_flaps_joined_by_a_fold(cover: Shape) -> None:
@@ -152,8 +156,28 @@ def test_cover_is_notched_to_show_the_pages(cover: Shape, pages: list[Shape]) ->
         # L'encoche s'arrête à `booklet_notch_inset` du bord gauche, et à sa hauteur du haut
         assert inside(cover, box.min.X + c.booklet_notch_inset / 2, y, box.max.Z - 1)
         assert inside(cover, x, y, box.max.Z - c.booklet_notch_height - 1)
-    for page in pages:
-        assert inside(page, x, page.bounding_box().center().Y, z)
+    # Les pages se voient par l'encoche : leurs onglets en occupent la largeur
+    seen = [p for p in pages if inside(p, x, p.bounding_box().center().Y, z)]
+    assert len(seen) == 1
+
+
+def test_pages_have_tabs_spread_over_the_notch(cover: Shape, pages: list[Shape]) -> None:
+    """Chaque page a un onglet sous l'encoche, à égale largeur : toutes se voient."""
+    box = cover.bounding_box()
+    width = notch_width() / len(pages)
+    left = box.max.X - notch_width()
+    z = box.max.Z - c.booklet_notch_height / 2
+    for rank, page in enumerate(pages):
+        y = page.bounding_box().center().Y
+        for slot in range(len(pages)):
+            x = left + (slot + 0.5) * width
+            assert inside(page, x, y, z) == (slot == rank), f"{page.label} / onglet {slot}"
+        # Sous l'encoche, la page est entière
+        assert inside(page, left + width / 2, y, box.max.Z - c.booklet_notch_height - 1)
+        # Sa largeur d'onglet est celle de la répartition
+        assert inside(page, left + rank * width + 1, y, z)
+        if rank:
+            assert not inside(page, left + rank * width - 1, y, z)
 
 
 def test_pages_are_stacked_without_gap_inside_the_cover(
