@@ -116,13 +116,15 @@ def test_cover_is_two_flaps_joined_by_a_fold(cover: Shape) -> None:
     assert pytest.approx(c.booklet_size, abs=TOLERANCE) == box.size.Z
     hole = pi * (c.rivet_diam / 2) ** 2
     notch = c.booklet_notch_height * (c.booklet_size - c.booklet_notch_inset)
-    # Bas droit, haut gauche et encoche : 3 coins convexes et 1 concave, soit 1 petit net
-    flap = c.booklet_size * (c.booklet_size - fold_top()) - hole - notch
-    flap -= corners(c.fillet) + corners(c.booklet_rivet_inset)
+    # Le volet arrière a un coin haut droit de plus. Le volet avant a l'encoche : avec
+    # le haut gauche, 3 coins convexes et 1 concave, soit 1 petit net
+    back = c.booklet_size * (c.booklet_size - fold_top()) - hole
+    back -= corners(c.fillet) + corners(c.booklet_rivet_inset)
+    flap = back - notch
     reach = c.bend_radius + c.cardboard_thickness
     bends = pi / 2 * (reach**2 - c.bend_radius**2)  # 2 quarts de tube
     fold = (bends + spine_width() * c.cardboard_thickness) * c.booklet_size
-    expected = 2 * c.cardboard_thickness * flap + fold
+    expected = c.cardboard_thickness * (back + flap) + fold
     assert volume(cover) == pytest.approx(expected, abs=1)
 
 
@@ -164,18 +166,19 @@ def inside(part: Shape, x: float, y: float, z: float) -> bool:
     return part.solids()[0].is_inside(Vector(x, y, z))
 
 
-def test_cover_is_notched_to_show_the_pages(cover: Shape, pages: list[Shape]) -> None:
-    """La couverture a une encoche en haut à droite, qui laisse voir les pages."""
+def test_front_flap_is_notched_to_show_the_pages(cover: Shape, pages: list[Shape]) -> None:
+    """Le volet avant a une encoche en haut à droite, qui laisse voir les pages."""
     box = cover.bounding_box()
     # Au milieu de l'encoche, à égale distance de ses côtés
     x = box.max.X - (c.booklet_size - c.booklet_notch_inset) / 2
     z = box.max.Z - c.booklet_notch_height / 2
-    flaps = box.max.Y - c.cardboard_thickness / 2, box.min.Y + c.cardboard_thickness / 2
-    for y in flaps:
-        assert not inside(cover, x, y, z)
-        # L'encoche s'arrête à `booklet_notch_inset` du bord gauche, et à sa hauteur du haut
-        assert inside(cover, box.min.X + c.booklet_notch_inset / 2, y, box.max.Z - 1)
-        assert inside(cover, x, y, box.max.Z - c.booklet_notch_height - 1)
+    back = box.max.Y - c.cardboard_thickness / 2
+    front = box.min.Y + c.cardboard_thickness / 2
+    assert inside(cover, x, back, z)  # le volet arrière est entier
+    assert not inside(cover, x, front, z)
+    # L'encoche s'arrête à `booklet_notch_inset` du bord gauche, et à sa hauteur du haut
+    assert inside(cover, box.min.X + c.booklet_notch_inset / 2, front, box.max.Z - 1)
+    assert inside(cover, x, front, box.max.Z - c.booklet_notch_height - 1)
     # Les pages se voient par l'encoche : leurs onglets en occupent la largeur
     seen = [p for p in pages if inside(p, x, p.bounding_box().center().Y, z)]
     assert len(seen) == 1

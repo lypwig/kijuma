@@ -51,12 +51,11 @@ def spine_width() -> float:
 
 
 def leaf(
-    label: str,
-    color: tuple[float, ...],
     depth: float,
     thickness: float,
     *,
     slot: int | None = None,
+    notched: bool = False,
 ) -> Part:
     """
     Construit une feuille aux coins arrondis, percée pour le rivet.
@@ -64,14 +63,14 @@ def leaf(
     Le coin haut gauche, autour du rivet, est arrondi de `booklet_rivet_inset`.
 
     Sans `slot`, la feuille est un volet de la couverture : son bas, qui se prolonge par la
-    pliure, est droit et à la hauteur de son axe, et une encoche rectangulaire coupe son
-    coin haut droit, sur toute sa largeur sauf `booklet_notch_inset`.
+    pliure, est droit et à la hauteur de son axe. Avec `notched`, une encoche rectangulaire
+    coupe son coin haut droit, sur toute sa largeur sauf `booklet_notch_inset`.
 
     Avec `slot`, c'est une page : aussi haute que le volet, elle repose sur la pliure sans
     la traverser. Son bas gauche est découpé en arc de cercle autour du rivet, pour passer
     sans toucher la pliure quand elle pivote. Sous l'encoche, elle est coupée, sauf son
-    onglet n° `slot`. Les onglets
-    se répartissent à égale largeur sur l'encoche, pour que toutes les pages se voient.
+    onglet n° `slot`. Les onglets se répartissent à égale largeur sur l'encoche, pour que
+    toutes les pages se voient.
 
     `depth` est la distance de sa face arrière au plan XZ, vers l'avant (-Y). La feuille
     est dessinée autour de l'axe du rivet, qui est l'origine de son repère, puis placée
@@ -115,7 +114,7 @@ def leaf(
                     mode=Mode.PRIVATE,
                 )
                 insert(zone - Circle(swing, mode=Mode.PRIVATE), mode=Mode.SUBTRACT)
-            if slot is None:
+            if notched:
                 # L'encoche déborde de la feuille, pour ne laisser aucune arête au bord
                 over = 1
                 with Locations((right + over, top + over)):
@@ -155,8 +154,6 @@ def leaf(
             Circle(c.rivet_diam / 2, mode=Mode.SUBTRACT)
         extrude(amount=thickness)
     part = builder.part
-    part.label = label
-    part.color = Color(*color)
     part.locate(Location((x, -depth, z)))
     return part
 
@@ -201,7 +198,8 @@ def cover() -> Part:
     thickness = c.cardboard_thickness
     depth = -u.base_back
     front_depth = depth + stack_thickness() - thickness
-    flaps = [leaf(cover_label, color, d, thickness) for d in (depth, front_depth)]
+    # Seul le volet avant est encoché : les pages se voient de face
+    flaps = [leaf(depth, thickness), leaf(front_depth, thickness, notched=True)]
     with BuildPart() as builder:
         for piece in (*flaps, fold()):
             insert(piece)
@@ -216,15 +214,18 @@ def booklet() -> Compound:
     Construit le livret, à droite du socle, aligné sur lui par le bas et par le dos.
 
     Son dos est dans le plan du dos du socle, son bas à la hauteur du bas du socle, et son
-    bord gauche à `booklet_distance` du bord droit du socle. Sa couverture, encochée en
-    haut à droite et pliée en bas, enferme les pages, une par cadran et du même nom. Le
-    rivet est dans le coin haut gauche, tête avant contre le volet avant.
+    bord gauche à `booklet_distance` du bord droit du socle. Sa couverture, pliée en bas
+    et dont le volet avant est encoché en haut à droite, enferme les pages, une par cadran
+    et du même nom. Le rivet est dans le coin haut gauche, tête avant contre le volet avant.
     """
     # Le plan XZ a sa normale vers -Y : l'avant est à une profondeur positive
     depth = -u.base_back + c.cardboard_thickness
     pages = []
     for label, color in c.dials:
-        pages.append(leaf(label, color, depth, c.paper_thickness, slot=len(pages)))
+        page = leaf(depth, c.paper_thickness, slot=len(pages))
+        page.label = label
+        page.color = Color(*color)
+        pages.append(page)
         depth += c.paper_thickness
     depth += c.cardboard_thickness
 
