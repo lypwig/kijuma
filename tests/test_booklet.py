@@ -1,7 +1,7 @@
 """Vérifie le livret : ses feuillets, son rivet et sa place sur l'axe du présentoir."""
 
 from itertools import combinations, pairwise
-from math import asin, pi, sqrt, tan
+from math import asin, hypot, pi, sqrt, tan
 
 import pytest
 from build123d import *
@@ -16,6 +16,7 @@ from kijuma.booklet import (
     center_x,
     center_z,
     fold_height,
+    foot_corner,
     notch_width,
     rivet_position,
     spine_width,
@@ -23,6 +24,7 @@ from kijuma.booklet import (
 )
 
 TOLERANCE = 0.01  # mm
+PAGE_FACES = ("avant", "arrière")  # un feuillet a deux faces, et un arc par face
 FLAT = 0.99  # composante minimale de la normale d'une face parallèle au plan XZ
 VOLUME_TOLERANCE = 0.05  # mm³, bruit de calcul d'un cylindre confondu avec son trou
 
@@ -67,6 +69,50 @@ def volume(part: Shape) -> float:
     return sum(s.volume for s in part.solids())
 
 
+def arc_extension(fillet: float = c.fillet) -> float:
+    """
+    Retourne l'aire que retire à un feuillet encoché le prolongement de l'arc du rivet.
+
+    L'arc descend jusqu'au bas de l'encoche, au lieu de rejoindre le haut du feuillet par
+    un congé : on retire ce qui est hors du cercle, entre le haut et le bas de l'encoche,
+    et on rend l'aire du congé de `fillet`, entre l'arc et le bas de l'encoche.
+    """
+    radius, height = c.booklet_rivet_inset, c.booklet_notch_height
+    wall = notch_start_x()
+    reach = sqrt(radius**2 - (radius - height) ** 2)  # où l'arc touche le bas de l'encoche
+    inside = reach / 2 * (radius - height) + radius**2 / 2 * asin(reach / radius)
+    inside -= (radius - height) * reach
+    angle = pi / 2 + asin((radius - height) / radius)
+    return wall * height - inside - fillet**2 * (1 / tan(angle / 2) - (pi - angle) / 2)
+
+
+def notch_start_x() -> float:
+    """Retourne le début de l'encoche, depuis le rivet."""
+    return c.booklet_size - c.booklet_rivet_inset - notch_width()
+
+
+def foot_fillet_area(steps: int = 2000) -> float:
+    """
+    Retourne l'aire que le congé du pied de l'onglet n° 0 ajoute, hors du cercle du rivet.
+
+    Le congé remplit le coin entre l'onglet et le bas de l'encoche, sous un disque de
+    `fillet` de rayon. Ce qui est dans le cercle du rivet existe déjà : on intègre le reste.
+    """
+    radius, wall = c.fillet, notch_start_x()
+    center_x_, center_z_ = (
+        wall - radius,
+        c.booklet_rivet_inset - c.booklet_notch_height + radius,
+    )
+    bottom = center_z_ - radius
+    total, width = 0.0, radius / steps
+    for i in range(steps):
+        x = center_x_ + (i + 0.5) * width
+        top = center_z_ - sqrt(radius**2 - (x - center_x_) ** 2)  # bas du disque
+        circle = sqrt(max(c.booklet_rivet_inset**2 - x**2, 0))  # haut du cercle du rivet
+        total += max(0, top - max(bottom, circle)) * width
+    return total
+
+
 def corners(radius: float) -> float:
     """Retourne l'aire que retire un arrondi de ce rayon à un angle droit."""
     return (1 - pi / 4) * radius**2
@@ -101,11 +147,16 @@ def test_pages_are_squarish_with_rounded_corners(pages: list[Shape]) -> None:
     # Le coin entre le bord gauche et l'arc, aigu, est arrondi lui aussi
     angle = pi / 2 - asin(side / swing)
     area -= c.fillet**2 * (1 / tan(angle / 2) - (pi - angle) / 2)
-    for page in pages:
+    for slot, page in enumerate(pages):
         box = page.bounding_box()
         assert pytest.approx(c.booklet_size, abs=TOLERANCE) == box.size.X
         assert pytest.approx(height, abs=TOLERANCE) == box.size.Z
-        assert volume(page) / box.size.Y == pytest.approx(area, abs=1)
+        expected = area - arc_extension()
+        if slot == 0:
+            # Le coin haut gauche de l'onglet n° 0, qui n'est plus dans le haut de la page,
+            # est arrondi lui aussi, et son pied l'est du côté de l'arc, comme de l'autre
+            expected = area - arc_extension(0) + foot_fillet_area() - corners(c.fillet)
+        assert volume(page) / box.size.Y == pytest.approx(expected, abs=1), f"page {slot}"
 
 
 def test_pages_turn_without_touching_the_cover(cover: Shape, pages: list[Shape]) -> None:
@@ -131,7 +182,7 @@ def test_cover_is_two_flaps_joined_by_a_fold(cover: Shape) -> None:
     # le haut gauche, 3 coins convexes et 1 concave, soit 1 petit net
     back = c.booklet_size * (c.booklet_size - fold_top()) - hole
     back -= corners(c.fillet) + corners(c.booklet_rivet_inset)
-    flap = back - notch
+    flap = back - notch - arc_extension()
     reach = c.bend_radius + c.cardboard_thickness
     bends = pi / 2 * (reach**2 - c.bend_radius**2)  # 2 quarts de tube
     fold = (bends + spine_width() * c.cardboard_thickness) * c.booklet_size
@@ -384,6 +435,53 @@ def test_top_left_corner_is_rounded_around_the_rivet(
         for arc in arcs:
             assert pytest.approx(center.X, abs=TOLERANCE) == arc.arc_center.X
             assert pytest.approx(center.Z, abs=TOLERANCE) == arc.arc_center.Z
+
+
+def test_top_left_arc_goes_down_to_the_bottom_of_the_notch(
+    cover: Shape,
+    pages: list[Shape],
+    pin: Shape,
+) -> None:
+    """Sous l'encoche, l'arc du coin haut gauche descend jusqu'au bas des onglets."""
+    center = pin.bounding_box().center()
+    notch_bottom = center.Z + c.booklet_rivet_inset - c.booklet_notch_height
+    # La couverture arrière n'est pas encochée : son arc s'arrête au haut du livret
+    for part, faces in [(cover, 2), *((page, 2) for page in pages)]:
+        arcs = [
+            e
+            for e in part.edges()
+            if e.geom_type == GeomType.CIRCLE
+            and e.radius == pytest.approx(c.booklet_rivet_inset, abs=TOLERANCE)
+            and pytest.approx(center.X, abs=TOLERANCE) == e.arc_center.X
+        ]
+        ends = [max(arc.vertices(), key=lambda v: v.X).Z for arc in arcs]
+        # Un congé raccourcit un peu l'arc (sauf devant le 1er onglet)
+        assert (
+            sum(notch_bottom - TOLERANCE <= z < notch_bottom + c.fillet for z in ends)
+            == faces
+        )
+
+
+def test_foot_of_first_tab_has_a_mini_fillet_against_the_arc(
+    pages: list[Shape],
+    pin: Shape,
+) -> None:
+    """L'angle entre l'arc et le congé de l'onglet n° 0 a un congé de `light_fillet`."""
+    center = pin.bounding_box().center()
+    meeting = foot_corner(notch_start_x(), c.booklet_rivet_inset - c.booklet_notch_height)
+    minis = [
+        e
+        for e in pages[0].edges()
+        if e.geom_type == GeomType.CIRCLE
+        and e.radius == pytest.approx(c.light_fillet, abs=TOLERANCE)
+    ]
+    assert len(minis) == len(PAGE_FACES)
+    for mini in minis:
+        gap = hypot(
+            mini.arc_center.X - center.X - meeting.X,
+            mini.arc_center.Z - center.Z - meeting.Y,
+        )
+        assert gap < 3 * c.light_fillet
 
 
 def smiley_solids(engraving: Shape, rank: int) -> list[Solid]:

@@ -1,5 +1,7 @@
 """Le livret : une couverture en carton pliée et des pages en papier, fermées au rivet."""
 
+from math import hypot, sqrt
+
 from build123d import *
 
 from . import config as c
@@ -54,6 +56,119 @@ def notch_width() -> float:
 def spine_width() -> float:
     """Retourne la largeur de la tranche : la bande plane entre les deux quarts de tube."""
     return inner_gap() - 2 * c.bend_radius
+
+
+def extend_arc(left: float, top: float, notch_start: float, notch_bottom: float) -> None:
+    """
+    Retire de l'esquisse en cours ce qui dépasse de l'arc du coin haut gauche, prolongé.
+
+    L'arc est centré sur le rivet (l'origine) et de rayon `booklet_rivet_inset`. À gauche
+    du rivet, il part de la hauteur du rivet, tangent au bord ; à droite, il descend
+    jusqu'au bas de l'encoche, `notch_bottom`, avant `notch_start`, le début de l'encoche.
+    """
+    for west, east, low in ((left - 1, 0, 0), (0, notch_start, notch_bottom)):
+        zone = Pos((west + east) / 2, (low + top + 1) / 2) * Rectangle(
+            east - west,
+            top + 1 - low,
+            mode=Mode.PRIVATE,
+        )
+        insert(zone - Circle(c.booklet_rivet_inset, mode=Mode.PRIVATE), mode=Mode.SUBTRACT)
+
+
+def foot_corner(notch_start: float, notch_bottom: float) -> Vector:
+    """
+    Retourne l'angle entre l'arc du rivet et le congé du pied de l'onglet n° 0.
+
+    C'est l'intersection du cercle du rivet (l'origine, de rayon `booklet_rivet_inset`) et
+    de celui du congé (de rayon `fillet`), la plus à droite des deux.
+    """
+    big, small = c.booklet_rivet_inset, c.fillet
+    cx, cz = notch_start - small, notch_bottom + small
+    dist = hypot(cx, cz)
+    along = (big**2 - small**2 + dist**2) / (2 * dist)
+    half = sqrt(big**2 - along**2)
+    ux, uz = cx / dist, cz / dist
+    points = [
+        Vector(along * ux - sign * half * uz, along * uz + sign * half * ux)
+        for sign in (1, -1)
+    ]
+    return max(points, key=lambda point: point.X)
+
+
+def round_foot(notch_start: float, notch_bottom: float) -> None:
+    """
+    Ajoute à l'esquisse en cours le congé du pied de l'onglet n° 0, du côté de l'arc.
+
+    Il est de `fillet` de rayon, comme celui de l'autre côté de l'onglet : il part du côté
+    de l'onglet, à `fillet` au-dessus du bas de l'encoche. Le bas de l'encoche étant plus
+    court que ce rayon, le congé coupe l'arc du rivet au lieu de rejoindre le bas.
+    """
+    radius = c.fillet
+    corner = Pos(notch_start - radius / 2, notch_bottom + radius / 2) * Rectangle(
+        radius,
+        radius,
+        mode=Mode.PRIVATE,
+    )
+    disc = Pos(notch_start - radius, notch_bottom + radius) * Circle(
+        radius,
+        mode=Mode.PRIVATE,
+    )
+    insert(corner - disc, mode=Mode.ADD)
+
+
+def round_corners(
+    sketch: BuildSketch,
+    edges: dict[str, float],
+    slot: int | None,
+    *,
+    rounded: bool,
+) -> None:
+    """
+    Arrondit les coins de l'esquisse d'un feuillet, bordée par `edges` (left, top, etc.).
+
+    Les sommets de l'esquisse sont dans le plan : (x, z) devient (x, y). Le coin haut gauche
+    a son propre rayon, sauf s'il est `rounded` : l'arc, prolongé, touche alors le bord
+    gauche sans angle. Le bas de la couverture reste vif : il se prolonge par le pli.
+    """
+    left, top, right, bottom = (edges[k] for k in ("left", "top", "right", "bottom"))
+    notch_start = right - notch_width()
+    notch_bottom = top - c.booklet_notch_height
+    top_left = Vector(left, 0 if rounded else top)
+    vertices = sketch.vertices().filter_by(
+        lambda v: Vector(v.X, v.Y).sub(top_left).length > EPSILON,
+    )
+    if slot is None:
+        vertices = vertices.filter_by(lambda v: bottom + EPSILON < v.Y)
+    else:
+        # Le bas de la page rejoint l'arc de la découpe en le touchant : pas d'angle
+        vertices = vertices.filter_by(
+            lambda v: Vector(v).sub(Vector(0, bottom)).length > EPSILON,
+        )
+        # Le congé du pied de l'onglet n° 0 est déjà dessiné, et ne s'arrondit pas de
+        # nouveau : ni ses bouts, ni son angle avec l'arc
+        if slot == 0:
+            vertices = vertices.filter_by(
+                lambda v: (
+                    not (
+                        0 < v.X < notch_start + EPSILON
+                        and notch_bottom - EPSILON < v.Y < notch_bottom + c.fillet + EPSILON
+                    )
+                ),
+            )
+        # Les onglets sont arrondis à part : leurs coins ne dépendent pas des autres
+        tabs = vertices.filter_by(
+            lambda v: notch_bottom - EPSILON < v.Y and notch_start - EPSILON < v.X,
+        )
+        vertices = ShapeList(v for v in vertices if v not in tabs)
+        if tabs:
+            fillet(tabs, c.fillet)
+            vertices = ShapeList(sketch.vertices().sort_by_distance(v)[0] for v in vertices)
+    fillet(vertices, c.fillet)
+    if slot == 0:
+        corner = foot_corner(notch_start, notch_bottom)
+        fillet(sketch.vertices().sort_by_distance(corner)[:1], c.light_fillet)
+    if not rounded:
+        fillet(sketch.vertices().sort_by_distance(top_left)[:1], c.booklet_rivet_inset)
 
 
 def leaf(
@@ -131,33 +246,16 @@ def leaf(
                         align=(Align.MAX, Align.MAX),
                         mode=Mode.SUBTRACT,
                     )
-            # Les sommets de l'esquisse sont dans le plan : (x, z) devient (x, y). Le coin
-            # haut gauche, concentrique au rivet, a son propre rayon. Le bas de la
-            # couverture reste vif : il se prolonge par le pli
-            top_left = Vector(center_x() - x - c.booklet_size / 2, top)
-            vertices = sketch.vertices().sort_by_distance(top_left)[1:]
-            if slot is None:
-                vertices = vertices.filter_by(lambda v: bottom + EPSILON < v.Y)
-            else:
-                # Le bas de la page rejoint l'arc de la découpe en le touchant : pas d'angle
-                vertices = vertices.filter_by(
-                    lambda v: Vector(v).sub(Vector(0, bottom)).length > EPSILON,
-                )
-                # Les onglets sont arrondis à part : leurs coins ne dépendent pas des autres
-                tabs = vertices.filter_by(
-                    lambda v: (
-                        top - c.booklet_notch_height - EPSILON < v.Y
-                        and right - notch_width() - EPSILON < v.X
-                    ),
-                )
-                vertices = ShapeList(v for v in vertices if v not in tabs)
-                if tabs:
-                    fillet(tabs, c.fillet)
-                    vertices = ShapeList(
-                        sketch.vertices().sort_by_distance(v)[0] for v in vertices
-                    )
-            fillet(vertices, c.fillet)
-            fillet(sketch.vertices().sort_by_distance(top_left)[:1], c.booklet_rivet_inset)
+            # Sous l'encoche, le coin haut gauche, concentrique au rivet, se prolonge par
+            # son arc de cercle jusqu'au bas de l'encoche, au lieu de rejoindre le haut
+            # de la page par un congé
+            left = center_x() - x - c.booklet_size / 2
+            edges = {"left": left, "top": top, "right": right, "bottom": bottom}
+            if notched or slot is not None:
+                extend_arc(left, top, right - notch_width(), top - c.booklet_notch_height)
+            if slot == 0:
+                round_foot(right - notch_width(), top - c.booklet_notch_height)
+            round_corners(sketch, edges, slot, rounded=notched or slot is not None)
             Circle(c.rivet_diam / 2, mode=Mode.SUBTRACT)
         extrude(amount=thickness)
     part = builder.part
