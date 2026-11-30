@@ -39,16 +39,38 @@ def test_booklet_has_two_covers_around_the_pages(leaves: list[Shape]) -> None:
 
 
 def test_leaves_are_square_with_rounded_corners(leaves: list[Shape]) -> None:
-    """Chaque feuille est un carré de `booklet_size`, dont les 4 coins sont arrondis."""
-    corner = (1 - pi / 4) * c.fillet**2 * 4
+    """Chaque feuille est un carré de `booklet_size` aux coins arrondis, percé du rivet."""
+    corner = (1 - pi / 4) * c.fillet**2
     hole = pi * (c.rivet_diam / 2) ** 2
+    notch = c.booklet_notch_height * (c.booklet_size - c.booklet_notch_inset)
     for leaf in leaves:
         box = leaf.bounding_box()
         assert pytest.approx(c.booklet_size, abs=TOLERANCE) == box.size.X
         assert pytest.approx(c.booklet_size, abs=TOLERANCE) == box.size.Z
-        area = c.booklet_size**2 - corner - hole
+        covered = leaf in (leaves[0], leaves[-1])
+        # 4 coins arrondis : avec l'encoche, 5 convexes et 1 concave, soit 4 en tout
+        area = c.booklet_size**2 - hole - 4 * corner - (notch if covered else 0)
         volume = sum(solid.volume for solid in leaf.solids())
         assert volume / box.size.Y == pytest.approx(area, abs=0.1)
+
+
+def inside(leaf: Shape, x: float, z: float) -> bool:
+    """Retourne si la matière de la feuille contient le point (x, z), à mi-épaisseur."""
+    return leaf.solids()[0].is_inside(Vector(x, leaf.bounding_box().center().Y, z))
+
+
+def test_covers_are_notched_to_show_the_pages(leaves: list[Shape]) -> None:
+    """Les couvertures ont une encoche en haut à droite, qui laisse voir les pages."""
+    box = leaves[0].bounding_box()
+    # Au milieu de l'encoche, à égale distance de ses côtés
+    x = box.max.X - (c.booklet_size - c.booklet_notch_inset) / 2
+    z = box.max.Z - c.booklet_notch_height / 2
+    for leaf in leaves:
+        assert inside(leaf, x, z) == (leaf not in (leaves[0], leaves[-1]))
+    # L'encoche s'arrête à `booklet_notch_inset` du bord gauche, et à sa hauteur du haut
+    for cover in (leaves[0], leaves[-1]):
+        assert inside(cover, box.min.X + c.booklet_notch_inset / 2, box.max.Z - 1)
+        assert inside(cover, x, box.max.Z - c.booklet_notch_height - 1)
 
 
 def test_leaves_are_stacked_without_gap(leaves: list[Shape]) -> None:

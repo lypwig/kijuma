@@ -28,9 +28,19 @@ def rivet_position() -> tuple[float, float]:
     return center_x() - corner, center_z() + corner
 
 
-def leaf(label: str, color: tuple[float, ...], depth: float, thickness: float) -> Part:
+def leaf(
+    label: str,
+    color: tuple[float, ...],
+    depth: float,
+    thickness: float,
+    *,
+    notched: bool = False,
+) -> Part:
     """
     Construit une feuille carrée aux coins arrondis, percée pour le rivet.
+
+    Avec `notched`, une encoche rectangulaire coupe son coin haut droit, sur toute sa
+    largeur sauf `booklet_notch_inset`, et laisse voir les pages sous la couverture.
 
     `depth` est la distance de sa face arrière au plan XZ, vers l'avant (-Y). La feuille
     est dessinée autour de l'axe du rivet, qui est l'origine de son repère, puis placée
@@ -42,6 +52,20 @@ def leaf(label: str, color: tuple[float, ...], depth: float, thickness: float) -
         with BuildSketch(Plane.XZ) as sketch:
             with Locations((center_x() - x, center_z() - z)):
                 Rectangle(c.booklet_size, c.booklet_size)
+            if notched:
+                # L'encoche déborde de la feuille, pour ne laisser aucune arête au bord
+                top, right = (
+                    center_z() - z + c.booklet_size / 2,
+                    center_x() - x + c.booklet_size / 2,
+                )
+                over = 1
+                with Locations((right + over, top + over)):
+                    Rectangle(
+                        c.booklet_size - c.booklet_notch_inset + over,
+                        c.booklet_notch_height + over,
+                        align=(Align.MAX, Align.MAX),
+                        mode=Mode.SUBTRACT,
+                    )
             fillet(sketch.vertices(), c.fillet)
             Circle(c.rivet_diam / 2, mode=Mode.SUBTRACT)
         extrude(amount=thickness)
@@ -57,21 +81,21 @@ def booklet() -> Compound:
     Construit le livret, à droite du socle, aligné sur lui par le bas et par le dos.
 
     Son dos est dans le plan du dos du socle, son bas à la hauteur du bas du socle, et son
-    bord gauche à `booklet_distance` du bord droit du socle. Les couvertures encadrent les
-    pages, une par cadran et du même nom, et le rivet est dans le coin haut gauche, tête
-    avant contre la couverture avant.
+    bord gauche à `booklet_distance` du bord droit du socle. Les couvertures, encochées en
+    haut à droite, encadrent les pages, une par cadran et du même nom. Le rivet est dans le
+    coin haut gauche, tête avant contre la couverture avant.
     """
     # Le plan XZ a sa normale vers -Y : l'avant est à une profondeur positive
     depth = -u.base_back
     cover, cover_color = c.booklet_cover
     sheets = [
-        (f"{cover} arrière", cover_color, c.cardboard_thickness),
-        *((label, color, c.paper_thickness) for label, color in c.dials),
-        (f"{cover} avant", cover_color, c.cardboard_thickness),
+        (f"{cover} arrière", cover_color, c.cardboard_thickness, True),
+        *((label, color, c.paper_thickness, False) for label, color in c.dials),
+        (f"{cover} avant", cover_color, c.cardboard_thickness, True),
     ]
     leaves = []
-    for label, color, thickness in sheets:
-        leaves.append(leaf(label, color, depth, thickness))
+    for label, color, thickness, notched in sheets:
+        leaves.append(leaf(label, color, depth, thickness, notched=notched))
         depth += thickness
 
     # La tête arrière est derrière la couverture arrière, la tête avant devant l'autre
