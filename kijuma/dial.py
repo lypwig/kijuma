@@ -181,8 +181,10 @@ def rounded_corners(
     slot_ends: tuple[float, ...],
 ) -> list[Vertex]:
     """Retourne les sommets à arrondir : disque central, coins extérieurs et onglet."""
-    # Pas d'arrondis sur les bouts de la fente
+    # Pas d'arrondis sur les bouts de la fente, ni à gauche du disque, où le bord plat le
+    # rejoint
     slot = [p for a in slot_ends for p in u.polar_vertices(vertices, a, u.slot_radii)]
+    slot += u.polar_vertices(vertices, 180, (u.disc_radius,))
     center = [p for p in vertices if hypot(p.X, p.Y) < u.disc_radius + 1]
     tab_radii = u.dial_radius, u.dial_radius - c.dial_tab_height
     tab_end = u.polar_vertices(vertices, tab_angle - 180, tab_radii)

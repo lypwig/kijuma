@@ -175,3 +175,13 @@ def test_corner_next_to_the_pawl_is_rounded(index: int) -> None:
         if 0 < start - angle < u.notch_step and hypot(center.X, center.Z) < u.slot_radii[1]:
             arcs.append(e)
     assert len(arcs) == 1
+
+
+@pytest.mark.parametrize("index", range(len(c.dials)))
+def test_corner_left_of_the_disc_is_sharp(index: int) -> None:
+    """Le coin à gauche du disque, où le bord plat le rejoint, n'est pas arrondi."""
+    extra = (len(c.dials) - 1 - index) * c.cardboard_thickness
+    part = dial(index * c.dial_tab_step, index * c.dial_slot_step, extra)
+    corner = Vector(-u.disc_radius, 0, 0)
+    near = [v for v in part.vertices() if hypot(v.X - corner.X, v.Z) < TOLERANCE]
+    assert near
