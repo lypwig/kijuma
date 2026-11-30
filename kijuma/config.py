@@ -12,6 +12,9 @@ viewer_theme = "dark"  # thème du viewer : "light", "dark" ou "browser"
 # --- Animation ---
 animated_votes = (5, 5, 5, 5, 5)  # participants par mention, de la 1re à la dernière
 animated_dial_duration = 2  # durée de chaque déplacement des cadrans
+animated_step_pause = 0.5  # pause entre deux étapes de l'animation
+animated_final_pause = 2  # pause en position finale, avant le retour des cadrans
+animated_reset_duration = 3  # durée du retour des cadrans en position initiale
 animated_page_angle = -90  # course des feuillets du livret, en ° (négatif : vers la gauche)
 
 # --- Plis ---
