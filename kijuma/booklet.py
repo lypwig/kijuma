@@ -1,4 +1,4 @@
-"""Le livret : deux couvertures en carton et des pages en papier, fermés par un rivet."""
+"""Le livret : une couverture en carton pliée et des pages en papier, fermées au rivet."""
 
 from build123d import *
 
@@ -6,9 +6,11 @@ from . import config as c
 from . import utils as u
 from .rivet import rivet
 
+EPSILON = 1e-3  # mm, pour reconnaître un sommet de l'esquisse
+
 
 def stack_thickness() -> float:
-    """Retourne l'épaisseur du livret fermé : les deux couvertures et les pages."""
+    """Retourne l'épaisseur du livret fermé : les deux volets et les pages."""
     return 2 * c.cardboard_thickness + len(c.dials) * c.paper_thickness
 
 
@@ -28,38 +30,54 @@ def rivet_position() -> tuple[float, float]:
     return center_x() - corner, center_z() + corner
 
 
+def pages_thickness() -> float:
+    """Retourne l'épaisseur de la pile de pages."""
+    return len(c.dials) * c.paper_thickness
+
+
+def fold_height() -> float:
+    """Retourne la hauteur où les volets quittent la pliure, au-dessus du bas du livret."""
+    return center_z() - c.booklet_size / 2 + c.cardboard_thickness + c.bend_radius
+
+
+def spine_width() -> float:
+    """Retourne la largeur de la tranche : le plat de la pliure, entre ses deux plis."""
+    return pages_thickness() - 2 * c.bend_radius
+
+
 def leaf(
     label: str,
     color: tuple[float, ...],
     depth: float,
     thickness: float,
     *,
-    notched: bool = False,
+    cover: bool = False,
 ) -> Part:
     """
-    Construit une feuille carrée aux coins arrondis, percée pour le rivet.
+    Construit une feuille aux coins arrondis, percée pour le rivet.
 
     Le coin haut gauche, autour du rivet, est arrondi de `booklet_rivet_inset`.
 
-    Avec `notched`, une encoche rectangulaire coupe son coin haut droit, sur toute sa
-    largeur sauf `booklet_notch_inset`, et laisse voir les pages sous la couverture.
+    Une feuille de `cover` est un volet de la couverture : son bas, qui se prolonge par la
+    pliure, est droit et à la hauteur de son axe, et une encoche rectangulaire coupe son
+    coin haut droit, sur toute sa largeur sauf `booklet_notch_inset`. Une page, elle, est
+    aussi haute que le volet et repose sur la pliure, qu'elle touche sans la traverser.
 
     `depth` est la distance de sa face arrière au plan XZ, vers l'avant (-Y). La feuille
     est dessinée autour de l'axe du rivet, qui est l'origine de son repère, puis placée
     sur le livret : l'animer tourne donc autour du rivet.
     """
     x, z = rivet_position()
+    top = center_z() - z + c.booklet_size / 2
+    bottom = fold_height() - z
+    right = center_x() - x + c.booklet_size / 2
     with BuildPart() as builder:
         # Le plan XZ a sa normale vers -Y : l'extrusion va de la face arrière vers l'avant
         with BuildSketch(Plane.XZ) as sketch:
-            with Locations((center_x() - x, center_z() - z)):
-                Rectangle(c.booklet_size, c.booklet_size)
-            if notched:
+            with Locations((center_x() - x, (top + bottom) / 2)):
+                Rectangle(c.booklet_size, top - bottom)
+            if cover:
                 # L'encoche déborde de la feuille, pour ne laisser aucune arête au bord
-                top, right = (
-                    center_z() - z + c.booklet_size / 2,
-                    center_x() - x + c.booklet_size / 2,
-                )
                 over = 1
                 with Locations((right + over, top + over)):
                     Rectangle(
@@ -68,14 +86,14 @@ def leaf(
                         align=(Align.MAX, Align.MAX),
                         mode=Mode.SUBTRACT,
                     )
-            # Le coin haut gauche, concentrique au rivet, a son propre rayon. Les sommets
-            # de l'esquisse sont dans le plan : (x, z) devient (x, y).
-            top_left = Vector(
-                center_x() - x - c.booklet_size / 2,
-                center_z() - z + c.booklet_size / 2,
-            )
-            vertices = sketch.vertices().sort_by_distance(top_left)
-            fillet(vertices[1:], c.fillet)
+            # Les sommets de l'esquisse sont dans le plan : (x, z) devient (x, y). Le coin
+            # haut gauche, concentrique au rivet, a son propre rayon. Le bas d'un volet
+            # reste vif : il se prolonge par la pliure
+            top_left = Vector(center_x() - x - c.booklet_size / 2, top)
+            vertices = sketch.vertices().sort_by_distance(top_left)[1:]
+            if cover:
+                vertices = vertices.filter_by(lambda v: bottom + EPSILON < v.Y)
+            fillet(vertices, c.fillet)
             fillet(sketch.vertices().sort_by_distance(top_left)[:1], c.booklet_rivet_inset)
             Circle(c.rivet_diam / 2, mode=Mode.SUBTRACT)
         extrude(amount=thickness)
@@ -86,27 +104,71 @@ def leaf(
     return part
 
 
+def fold() -> Part:
+    """
+    Construit la pliure de la couverture, qui relie ses deux volets par le bas.
+
+    Comme le socle, la tôle est pliée à `bend_radius` de rayon intérieur : un quart de
+    tube à chaque volet, reliés par la tranche, une bande plane sous les pages. Elle est
+    aussi large que le livret.
+    """
+    thickness, radius = c.cardboard_thickness, c.bend_radius
+    inner = u.base_back - thickness  # face intérieure du volet arrière
+    behind, front = inner - radius, inner - pages_thickness() + radius  # axes des plis
+    bottom = fold_height() - radius - thickness  # bas du livret
+    with BuildPart() as builder:
+        # Le plan YZ a sa normale vers +X, et ses axes (Y, Z) dans cet ordre
+        plane = Plane.YZ.offset(center_x() - c.booklet_size / 2)
+        reach = radius + thickness
+        for axis, align in ((behind, Align.MIN), (front, Align.MAX)):
+            with BuildSketch(plane), Locations((axis, fold_height())):
+                Circle(reach)
+                Circle(radius, mode=Mode.SUBTRACT)
+                # Le quart de tube du côté du volet, sous l'axe du pli
+                Rectangle(
+                    2 * reach, 2 * reach, align=(align, Align.MAX), mode=Mode.INTERSECT,
+                )
+            extrude(amount=c.booklet_size)
+        with BuildSketch(plane), Locations(((behind + front) / 2, bottom + thickness / 2)):
+            Rectangle(spine_width(), thickness)
+        extrude(amount=c.booklet_size)
+    return builder.part
+
+
+def cover() -> Part:
+    """Construit la couverture, d'une pièce : deux volets reliés par la pliure du bas."""
+    cover_label, color = c.booklet_cover
+    thickness = c.cardboard_thickness
+    depth = -u.base_back
+    front_depth = depth + stack_thickness() - thickness
+    flaps = [
+        leaf(cover_label, color, d, thickness, cover=True) for d in (depth, front_depth)
+    ]
+    with BuildPart() as builder:
+        for piece in (*flaps, fold()):
+            insert(piece)
+    part = builder.part
+    part.label = cover_label
+    part.color = Color(*color)
+    return part
+
+
 def booklet() -> Compound:
     """
     Construit le livret, à droite du socle, aligné sur lui par le bas et par le dos.
 
     Son dos est dans le plan du dos du socle, son bas à la hauteur du bas du socle, et son
-    bord gauche à `booklet_distance` du bord droit du socle. Les couvertures, encochées en
-    haut à droite, encadrent les pages, une par cadran et du même nom. Le rivet est dans le
-    coin haut gauche, tête avant contre la couverture avant.
+    bord gauche à `booklet_distance` du bord droit du socle. Sa couverture, encochée en
+    haut à droite et pliée en bas, enferme les pages, une par cadran et du même nom. Le
+    rivet est dans le coin haut gauche, tête avant contre le volet avant.
     """
     # Le plan XZ a sa normale vers -Y : l'avant est à une profondeur positive
-    depth = -u.base_back
-    cover, cover_color = c.booklet_cover
-    sheets = [
-        (f"{cover} arrière", cover_color, c.cardboard_thickness, True),
-        *((label, color, c.paper_thickness, False) for label, color in c.dials),
-        (f"{cover} avant", cover_color, c.cardboard_thickness, True),
-    ]
-    leaves = []
-    for label, color, thickness, notched in sheets:
-        leaves.append(leaf(label, color, depth, thickness, notched=notched))
-        depth += thickness
+    depth = -u.base_back + c.cardboard_thickness
+    pages = []
+    for label, color in c.dials:
+        pages.append(leaf(label, color, depth, c.paper_thickness))
+        depth += c.paper_thickness
+    depth += c.cardboard_thickness
 
     # La tête arrière est derrière la couverture arrière, la tête avant devant l'autre
     x, z = rivet_position()
@@ -114,4 +176,4 @@ def booklet() -> Compound:
     pin.label = c.booklet_rivet[0]
     pin.color = Color(*c.booklet_rivet[1])
     pin.locate(Location((x, -depth, z), (90, 0, 0)))
-    return Compound(label=c.booklet_group_label, children=[*leaves, pin])
+    return Compound(label=c.booklet_group_label, children=[cover(), *pages, pin])
