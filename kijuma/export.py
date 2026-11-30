@@ -10,6 +10,7 @@ from build123d.topology.shape_core import Shape
 
 from . import config as c
 from .base import base_sheet
+from .booklet import bend_length, flat_cover, flat_face, leaf, spine_width
 from .card import card_digits, card_outline, card_ticks
 from .dial import dial_sheet
 from .label import label_outline, label_text
@@ -72,8 +73,33 @@ def flat_piece(label: str, sheet: BuildSheet) -> Piece:
     )
 
 
+def cover_piece() -> Piece:
+    """
+    Retourne le patron de la couverture du livret : une bande d'une pièce, pliée deux fois.
+
+    Les côtés sont reliés par la tranche, entre deux plis. Les trous du rivet sont à
+    découper, et les smileys de la couverture avant à graver.
+    """
+    outline, smileys = flat_cover()
+    box = outline.bounding_box()
+    # Les plis sont tracés à mi-longueur des bandes qui relient les côtés à la tranche
+    bend, spine = bend_length(), spine_width()
+    folds = [
+        Edge.make_line((box.min.X, y, 0), (box.max.X, y, 0))
+        for y in (-bend / 2, -bend - spine - bend / 2)
+    ]
+    shift = Location((-box.min.X, -box.min.Y, 0))
+    return Piece(
+        c.booklet_cover_group_label,
+        outline.moved(shift),
+        [wire.moved(shift) for wire in (outline.outer_wire(), *outline.inner_wires())],
+        [fold.moved(shift) for fold in folds],
+        [face.outer_wire().moved(shift) for face in smileys],
+    )
+
+
 def flat_pieces() -> list[Piece]:
-    """Retourne les patrons du présentoir et des cadrans."""
+    """Retourne les patrons du présentoir, des cadrans et de la couverture du livret."""
     logger.info("Construction de %s", c.base_group_label)
     _, sheet = base_sheet()
     pieces = [flat_piece(c.base_group_label, sheet)]
@@ -82,7 +108,8 @@ def flat_pieces() -> list[Piece]:
         logger.info("Construction de %s", label)
         _, sheet = dial_sheet(i * c.dial_tab_step, i * c.dial_slot_step, extra)
         pieces.append(flat_piece(label, sheet))
-    return pieces
+    logger.info("Construction de %s", c.booklet_cover_group_label)
+    return [*pieces, cover_piece()]
 
 
 def add_layer(svg: ExportSVG, name: str, line: tuple[float, str, str]) -> None:
@@ -121,7 +148,7 @@ def paper_piece(outline: Face, label: str, engravings: list[Wire] | None = None)
     return Piece(
         label,
         outline.moved(shift),
-        [outline.outer_wire().moved(shift)],
+        [wire.moved(shift) for wire in (outline.outer_wire(), *outline.inner_wires())],
         [],
         [wire.moved(shift) for wire in engravings or []],
     )
@@ -162,7 +189,7 @@ def paper_pieces(
     cards: list[int] | None = None,
 ) -> list[Piece]:
     """
-    Retourne les patrons d'un libellé par proposition et d'une jauge par effectif.
+    Retourne les patrons des libellés (un par proposition), jauges (un par effectif), pages.
 
     Sans `proposals`, il n'y a qu'un libellé, avec le texte de `proposal_text_content`. Sans
     `cards`, il n'y a qu'une jauge, avec `participants_amount` participants.
@@ -181,6 +208,10 @@ def paper_pieces(
         with patch.object(c, "participants_amount", count):
             engravings = card_ticks() + card_digits()
             pieces.append(paper_piece(card_outline(), f"{c.card[0]} {count}", engravings))
+    # Les pages du livret, une par cadran, sont découpées avec leur trou de rivet
+    for i, (label, _) in enumerate(c.dials):
+        page = flat_face(leaf(0, c.paper_thickness, slot=i))
+        pieces.append(paper_piece(page, f"{c.booklet_pages_group_label} {label}"))
     return pieces
 
 

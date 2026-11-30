@@ -1,6 +1,7 @@
 """Le livret : une couverture en carton pliée et des pages en papier, fermées au rivet."""
 
-from math import hypot, sqrt
+from math import hypot, pi, sqrt
+from typing import cast
 
 from build123d import *
 
@@ -314,8 +315,8 @@ def cover() -> Part:
     return part
 
 
-def smileys() -> Part:
-    """Construit les smileys gravés sur la couverture avant, sous chaque onglet."""
+def smiley_outlines() -> list[Face]:
+    """Retourne les faces des smileys de la couverture avant, dans le plan (X, Z)."""
     count = len(c.dials)
     width = notch_width() / count
     start = center_x() + c.booklet_size / 2 - notch_width()
@@ -324,6 +325,54 @@ def smileys() -> Part:
     for rank in range(count):
         center = start + (rank + 0.5) * width, top - c.booklet_smiley_size / 2
         faces += smiley_faces(center, mood(rank, count), c.booklet_smiley_size)
+    return faces
+
+
+def flat_face(part: Part) -> Face:
+    """Retourne une face d'un feuillet, à plat dans le plan XY : (X, Z) devient (x, y)."""
+    face = part.faces().filter_by(Plane.XZ)[0]
+    local = cast("Face", Plane.XZ.to_local_coords(face))
+    return local.moved(Location((0, 0, -local.center().Z)))
+
+
+def bend_length() -> float:
+    """Retourne la longueur dépliée d'un pli, à mi-épaisseur (fibre neutre)."""
+    return pi / 2 * (c.bend_radius + c.cardboard_thickness / 2)
+
+
+def flat_cover() -> tuple[Face, list[Face]]:
+    """
+    Déplie la couverture en une bande : retourne son contour et ses smileys à plat.
+
+    Le côté arrière est en haut, avec le bas à y = 0. Viennent ensuite le pli, la tranche,
+    le pli, et le côté avant, retourné : il se prolonge vers le bas, comme à l'ouverture.
+    L'abscisse est celle du livret, vu de dessus du côté arrière.
+    """
+    bend, spine = bend_length(), spine_width()
+    total = 2 * bend + spine  # des bas des côtés, de l'un à l'autre
+    thickness = c.cardboard_thickness
+    shift = Location((0, -fold_height(), 0))
+    back = flat_face(leaf(0, thickness)).moved(shift)
+    front = flat_face(leaf(0, thickness, notched=True)).moved(shift)
+    # Le côté avant est retourné autour du bas du livret, puis descendu au bout de la bande
+    down = Location((0, -total, 0))
+    front = front.mirror(Plane.XZ).moved(down)
+    faces = [back]
+    for start, length in ((0, bend), (bend, spine), (bend + spine, bend)):
+        # Les faces se soudent si elles ont la même orientation, celle des feuillets (-Z)
+        plane = Plane((center_x(), -start - length / 2, 0), (1, 0, 0), (0, 0, -1))
+        faces.append(Face.make_rect(c.booklet_size, length, plane))
+    faces.append(front)
+    outline = faces[0]
+    for face in faces[1:]:
+        outline = outline.fuse(face).clean().face()
+    smileys = [face.moved(shift).mirror(Plane.XZ).moved(down) for face in smiley_outlines()]
+    return outline, smileys
+
+
+def smileys() -> Part:
+    """Construit les smileys gravés sur la couverture avant, sous chaque onglet."""
+    faces = smiley_outlines()
     # Le plan XZ a sa normale vers -Y : la gravure ressort de la face avant, vers l'avant
     front = u.base_back - stack_thickness()
     part = u.engrave(faces, Plane.XZ.offset(-front), c.cardboard_thickness / 10)

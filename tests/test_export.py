@@ -8,9 +8,11 @@ import pytest
 from build123d import *
 
 from kijuma import config as c
+from kijuma.booklet import bend_length, leaf, spine_width
 from kijuma.dial import dial_sheet
 from kijuma.export import (
     PAPER_FILE,
+    cover_piece,
     export_svg,
     flat_piece,
     flat_pieces,
@@ -21,7 +23,7 @@ from kijuma.export import (
     parse_size,
     sheet_path,
 )
-from kijuma.nest import Placement, nest
+from kijuma.nest import Piece, Placement, nest
 
 ROTATION_STEP = 90  # pas grossier, pour que le test reste rapide
 
@@ -39,9 +41,10 @@ def placed_outlines(placements: list[Placement]) -> list[Face]:
 
 
 def test_every_piece_is_placed(placements: list[Placement]) -> None:
-    """Le présentoir et chaque cadran ont un patron sur la feuille."""
+    """Le présentoir, la couverture du livret et chaque cadran ont un patron."""
     labels = sorted(p.piece.label for p in placements)
-    assert labels == sorted([c.base_group_label, *(label for label, _ in c.dials)])
+    expected = [c.base_group_label, c.booklet_cover_group_label]
+    assert labels == sorted([*expected, *(label for label, _ in c.dials)])
 
 
 def test_pieces_stay_apart(placements: list[Placement]) -> None:
@@ -83,13 +86,18 @@ def test_pawl_sides_are_cut() -> None:
     assert cut > contour + c.dial_pawl_fold
 
 
+def cut_count(pieces: list[Piece]) -> int:
+    """Retourne le nombre de traits de découpe : contours et trous des pièces."""
+    return sum(len(piece.cuts) for piece in pieces)
+
+
 def test_paper_svg_has_cuts_and_text(tmp_path: Path) -> None:
-    """Le SVG du papier a un contour à découper par pièce, et le texte du libellé."""
+    """Le SVG du papier a ses contours et trous à découper, et le texte du libellé."""
     path = tmp_path / "papier.svg"
     main([str(tmp_path), "--paper"])
     root = ET.parse(path).getroot()  # noqa: S314
     layers = {g.get("id"): list(g) for g in root.iter("{http://www.w3.org/2000/svg}g")}
-    assert len(layers["Decoupe"]) == len(paper_pieces())
+    assert len(layers["Decoupe"]) == cut_count(paper_pieces())
     assert layers["Gravure"]
 
 
@@ -126,7 +134,7 @@ def test_main_proposals_option_overrides_the_default_label(tmp_path: Path) -> No
     main([str(tmp_path), "--paper", "--proposals", "A,B,C"])
     root = ET.parse(tmp_path / PAPER_FILE).getroot()  # noqa: S314
     layers = {g.get("id"): list(g) for g in root.iter("{http://www.w3.org/2000/svg}g")}
-    assert len(layers["Decoupe"]) == len(paper_pieces(["A", "B", "C"]))
+    assert len(layers["Decoupe"]) == cut_count(paper_pieces(["A", "B", "C"]))
 
 
 def test_parse_participants_like_a_print_range() -> None:
@@ -147,7 +155,7 @@ def test_paper_has_a_card_per_participant_count() -> None:
     """Chaque nombre de participants a sa jauge, et la valeur par défaut est conservée."""
     before = c.participants_amount
     pieces = paper_pieces(cards=[8, 20])
-    assert [p.label for p in pieces[1:]] == [f"{c.card[0]} 8", f"{c.card[0]} 20"]
+    assert [p.label for p in pieces[1:3]] == [f"{c.card[0]} 8", f"{c.card[0]} 20"]
     # Plus il y a de participants, plus il y a de traits gravés
     assert len(pieces[2].engravings) > len(pieces[1].engravings)
     assert c.participants_amount == before
@@ -158,7 +166,7 @@ def test_main_cards_option_adds_cards(tmp_path: Path) -> None:
     main([str(tmp_path), "--paper", "--cards", "5,8-9"])
     root = ET.parse(tmp_path / PAPER_FILE).getroot()  # noqa: S314
     layers = {g.get("id"): list(g) for g in root.iter("{http://www.w3.org/2000/svg}g")}
-    assert len(layers["Decoupe"]) == len(paper_pieces(cards=[5, 8, 9]))
+    assert len(layers["Decoupe"]) == cut_count(paper_pieces(cards=[5, 8, 9]))
 
 
 def test_main_cards_option_rejects_a_bad_range(tmp_path: Path) -> None:
@@ -183,7 +191,8 @@ def test_main_writes_one_file_per_sheet(
     monkeypatch.setattr(c, "export_paper_sheet_size", (160, 80))
     main([str(tmp_path), "--paper", "--cards", "5,8"])
     names = sorted(f.name for f in tmp_path.iterdir())
-    assert names == ["papier-1.svg", "papier-2.svg", "papier-3.svg"]
+    assert len(names) > 1
+    assert names == [f"papier-{i}.svg" for i in range(1, len(names) + 1)]
 
 
 def test_parse_size_reads_length_and_width() -> None:
@@ -203,10 +212,51 @@ def test_parse_size_rejects_invalid_text(text: str) -> None:
 def test_main_paper_size_option_overrides_the_sheet(tmp_path: Path) -> None:
     """Avec `--paper-size`, la feuille de papier a cette taille, pas celle de la config."""
     main([str(tmp_path), "--paper", "--paper-size", "160x80", "--cards", "5,8"])
-    assert len(list(tmp_path.iterdir())) == 3  # noqa: PLR2004
+    small = len(list(tmp_path.iterdir()))
+    main([str(tmp_path / "grande"), "--paper", "--cards", "5,8"])
+    assert small > len(list((tmp_path / "grande").iterdir()))
 
 
 def test_main_size_option_rejects_a_bad_size(tmp_path: Path) -> None:
     """Une taille invalide fait échouer la commande avec une erreur d'usage."""
     with pytest.raises(SystemExit):
         main([str(tmp_path), "--paper", "--paper-size", "grande"])
+
+
+def test_cover_is_one_strip_with_two_folds() -> None:
+    """La couverture à plat est une bande : deux côtés, une tranche, deux plis."""
+    piece = cover_piece()
+    box = piece.outline.bounding_box()
+    flap = c.booklet_size - c.cardboard_thickness - c.bend_radius
+    assert pytest.approx(c.booklet_size) == box.size.X
+    assert pytest.approx(2 * flap + 2 * bend_length() + spine_width()) == box.size.Y
+    assert len(piece.folds) == 2  # noqa: PLR2004
+    # Chaque pli est sur toute la largeur, au milieu d'un pli de la couverture
+    for fold in piece.folds:
+        assert fold.length == pytest.approx(c.booklet_size)
+    first, second = sorted(piece.folds, key=lambda f: -f.center().Y)
+    gap = first.center().Y - second.center().Y
+    assert gap == pytest.approx(bend_length() + spine_width())
+    # Les deux trous de rivet sont à découper, et les smileys à graver
+    assert len(piece.cuts) == 3  # noqa: PLR2004
+    assert len(piece.engravings) == 3 * len(c.dials)
+
+
+def test_cover_area_is_the_one_of_the_cover() -> None:
+    """La bande a l'aire des deux côtés, plus celle des plis et de la tranche."""
+    area = cover_piece().outline.area
+    flaps = (
+        leaf(0, 1).faces().sort_by(Axis.Y)[0].area
+        + leaf(0, 1, notched=True).faces().sort_by(Axis.Y)[0].area
+    )
+    assert area == pytest.approx(
+        flaps + c.booklet_size * (2 * bend_length() + spine_width()),
+    )
+
+
+def test_paper_pieces_have_the_booklet_pages() -> None:
+    """Les pages du livret, une par cadran, ont leur patron sur le papier."""
+    pages = [p for p in paper_pieces() if p.label.startswith(c.booklet_pages_group_label)]
+    assert [p.label.split(" ", 1)[1] for p in pages] == [label for label, _ in c.dials]
+    for page in pages:
+        assert len(page.cuts) == 2  # le contour et le trou du rivet  # noqa: PLR2004
