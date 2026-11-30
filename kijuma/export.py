@@ -15,7 +15,7 @@ from . import config as c
 from .base import base_sheet
 from .booklet import bend_length, flat_cover, flat_face, leaf, spine_width
 from .card import card_digits, card_outline, card_ticks
-from .dial import dial_sheet, smiley_outlines
+from .dial import dial_sheet, engraving_outlines
 from .label import label_outline, label_text
 from .nest import Piece, Placement, nest
 
@@ -158,7 +158,7 @@ def flat_pieces(booklets: int | None = None) -> list[Piece]:
         extra = (len(c.dials) - 1 - i) * c.cardboard_thickness
         logger.info("Construction de %s", label)
         _, sheet = dial_sheet(i * c.dial_tab_step, i * c.dial_slot_step, extra)
-        pieces.append(flat_piece(label, sheet, smiley_outlines(i)))
+        pieces.append(flat_piece(label, sheet, engraving_outlines(i)))
     logger.info("Construction de %s", c.booklet_cover_group_label)
     return [*pieces, *(copies(cover_piece(), amount) if amount else [])]
 

@@ -1,7 +1,7 @@
-"""Vérifie les smileys gravés sur les onglets des cadrans, la bouche vers le rivet."""
+"""Vérifie la gravure des cadrans : smiley, bouche vers le rivet, et arc de la base."""
 
 from itertools import combinations
-from math import atan2, degrees, hypot
+from math import asin, atan2, degrees, hypot
 
 import pytest
 from build123d import *
@@ -9,7 +9,7 @@ from build123d import *
 from kijuma import config as c
 from kijuma import utils as u
 from kijuma.assembly import merit_profile
-from kijuma.dial import smileys
+from kijuma.dial import engraving, engraving_outlines
 
 TOLERANCE = 1e-3
 VOLUME_TOLERANCE = 1e-3  # mm³
@@ -22,28 +22,40 @@ def tab_angle(rank: int) -> float:
     return 180 + (rank + 0.5) * c.dial_tab_step
 
 
-def polar_of(shape: Solid | Part) -> tuple[float, float]:
+def polar_of(shape: Solid | Compound) -> tuple[float, float]:
     """Retourne le rayon et l'angle (en °) du centre de la forme, dans le plan XZ."""
     center = shape.center()
     return hypot(center.X, center.Z), degrees(atan2(center.Z, center.X)) % 360
 
 
+def arc_and_smiley(rank: int) -> tuple[Solid, list[Solid]]:
+    """Retourne l'arc, le plus large des solides, et ceux du smiley du cadran n° `rank`."""
+    solids = sorted(engraving(rank).solids(), key=lambda s: s.bounding_box().size.X)
+    return solids[-1], solids[:-1]
+
+
+def smiley_solids(rank: int) -> list[Solid]:
+    """Retourne les solides du smiley du cadran n° `rank` : deux yeux et la bouche."""
+    return arc_and_smiley(rank)[1]
+
+
 def mouth_and_eyes(rank: int) -> tuple[Solid, list[Solid]]:
-    """Retourne la bouche, le plus large des solides, et les yeux du smiley n° `rank`."""
-    solids = sorted(smileys(rank).solids(), key=lambda s: s.bounding_box().size.X)
+    """Retourne la bouche, le plus large des solides du smiley, et ses yeux."""
+    solids = sorted(smiley_solids(rank), key=lambda s: s.bounding_box().size.X)
     return solids[-1], solids[:-1]
 
 
 @pytest.mark.parametrize("rank", range(len(c.dials)))
-def test_smiley_has_two_eyes_and_a_mouth(rank: int) -> None:
-    """Chaque smiley est fait de 2 yeux et d'une bouche."""
-    assert len(smileys(rank).solids()) == EYES_AND_MOUTH
+def test_engraving_has_a_smiley_and_an_arc(rank: int) -> None:
+    """La gravure est faite d'un smiley, de 2 yeux et d'une bouche, et d'un arc."""
+    assert len(engraving(rank).solids()) == EYES_AND_MOUTH + 1
+    assert len(engraving_outlines(rank)) == EYES_AND_MOUTH + 1
 
 
 @pytest.mark.parametrize("rank", range(len(c.dials)))
 def test_smiley_is_inside_the_visible_tab(rank: int) -> None:
     """Le smiley est sur l'onglet : entre ses rayons, et dans le pas angulaire visible."""
-    box_points = [(v.X, v.Z) for v in smileys(rank).vertices()]
+    box_points = [(v.X, v.Z) for s in smiley_solids(rank) for v in s.vertices()]
     radii = [hypot(x, z) for x, z in box_points]
     angles = [degrees(atan2(z, x)) % 360 for x, z in box_points]
     assert TAB_RADII[0] < min(radii)
@@ -51,7 +63,7 @@ def test_smiley_is_inside_the_visible_tab(rank: int) -> None:
     assert 180 + rank * c.dial_tab_step < min(angles)
     assert max(angles) < 180 + (rank + 1) * c.dial_tab_step
     # Centré sur le pas, au rayon médian de l'onglet, à l'épaisseur des traits près
-    _, angle = polar_of(smileys(rank))
+    _, angle = polar_of(Compound(smiley_solids(rank)))
     assert pytest.approx(tab_angle(rank), abs=0.5) == angle
 
 
@@ -87,40 +99,61 @@ def test_smiley_moods_go_from_big_smile_to_big_frown() -> None:
     assert bends[0] > 0 > bends[-1]
 
 
+@pytest.mark.parametrize("rank", range(len(c.dials)))
+def test_arc_is_centered_on_the_rivet_at_the_base_of_the_tabs(rank: int) -> None:
+    """L'arc est un trait centré sur le rivet, au rayon de la base des onglets."""
+    arc, _ = arc_and_smiley(rank)
+    base = u.dial_radius - c.dial_tab_height
+    radii = [hypot(v.X, v.Z) for v in arc.vertices()]
+    assert pytest.approx(base, abs=c.line_width) == sum(radii) / len(radii)
+    assert max(radii) - min(radii) <= c.line_width + TOLERANCE
+    # Il va du pied arrondi de l'onglet, avant son bord, au bout du cadran, à 360°
+    foot = degrees(asin(c.fillet / (base + c.fillet))) if rank else 0
+    angles = [(degrees(atan2(v.Z, v.X)) - 180) % 360 for v in arc.vertices()]
+    assert pytest.approx(rank * c.dial_tab_step - foot, abs=0.1) == min(angles)
+    assert max(angles) > 179  # noqa: PLR2004
+
+
 def test_smileys_follow_their_dial_and_rest_on_its_front_face() -> None:
-    """Chaque smiley est dans le groupe de son cadran, en relief sur sa face avant."""
+    """Chaque gravure est dans le groupe de son cadran, en relief sur sa face avant."""
     group = next(p for p in merit_profile().children if p.label == c.dials_group_label)
     assert [g.label for g in group.children] == [label for label, _ in c.dials]
     for dial_group in group.children:
-        dial_part, engraving = dial_group.children
+        dial_part, engraved = dial_group.children
         assert dial_part.label == c.dial_cardboard_label
-        assert engraving.label == c.dial_smileys[0]
+        assert engraved.label == c.dial_engraving[0]
         # Le cadran n° i est à la profondeur du pivot n° (nombre de cadrans - i)
         rank = [label for label, _ in c.dials].index(dial_group.label)
         face = (len(c.dials) - rank) * c.cardboard_thickness
-        box = engraving.bounding_box()
+        box = engraved.bounding_box()
         assert pytest.approx(face, abs=TOLERANCE) == box.max.Y
         assert pytest.approx(face - c.cardboard_thickness / 10, abs=TOLERANCE) == box.min.Y
 
 
 def test_smileys_do_not_cut_into_the_dials_at_rest() -> None:
-    """Au repos, les smileys, en relief, ne pénètrent aucun cadran ni le présentoir."""
+    """
+    Au repos, les smileys, en relief, ne pénètrent aucun cadran ni le présentoir.
+
+    L'arc, à la limite des onglets, est à demi sur le cadran placé devant : il en est exclu.
+    """
     children = {p.label: p for p in merit_profile().children}
     parts = [
         children[c.base_group_label],
         *(d for g in children[c.dials_group_label].children for d in g.children[:1]),
     ]
     for group in children[c.dials_group_label].children:
-        engraving = group.children[1]
+        # Les solides du smiley, placés comme la gravure du cadran
+        placed = group.children[1].solids()
+        arc = max(placed, key=lambda s: s.bounding_box().size.X)
         for part in parts:
-            common = part.intersect(engraving)
+            common = part.intersect(Compound([s for s in placed if s is not arc]))
             volume = sum(s.volume for s in common.solids()) if common else 0
             assert volume < VOLUME_TOLERANCE
 
 
-def test_smileys_have_their_label_and_color() -> None:
-    """Les smileys ont le label et la couleur configurés."""
-    part = smileys(0)
-    assert part.label == c.dial_smileys[0]
+def test_engraving_has_its_label_and_color() -> None:
+    """La gravure a le label et la couleur configurés."""
+    part = engraving(0)
+    assert part.label == c.dial_engraving[0]
     assert part.color is not None
-    assert tuple(part.color) == tuple(Color(*c.dial_smileys[1]))
+    assert tuple(part.color) == tuple(Color(*c.dial_engraving[1]))

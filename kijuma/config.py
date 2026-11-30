@@ -43,7 +43,7 @@ cardboard_color = (0.7, 0.7, 0.7)  # couleur (r, g, b) par défaut du carton
 # --- Cadrans ---
 dials_group_label = "Cadrans"  # label du groupe contenant les cadrans
 dial_cardboard_label = "Carton"  # label du carton des cadrans, de la couleur de chacun
-dial_smileys = "Smileys", (0.15, 0.15, 0.15)  # label et couleur des smileys gravés
+dial_engraving = "Gravure", (0.15, 0.15, 0.15)  # label et couleur de la gravure
 dials = (  # label et couleur de chaque cadran, de l'arrière à l'avant
     ("Excellent", (0.0, 0.4, 0.1)),
     ("Bien", (0.5, 0.8, 0.3)),
@@ -125,7 +125,7 @@ dial_notch_size = 0.25  # jeu horizontal entre l'entaille cadran et l'onglet
 
 # --- Butée (petite excroissance oblongue à droite des cadrans) ---
 dial_stop_size = (5, 2)  # longueur et largeur de la butée
-dial_stop_loc = 7.5  # position de la butée depuis l'extérieur du cadran
+dial_stop_loc = 8  # position de la butée depuis l'extérieur du cadran
 
 # --- Cliquets ---
 dial_pawl_depth = 0.6  # hauteur du cliquet plié vers l'avant, depuis le cadran

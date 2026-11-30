@@ -12,7 +12,7 @@ from build123d import *
 from kijuma import config as c
 from kijuma import utils as u
 from kijuma.booklet import bend_length, leaf, spine_width
-from kijuma.dial import dial_sheet, smiley_outlines
+from kijuma.dial import dial_sheet, engraving_outlines
 from kijuma.export import (
     PAPER_FILE,
     cover_piece,
@@ -282,25 +282,31 @@ def test_flat_placement_brings_the_sketch_onto_the_flat_pattern() -> None:
 
 
 @pytest.mark.parametrize("rank", range(len(c.dials)))
-def test_dial_pattern_has_its_smiley_on_the_tab(rank: int) -> None:
-    """Le patron d'un cadran a son smiley à graver, sur la partie visible de l'onglet."""
+def test_dial_pattern_has_its_engraving(rank: int) -> None:
+    """Le patron d'un cadran a son smiley sur l'onglet, et l'arc de la base des onglets."""
     _, sheet = dial_sheet(rank * c.dial_tab_step, rank * c.dial_slot_step)
-    piece = flat_piece("Cadran", sheet, smiley_outlines(rank))
-    assert len(piece.engravings) == EYES_AND_MOUTH
+    piece = flat_piece("Cadran", sheet, engraving_outlines(rank))
+    assert len(piece.engravings) == EYES_AND_MOUTH + 1
     hole = next(w for w in piece.cuts if abs(w.length - pi * c.rivet_diam) < TOLERANCE)
     center = hole.edges()[0].arc_center
-    # Une rotation autour du rivet garde les distances : les smileys sont sur l'onglet
-    for wire in piece.engravings:
-        for vertex in wire.vertices():
-            radius = hypot(vertex.X - center.X, vertex.Y - center.Y)
-            assert u.dial_radius - c.dial_tab_height < radius < u.dial_radius
+    # Une rotation autour du rivet garde les distances
+    *smiley, arc = (
+        [hypot(v.X - center.X, v.Y - center.Y) for v in wire.vertices()]
+        for wire in piece.engravings
+    )
+    base = u.dial_radius - c.dial_tab_height
+    for radii in smiley:  # le smiley est sur l'onglet
+        assert base < min(radii)
+        assert max(radii) < u.dial_radius
+    mean = sum(arc) / len(arc)
+    assert pytest.approx(base, abs=c.line_width) == mean  # l'arc est à sa base
 
 
-def test_cardboard_engravings_have_the_smileys_of_the_dials_and_the_cover() -> None:
-    """Le carton grave les smileys des 5 cadrans et de la couverture."""
+def test_cardboard_engravings_have_the_dials_and_the_cover() -> None:
+    """Le carton grave le smiley et l'arc des 5 cadrans, et les smileys de la couverture."""
     counts = {p.label: len(p.engravings) for p in flat_pieces()}
     for label, _ in c.dials:
-        assert counts[label] == EYES_AND_MOUTH
+        assert counts[label] == EYES_AND_MOUTH + 1
     assert counts[c.booklet_cover_group_label] == EYES_AND_MOUTH * len(c.dials)
     assert counts[c.base_group_label] == 0
 

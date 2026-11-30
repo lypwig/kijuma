@@ -1,13 +1,14 @@
 """Construit le cadran servant à afficher le profil de mérite."""
 
 from itertools import pairwise
-from math import acos, atan2, ceil, cos, degrees, floor, hypot, radians, sin, tan
+from math import acos, asin, atan2, ceil, cos, degrees, floor, hypot, radians, sin, tan
 
 from build123d import *
 
 from . import config as c
 from . import utils as u
 from .smiley import mood, smiley_faces
+from .text import stroke_face
 
 
 def pawl_angles(slot_extra: float) -> tuple[float, float]:
@@ -370,15 +371,57 @@ def smiley_outlines(rank: int) -> list[Face]:
     return smiley_faces(center, mood(rank, len(c.dials)), c.dial_smiley_size, angle - 90)
 
 
-def smileys(rank: int) -> Part:
+def arc_material(rank: int) -> Face:
     """
-    Construit le smiley gravé sur la face avant de l'onglet du cadran n° `rank`.
+    Retourne la matière du cadran n° `rank` autour de l'arc de la base des onglets.
 
-    Comme le cadran, il est dans son repère local.
+    C'est le secteur qui va du départ de l'onglet jusqu'au bout du cadran, sans l'arrondi
+    du pied de l'onglet.
+    """
+    radius = u.dial_radius - c.dial_tab_height
+    start = 180 + rank * c.dial_tab_step
+    with BuildSketch() as sketch:
+        # Le pied de l'onglet est un arrondi, tangent au cercle avant le bord de l'onglet
+        if rank:
+            offset = degrees(asin(c.fillet / (radius + c.fillet)))
+            Circle(radius + c.line_width, start - offset - 360, None)
+            angle = radians(start - offset)
+            with Locations(
+                ((radius + c.fillet) * cos(angle), (radius + c.fillet) * sin(angle)),
+            ):
+                Circle(c.fillet, mode=Mode.SUBTRACT)
+        else:
+            Circle(radius + c.line_width, start - 360, None)
+    return sketch.face()
+
+
+def arc_outline(rank: int) -> Face:
+    """
+    Retourne l'arc gravé à la base de l'onglet du cadran n° `rank`, dans l'esquisse.
+
+    Centré sur le rivet, de la base des onglets pour rayon, il suit le contour du cadran,
+    de l'arrondi du pied de l'onglet jusqu'au bout du cadran, à 360°.
+    """
+    radius = u.dial_radius - c.dial_tab_height
+    # Les bouts arrondis du trait débordent de la matière : on le rogne sur son contour
+    stroke = stroke_face(Wire([Edge.make_circle(radius, start_angle=170, end_angle=360)]))
+    return (stroke & arc_material(rank)).face()
+
+
+def engraving_outlines(rank: int) -> list[Face]:
+    """Retourne les faces gravées sur le cadran n° `rank` : son smiley, puis l'arc."""
+    return [*smiley_outlines(rank), arc_outline(rank)]
+
+
+def engraving(rank: int) -> Part:
+    """
+    Construit la gravure de la face avant du cadran n° `rank` : son smiley et l'arc.
+
+    Comme le cadran, elle est dans son repère local.
     """
     # Le plan XZ a sa normale vers -Y : la face avant du cadran est à y = -épaisseur
     plane = Plane.XZ.offset(c.cardboard_thickness)
-    part = u.engrave(smiley_outlines(rank), plane, c.cardboard_thickness / 10)
-    part.label = c.dial_smileys[0]
-    part.color = Color(*c.dial_smileys[1])
+    part = u.engrave(engraving_outlines(rank), plane, c.cardboard_thickness / 10)
+    part.label = c.dial_engraving[0]
+    part.color = Color(*c.dial_engraving[1])
     return part
