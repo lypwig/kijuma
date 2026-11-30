@@ -68,7 +68,9 @@ def leaf(
     coin haut droit, sur toute sa largeur sauf `booklet_notch_inset`.
 
     Avec `slot`, c'est une page : aussi haute que le volet, elle repose sur la pliure sans
-    la traverser. Sous l'encoche, elle est coupée, sauf son onglet n° `slot`. Les onglets
+    la traverser. Son bas gauche est découpé en arc de cercle autour du rivet, pour passer
+    sans toucher la pliure quand elle pivote. Sous l'encoche, elle est coupée, sauf son
+    onglet n° `slot`. Les onglets
     se répartissent à égale largeur sur l'encoche, pour que toutes les pages se voient.
 
     `depth` est la distance de sa face arrière au plan XZ, vers l'avant (-Y). La feuille
@@ -102,6 +104,17 @@ def leaf(
                                 align=(Align.MAX, Align.MAX),
                                 mode=Mode.SUBTRACT,
                             )
+                # Le bas gauche, qui passe sous le rivet quand la page pivote, est coupé en
+                # arc de cercle centré sur le rivet, tangent au bas de la page, pour ne pas
+                # toucher la pliure. La découpe déborde à gauche et en bas
+                swing = -bottom
+                side = center_x() - x - c.booklet_size / 2 - 1
+                zone = Pos(side / 2, (bottom - 1 - 0) / 2) * Rectangle(
+                    -side,
+                    -bottom + 1,
+                    mode=Mode.PRIVATE,
+                )
+                insert(zone - Circle(swing, mode=Mode.PRIVATE), mode=Mode.SUBTRACT)
             if slot is None:
                 # L'encoche déborde de la feuille, pour ne laisser aucune arête au bord
                 over = 1
@@ -120,6 +133,10 @@ def leaf(
             if slot is None:
                 vertices = vertices.filter_by(lambda v: bottom + EPSILON < v.Y)
             else:
+                # Le bas de la page rejoint l'arc de la découpe en le touchant : pas d'angle
+                vertices = vertices.filter_by(
+                    lambda v: Vector(v).sub(Vector(0, bottom)).length > EPSILON,
+                )
                 # Les onglets ont les petits arrondis : leurs côtés sont trop courts
                 tabs = vertices.filter_by(
                     lambda v: (

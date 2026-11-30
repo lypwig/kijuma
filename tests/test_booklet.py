@@ -1,7 +1,7 @@
 """Vérifie le livret : ses feuilles, son rivet et sa place sur l'axe du socle."""
 
 from itertools import combinations, pairwise
-from math import pi
+from math import asin, pi, sqrt, tan
 
 import pytest
 from build123d import *
@@ -77,16 +77,36 @@ def test_pages_are_squarish_with_rounded_corners(pages: list[Shape]) -> None:
     """Les pages sont à coins ronds, `booklet_size` de large, et reposent sur la pliure."""
     height = c.booklet_size - fold_top()
     hole = pi * (c.rivet_diam / 2) ** 2
-    area = c.booklet_size * height - hole - 2 * corners(c.fillet)
+    area = c.booklet_size * height - hole - corners(c.fillet)  # coin bas droit
     area -= corners(c.booklet_rivet_inset)
     # Sous l'encoche, il ne reste que l'onglet. Les petits arrondis des onglets (au plus
     # 7 par page, de 0,12 mm² chacun) restent dans la tolérance
     area -= (len(c.dials) - 1) / len(c.dials) * notch_width() * c.booklet_notch_height
+    # Le bas gauche est coupé sous l'arc centré sur le rivet, de rayon `swing`
+    swing, side = rivet_position()[1] - fold_height(), c.booklet_rivet_inset
+    area -= side * swing - (
+        side / 2 * sqrt(swing**2 - side**2) + swing**2 / 2 * asin(side / swing)
+    )
+    # Le coin entre le bord gauche et l'arc, aigu, est arrondi lui aussi
+    angle = pi / 2 - asin(side / swing)
+    area -= c.fillet**2 * (1 / tan(angle / 2) - (pi - angle) / 2)
     for page in pages:
         box = page.bounding_box()
         assert pytest.approx(c.booklet_size, abs=TOLERANCE) == box.size.X
         assert pytest.approx(height, abs=TOLERANCE) == box.size.Z
         assert volume(page) / box.size.Y == pytest.approx(area, abs=1)
+
+
+def test_pages_turn_without_touching_the_cover(cover: Shape, pages: list[Shape]) -> None:
+    """Une page qui pivote autour du rivet, sur toute sa course, épargne la couverture."""
+    x, z = rivet_position()
+    axis = Axis((x, 0, z), (0, 1, 0))
+    steps = 9
+    for page in (pages[0], pages[-1]):
+        for step in range(steps + 1):
+            angle = c.animated_page_angle * step / steps
+            turned = page.rotate(axis, angle)
+            assert volume(turned & cover) < VOLUME_TOLERANCE, f"{page.label} à {angle}°"
 
 
 def test_cover_is_two_flaps_joined_by_a_fold(cover: Shape) -> None:
