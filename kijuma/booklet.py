@@ -9,7 +9,7 @@ from .rivet import rivet
 
 def stack_thickness() -> float:
     """Retourne l'épaisseur du livret fermé : les deux couvertures et les pages."""
-    return 2 * c.cardboard_thickness + c.booklet_pages * c.paper_thickness
+    return 2 * c.cardboard_thickness + len(c.dials) * c.paper_thickness
 
 
 def center_x() -> float:
@@ -32,22 +32,23 @@ def leaf(label: str, color: tuple[float, ...], depth: float, thickness: float) -
     """
     Construit une feuille carrée aux coins arrondis, percée pour le rivet.
 
-    `depth` est la distance de sa face arrière au plan XZ, vers l'avant (-Y). Elle est
-    centrée à `center_x` en largeur et à `center_z` en hauteur.
+    `depth` est la distance de sa face arrière au plan XZ, vers l'avant (-Y). La feuille
+    est dessinée autour de l'axe du rivet, qui est l'origine de son repère, puis placée
+    sur le livret : l'animer tourne donc autour du rivet.
     """
     x, z = rivet_position()
     with BuildPart() as builder:
         # Le plan XZ a sa normale vers -Y : l'extrusion va de la face arrière vers l'avant
-        with BuildSketch(Plane.XZ.offset(depth)) as sketch:
-            with Locations((center_x(), center_z())):
+        with BuildSketch(Plane.XZ) as sketch:
+            with Locations((center_x() - x, center_z() - z)):
                 Rectangle(c.booklet_size, c.booklet_size)
             fillet(sketch.vertices(), c.fillet)
-            with Locations((x, z)):
-                Circle(c.rivet_diam / 2, mode=Mode.SUBTRACT)
+            Circle(c.rivet_diam / 2, mode=Mode.SUBTRACT)
         extrude(amount=thickness)
     part = builder.part
     part.label = label
     part.color = Color(*color)
+    part.locate(Location((x, -depth, z)))
     return part
 
 
@@ -57,22 +58,19 @@ def booklet() -> Compound:
 
     Son dos est dans le plan du dos du socle, son bas à la hauteur du bas du socle, et son
     bord gauche à `booklet_distance` du bord droit du socle. Les couvertures encadrent les
-    pages, et le rivet est dans le coin haut gauche, tête avant contre la couverture
-    avant.
+    pages, une par cadran et du même nom, et le rivet est dans le coin haut gauche, tête
+    avant contre la couverture avant.
     """
     # Le plan XZ a sa normale vers -Y : l'avant est à une profondeur positive
     depth = -u.base_back
-    last = c.booklet_pages + 1
+    cover, cover_color = c.booklet_cover
+    sheets = [
+        (f"{cover} arrière", cover_color, c.cardboard_thickness),
+        *((label, color, c.paper_thickness) for label, color in c.dials),
+        (f"{cover} avant", cover_color, c.cardboard_thickness),
+    ]
     leaves = []
-    for number in range(last + 1):
-        if number in (0, last):
-            side = "arrière" if number == 0 else "avant"
-            label, color = c.booklet_cover
-            label, thickness = f"{label} {side}", c.cardboard_thickness
-        else:
-            # Les pages ont les couleurs des cadrans, reprises dans l'ordre
-            label, (_, color) = c.booklet_page, c.dials[(number - 1) % len(c.dials)]
-            label, thickness = f"{label} {number}", c.paper_thickness
+    for label, color, thickness in sheets:
         leaves.append(leaf(label, color, depth, thickness))
         depth += thickness
 

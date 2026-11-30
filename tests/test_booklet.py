@@ -31,11 +31,11 @@ def pin() -> Shape:
 
 
 def test_booklet_has_two_covers_around_the_pages(leaves: list[Shape]) -> None:
-    """Le livret a deux couvertures en carton, et `booklet_pages` pages en papier."""
-    assert len(leaves) == c.booklet_pages + 2
+    """Le livret a deux couvertures en carton, et une page en papier par cadran."""
+    assert len(leaves) == len(c.dials) + 2
     thicknesses = [round(p.bounding_box().size.Y, 3) for p in leaves]
     cover, page = c.cardboard_thickness, c.paper_thickness
-    assert thicknesses == [cover, *[page] * c.booklet_pages, cover]
+    assert thicknesses == [cover, *[page] * len(c.dials), cover]
 
 
 def test_leaves_are_square_with_rounded_corners(leaves: list[Shape]) -> None:
@@ -152,3 +152,18 @@ def test_covers_are_cardboard_colored_and_pages_have_the_dial_colors(
     pages = leaves[1:-1]
     expected = [tuple(Color(*color)) for _, color in c.dials]
     assert [rgba(p) for p in pages] == expected[: len(pages)]
+
+
+def test_pages_are_named_like_the_dials(leaves: list[Shape]) -> None:
+    """Chaque page porte le label du cadran de même rang, de l'arrière à l'avant."""
+    assert [p.label for p in leaves[1:-1]] == [label for label, _ in c.dials]
+
+
+def test_pages_pivot_around_the_rivet(leaves: list[Shape], pin: Shape) -> None:
+    """L'origine de chaque feuille est sur l'axe du rivet, autour duquel elle s'anime."""
+    x, z = rivet_position()
+    axis = pin.bounding_box().center()
+    for leaf in leaves:
+        position = leaf.location.position
+        assert position.X == pytest.approx(x, abs=TOLERANCE) == pytest.approx(axis.X)
+        assert position.Z == pytest.approx(z, abs=TOLERANCE) == pytest.approx(axis.Z)

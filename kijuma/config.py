@@ -6,7 +6,9 @@ Unités exprimées en mm, sauf si indiqué.
 
 # === Rendu 3D ===
 
-animated_dial = 1  # numéro du cadran à animer
+animated_dial = 1  # numéro du cadran à animer, avec sa page du livret
+animated_dial_angle = 180  # course du cadran animé, en °
+animated_page_angle = 270  # course de la page du livret animée avec lui, en °
 base_wrap_angle = 180  # angle total des 2 plis du rabat
 base_cover_angle = 180  # angle du pli du volet
 base_support_angle = 180  # angle du pli du support
@@ -50,7 +52,6 @@ card_ticks = "Graduations", (0.15, 0.15, 0.15)  # label et couleur des traits gr
 # --- Livret ---
 booklet_group_label = "Livret"  # label du groupe du livret
 booklet_cover = "Couverture", cardboard_color  # label et couleur des couvertures
-booklet_page = "Page"  # label des pages, colorées comme les cadrans, de l'arrière à l'avant
 booklet_rivet = "Rivet", (0.3, 0.3, 0.3)  # label et couleur du rivet du livret
 
 # --- Autre ---
@@ -123,7 +124,6 @@ rivet_head = 8, 1  # diamètre et épaisseur de la tête du rivet
 # === Livret ===
 
 booklet_size = 60  # largeur et hauteur des couvertures et des pages
-booklet_pages = 5  # nombre de pages en papier, entre les deux couvertures
 booklet_distance = 50  # écart entre le bord droit du socle et le bord gauche du livret
 booklet_rivet_inset = 10  # distance du rivet à chaque bord du coin haut gauche
 
