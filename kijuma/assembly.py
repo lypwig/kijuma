@@ -4,7 +4,7 @@ from build123d import *
 
 from . import config as c
 from . import utils as u
-from .base import base
+from .base import base, smileys
 from .booklet import booklet
 from .card import card
 from .dial import dial
@@ -13,7 +13,7 @@ from .rivet import rivet
 
 
 def merit_profile() -> Compound:
-    """Construit le profil de mérite : présentoir, rivet, cadrans, jauge et libellé."""
+    """Construit le profil de mérite : présentoir, rivet, cadrans, jauge, libellé, etc."""
     base_part = base()
     screw_part = rivet(c.rivet_length)
 
@@ -44,7 +44,7 @@ def merit_profile() -> Compound:
     dials_group = Compound(label=c.dials_group_label, children=dials)
     return Compound(
         label=c.merit_profile_label,
-        children=[base_part, screw_part, dials_group, card(), proposal()],
+        children=[base_part, smileys(), screw_part, dials_group, card(), proposal()],
     )
 
 

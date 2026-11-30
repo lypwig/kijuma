@@ -1,4 +1,4 @@
-"""Les smileys minimalistes gravés sur le livret : deux ronds pour les yeux, un arc."""
+"""Les smileys minimalistes gravés : deux ronds pour les yeux, un arc pour la bouche."""
 
 from build123d import *
 
@@ -18,9 +18,9 @@ def mood(rank: int, count: int) -> float:
     return 1 - 2 * rank / (count - 1) if count > 1 else 1
 
 
-def mouth(center: tuple[float, float], humor: float) -> Wire:
+def mouth(center: tuple[float, float], humor: float, size: float) -> Wire:
     """Construit la bouche : un arc de cercle, qui sourit si `humor` est positif."""
-    radius = c.booklet_smiley_size / 2
+    radius = size / 2
     x, y = center
     base = y - MOUTH_Y * radius
     # Le milieu d'un sourire est plus bas que les bouts, celui d'une moue plus haut. La
@@ -35,9 +35,9 @@ def mouth(center: tuple[float, float], humor: float) -> Wire:
     return Wire([Edge.make_three_point_arc(left, middle, right)])
 
 
-def smiley_faces(center: tuple[float, float], humor: float) -> list[Face]:
-    """Construit les faces d'un smiley centré sur `center` : deux yeux et une bouche."""
-    radius = c.booklet_smiley_size / 2
+def smiley_faces(center: tuple[float, float], humor: float, size: float) -> list[Face]:
+    """Construit les faces d'un smiley de diamètre `size` : deux yeux et une bouche."""
+    radius = size / 2
     x, y = center
     eyes = [
         Face(
@@ -48,4 +48,4 @@ def smiley_faces(center: tuple[float, float], humor: float) -> list[Face]:
         )
         for side in (-1, 1)
     ]
-    return [*eyes, stroke_face(mouth(center, humor))]
+    return [*eyes, stroke_face(mouth(center, humor, size))]

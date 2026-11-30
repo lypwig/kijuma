@@ -13,6 +13,7 @@ from build123d import *
 
 from . import config as c
 from . import utils as u
+from .smiley import mood, smiley_faces
 
 base_view_angle = len(c.dials) * c.dial_tab_step
 MIN_BEND_ANGLE = 0.01  # angle minimal d'un pli, en °, car un pli de 0° est refusé
@@ -684,4 +685,23 @@ def base() -> Part:
     part, _ = base_sheet()
     part.label = c.base[0]
     part.color = Color(c.base[1])
+    return part
+
+
+def smileys() -> Part:
+    """Construit les smileys gravés sur la face avant du présentoir, vers l'intérieur."""
+    count = len(c.dials)
+    # Le rayon du centre de chaque smiley : sous l'intérieur de la fenêtre, où les onglets
+    # des cadrans sortent. L'onglet n° `rank` s'étend sur un pas angulaire à partir du bout
+    # de l'anneau du cadran ; le smiley est centré dessus.
+    radius = view_radii()[1] - c.base_smiley_gap - c.base_smiley_size / 2
+    faces = []
+    for rank in range(count):
+        angle = radians(180 + (rank + 0.5) * c.dial_tab_step)
+        center = radius * cos(angle), radius * sin(angle)
+        faces += smiley_faces(center, mood(rank, count), c.base_smiley_size)
+    # Le plan XZ a sa normale vers -Y : la gravure ressort de la face avant, vers l'avant
+    part = u.engrave(faces, Plane.XZ, c.cardboard_thickness / 10)
+    part.label = c.base_smileys[0]
+    part.color = Color(*c.base_smileys[1])
     return part

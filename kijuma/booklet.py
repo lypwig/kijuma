@@ -225,7 +225,7 @@ def smileys() -> Part:
     faces = []
     for rank in range(count):
         center = start + (rank + 0.5) * width, top - c.booklet_smiley_size / 2
-        faces += smiley_faces(center, mood(rank, count))
+        faces += smiley_faces(center, mood(rank, count), c.booklet_smiley_size)
     # Le plan XZ a sa normale vers -Y : la gravure ressort de la face avant, vers l'avant
     front = u.base_back - stack_thickness()
     part = u.engrave(faces, Plane.XZ.offset(-front), c.cardboard_thickness / 10)

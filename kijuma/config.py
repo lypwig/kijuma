@@ -68,6 +68,7 @@ booklet_rivet = "Rivet", (0.3, 0.3, 0.3)  # label et couleur du rivet du livret
 assembly_label = "Kijuma"
 merit_profile_label = "Profil de mérite"  # label du groupe du présentoir, des cadrans, etc.
 base = "Présentoir", cardboard_color  # label et couleur du présentoir
+base_smileys = "Smileys présentoir", (0.15, 0.15, 0.15)  # label et couleur des smileys
 rivet = "Rivet", (0.3, 0.3, 0.3)  # label et couleur du rivet
 
 # === Présentoir ===
@@ -75,6 +76,8 @@ rivet = "Rivet", (0.3, 0.3, 0.3)  # label et couleur du rivet
 # --- Panneaux et fenêtre ---
 base_size = 210  # largeur et hauteur du présentoir
 base_view_width = 10  # largeur de la fenêtre en arc de cercle
+base_smiley_size = 6  # diamètre du cercle des smileys, côté centre des onglets des cadrans
+base_smiley_gap = 1  # écart entre le bord intérieur de la fenêtre et les smileys
 
 # --- Tenons (fixation traversant le carton via une fenêtre) ---
 base_right_strip_width = 20  # largeur de la base du tenon droit
@@ -111,7 +114,7 @@ dial_slot_width = 3  # largeur de la fente en arc de cercle
 dial_slot_step = 18  # décalage de l'angle de la fente d'un cadran au suivant, en °
 
 # --- Onglets ---
-dial_tab_step = 8  # décalage de l'angle des onglets d'un cadran au suivant
+dial_tab_step = 7.4  # décalage de l'angle des onglets d'un cadran au suivant
 dial_tab_height = 5  # largeur des onglets des cadrans
 dial_notch_size = 0.25  # jeu horizontal entre l'entaille cadran et l'onglet
 
@@ -138,7 +141,7 @@ booklet_distance = 70  # écart entre le bord droit du présentoir et le bord ga
 booklet_notch_height = 5  # hauteur de l'encoche des couvertures, en haut à droite
 booklet_notch_inset = 20  # largeur de l'encoche : celle du livret, moins cette valeur
 booklet_smiley_size = 6  # diamètre du cercle des smileys, sous les onglets
-booklet_smiley_gap = 2  # écart entre le bas de l'encoche et le haut des smileys
+booklet_smiley_gap = 1  # écart entre le bas de l'encoche et le haut des smileys
 booklet_clearance = 0.5  # jeu entre la couverture et les feuillets, de chaque côté
 booklet_rivet_inset = 10  # distance du rivet à chaque bord du coin haut gauche
 
