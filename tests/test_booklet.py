@@ -47,7 +47,7 @@ def pin() -> Shape:
 
 
 def fold_top() -> float:
-    """Retourne la hauteur d'un plat ou d'une page, au-dessus du pli."""
+    """Retourne la hauteur de la couverture ou d'une page, au-dessus du pli."""
     return fold_height() - center_z() + c.booklet_size / 2
 
 
@@ -110,13 +110,13 @@ def test_pages_turn_without_touching_the_cover(cover: Shape, pages: list[Shape])
 
 
 def test_cover_is_two_flaps_joined_by_a_fold(cover: Shape) -> None:
-    """La couverture est un carré de `booklet_size` : deux plats et un pli en tube."""
+    """La couverture est un carré de `booklet_size` : deux côtés et un pli en tube."""
     box = cover.bounding_box()
     assert pytest.approx(c.booklet_size, abs=TOLERANCE) == box.size.X
     assert pytest.approx(c.booklet_size, abs=TOLERANCE) == box.size.Z
     hole = pi * (c.rivet_diam / 2) ** 2
     notch = c.booklet_notch_height * (c.booklet_size - c.booklet_notch_inset)
-    # Le plat arrière a un coin haut droit de plus. Le plat avant a l'encoche : avec
+    # La couverture arrière a un coin haut droit de plus. L'avant a l'encoche : avec
     # le haut gauche, 3 coins convexes et 1 concave, soit 1 petit net
     back = c.booklet_size * (c.booklet_size - fold_top()) - hole
     back -= corners(c.fillet) + corners(c.booklet_rivet_inset)
@@ -129,12 +129,12 @@ def test_cover_is_two_flaps_joined_by_a_fold(cover: Shape) -> None:
 
 
 def test_fold_is_at_the_bottom_of_the_booklet(cover: Shape) -> None:
-    """Le pli est au bas de la couverture, sous les pages, qu'il relie aux plats."""
+    """Le pli est au bas de la couverture, sous les pages, qu'il relie aux deux côtés."""
     box, middle = cover.bounding_box(), cover.bounding_box().center().Y
     x = box.center().X
-    # Sous les pages, la matière est continue d'un plat à l'autre
+    # Sous les pages, la matière est continue d'un côté à l'autre
     assert inside(cover, x, middle, box.min.Z + c.cardboard_thickness / 2)
-    # Au-dessus du pli, les deux plats sont séparés par les pages
+    # Au-dessus du pli, les deux côtés sont séparés par les pages
     assert not inside(cover, x, middle, fold_height() + 1)
     for flap in (
         box.max.Y - c.cardboard_thickness / 2,
@@ -167,14 +167,14 @@ def inside(part: Shape, x: float, y: float, z: float) -> bool:
 
 
 def test_front_flap_is_notched_to_show_the_pages(cover: Shape, pages: list[Shape]) -> None:
-    """Le plat avant a une encoche en haut à droite, qui laisse voir les pages."""
+    """La couverture avant a une encoche en haut à droite, qui laisse voir les pages."""
     box = cover.bounding_box()
     # Au milieu de l'encoche, à égale distance de ses côtés
     x = box.max.X - (c.booklet_size - c.booklet_notch_inset) / 2
     z = box.max.Z - c.booklet_notch_height / 2
     back = box.max.Y - c.cardboard_thickness / 2
     front = box.min.Y + c.cardboard_thickness / 2
-    assert inside(cover, x, back, z)  # le plat arrière est entier
+    assert inside(cover, x, back, z)  # la couverture arrière est entière
     assert not inside(cover, x, front, z)
     # L'encoche s'arrête à `booklet_notch_inset` du bord gauche, et à sa hauteur du haut
     assert inside(cover, box.min.X + c.booklet_notch_inset / 2, front, box.max.Z - 1)
@@ -203,31 +203,30 @@ def test_pages_have_tabs_spread_over_the_notch(cover: Shape, pages: list[Shape])
             assert not inside(page, left + rank * width - 1, y, z)
 
 
-def test_pages_are_stacked_without_gap_inside_the_cover(
+def test_pages_are_stacked_inside_the_cover_with_a_clearance(
     cover: Shape,
     pages: list[Shape],
 ) -> None:
-    """Les pages se touchent entre les plats, la plus ancienne près du présentoir."""
+    """Les pages se touchent, avec un jeu de chaque côté de la couverture."""
     boxes = [p.bounding_box() for p in pages]
     for behind, front in pairwise(boxes):
         assert pytest.approx(behind.min.Y, abs=TOLERANCE) == front.max.Y
     outer = cover.bounding_box()
     assert pytest.approx(u.base_back, abs=TOLERANCE) == outer.max.Y  # dos du présentoir
-    assert (
-        pytest.approx(
-            outer.max.Y - c.cardboard_thickness,
-            abs=TOLERANCE,
-        )
-        == boxes[0].max.Y
-    )
-    assert (
-        pytest.approx(
-            outer.min.Y + c.cardboard_thickness,
-            abs=TOLERANCE,
-        )
-        == boxes[-1].min.Y
-    )
+    edge = c.cardboard_thickness + c.booklet_clearance
+    assert pytest.approx(outer.max.Y - edge, abs=TOLERANCE) == boxes[0].max.Y
+    assert pytest.approx(outer.min.Y + edge, abs=TOLERANCE) == boxes[-1].min.Y
     assert pytest.approx(stack_thickness(), abs=TOLERANCE) == outer.size.Y
+
+
+def test_pages_are_apart_from_the_cover_by_the_clearance(
+    cover: Shape,
+    pages: list[Shape],
+) -> None:
+    """Les pages extrêmes sont à `booklet_clearance` de la couverture, sans la toucher."""
+    for page in (pages[0], pages[-1]):
+        gap = cover.distance_to(page)
+        assert gap == pytest.approx(c.booklet_clearance, abs=TOLERANCE)
 
 
 def test_booklet_is_beside_the_base_and_aligned_with_it(cover: Shape) -> None:
@@ -253,7 +252,7 @@ def test_rivet_is_in_the_top_left_corner(pin: Shape) -> None:
 
 
 def test_rivet_heads_rest_against_the_cover(cover: Shape, pin: Shape) -> None:
-    """Chaque tête du rivet est contre la face extérieure d'un plat de la couverture."""
+    """Chaque tête du rivet est contre la face extérieure d'un côté de la couverture."""
     head = c.rivet_head[1]
     box, stack = pin.bounding_box(), cover.bounding_box()
     assert box.max.Y - head == pytest.approx(stack.max.Y, abs=TOLERANCE)

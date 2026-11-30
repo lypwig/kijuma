@@ -136,6 +136,7 @@ booklet_size = 60  # largeur et hauteur des couvertures et des pages
 booklet_distance = 70  # écart entre le bord droit du présentoir et le bord gauche du livret
 booklet_notch_height = 5  # hauteur de l'encoche des couvertures, en haut à droite
 booklet_notch_inset = 20  # largeur de l'encoche : celle du livret, moins cette valeur
+booklet_clearance = 0.5  # jeu entre la couverture et les feuillets, de chaque côté
 booklet_rivet_inset = 10  # distance du rivet à chaque bord du coin haut gauche
 
 # === Papier de proposition ===
