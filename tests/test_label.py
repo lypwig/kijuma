@@ -45,9 +45,10 @@ def test_label_is_centered_on_slots(paper: Solid) -> None:
 
 
 def test_label_rests_against_wrap(paper: Solid) -> None:
-    """Le label est plaqué contre la carte graduée, elle-même contre le rabat."""
+    """Le label est plaqué contre la face avant du rabat, sans espace entre eux."""
     front = base().bounding_box().min.Y
-    assert pytest.approx(front - c.paper_thickness) == paper.bounding_box().max.Y
+    assert pytest.approx(front) == paper.bounding_box().max.Y
+    assert pytest.approx(0, abs=1e-6) == paper.distance_to(base())
     assert not paper.intersect(base())
 
 
@@ -57,8 +58,8 @@ def test_label_follows_open_wrap(monkeypatch: pytest.MonkeyPatch, angle: float) 
     monkeypatch.setattr(c, "base_wrap_angle", angle)
     paper = paper_part()
     assert not paper.intersect(base())
-    # Contre le rabat : à l'épaisseur de la carte graduée et du label près
-    assert paper.distance_to(base()) < 2 * c.paper_thickness
+    # Contre le rabat, sans espace
+    assert pytest.approx(0, abs=1e-6) == paper.distance_to(base())
 
 
 def test_label_stays_on_wrap(paper: Solid) -> None:

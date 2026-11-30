@@ -42,8 +42,8 @@ def label_location() -> Location:
     largeur, entre les fentes verticales, et sur elles en hauteur.
     Il suit le rabat quand celui-ci est ouvert.
     """
-    # La carte graduée est entre le rabat et le label
-    wrap_front = u.cover_offset + u.min_gap + c.cardboard_thickness + c.paper_thickness
+    # La carte graduée est ailleurs sur le rabat : le label n'a rien entre lui et le rabat
+    wrap_front = u.cover_offset + u.min_gap + c.cardboard_thickness
     folded = Location(
         (
             0,
