@@ -268,12 +268,15 @@ def wrap_arcs(body: Solid) -> list[Edge]:
     ]
 
 
-def test_wrap_has_three_rounded_corners(body: Solid) -> None:
-    """Le coin bas du tenon et les deux angles du chanfrein sont arrondis."""
+def test_wrap_has_four_rounded_corners(body: Solid) -> None:
+    """Les coins bas et rentrant du tenon, et les 2 angles du chanfrein, sont arrondis."""
     centers = sorted((e.arc_center.X, e.arc_center.Z) for e in wrap_arcs(body))
     # Le coin bas est celui du prolongement du tenon, qui descend à la verticale
     low = wrap_tab_hinge()[1][0] + c.fillet, -c.base_size / 2 + c.fillet
-    expected = sorted([low, *chamfer_fillet_centers()])
+    # Le coin rentrant est au bord gauche du rabat, au-dessus du tenon
+    left = c.base_size / 2 - c.base_wrap_length
+    inner = left - c.fillet, wrap_tab_hinge()[0][1] + c.fillet
+    expected = sorted([low, inner, *chamfer_fillet_centers()])
     assert len(centers) == len(expected)
     for center, target in zip(centers, expected, strict=True):
         assert center == pytest.approx(target, abs=TOLERANCE)
@@ -347,7 +350,7 @@ def test_wrap_vertical_slots_are_as_high_as_the_proposal_sheet(body: Solid) -> N
         if pytest.approx(wrap_outer_y(), abs=TOLERANCE) == e.center().Y
         and abs(abs(e.center().X) - c.base_wrap_slot_spacing / 2)
         < c.base_wrap_slot_v_radius
-        and abs(e.center().Z - middle) < height
+        and abs(e.center().Z - middle) < height / 2 + c.base_wrap_slot_width
     ]
     zs = [v.Z for e in slot for v in e.vertices()]
     assert max(zs) - min(zs) == pytest.approx(
@@ -381,6 +384,41 @@ def test_wrap_vertical_slot_ends_curve_inward_with_the_configured_radius(
             c.proposal_size[1] / 2 - radius,
             abs=TOLERANCE,
         )
+
+
+def test_wrap_inner_corner_above_the_tab_is_rounded(body: Solid) -> None:
+    """Le coin rentrant, où le bord gauche du rabat rejoint le tenon, est arrondi."""
+    left = c.base_size / 2 - c.base_wrap_length
+    top = wrap_tab_hinge()[0][1]
+    arcs = [
+        e
+        for e in body.edges()
+        if e.geom_type == GeomType.CIRCLE
+        and pytest.approx(wrap_outer_y(), abs=TOLERANCE) == e.center().Y
+        and pytest.approx(c.fillet, abs=TOLERANCE) == e.radius
+        and abs(e.arc_center.Z - top) < c.fillet + TOLERANCE
+        and left > e.arc_center.X
+    ]
+    assert len(arcs) == 1
+    # L'arc est tangent au bord gauche du rabat, en haut, et au haut du tenon, en bas
+    ends = sorted(((v.X, v.Z) for v in arcs[0].vertices()), key=lambda p: p[1])
+    assert ends[1] == pytest.approx((left, top + c.fillet), abs=TOLERANCE)
+    assert ends[0] == pytest.approx((left - c.fillet, top), abs=TOLERANCE)
+
+
+def test_panel_corner_right_of_the_disc_is_rounded(body: Solid) -> None:
+    """Le coin à droite du disque, entre son arc et le bord plat du panneau, est arrondi."""
+    inner = u.slot_radii[1]
+    expected = sqrt((inner + c.light_fillet) ** 2 - c.light_fillet**2), c.light_fillet
+    arcs = [
+        e
+        for e in body.edges()
+        if e.geom_type == GeomType.CIRCLE
+        and pytest.approx(c.light_fillet, abs=TOLERANCE) == e.radius
+        and abs(e.center().Y - c.cardboard_thickness / 2) < c.cardboard_thickness
+        and pytest.approx(expected, abs=TOLERANCE) == (e.arc_center.X, e.arc_center.Z)
+    ]
+    assert arcs
 
 
 def test_wrap_unfolds_to_its_angle(open_wrap: Solid) -> None:

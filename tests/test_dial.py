@@ -1,7 +1,7 @@
 """Vérifie que le développé des cadrans ne se superpose pas."""
 
 from itertools import pairwise
-from math import atan2, degrees, hypot
+from math import atan2, degrees, hypot, sqrt
 
 import pytest
 from build123d import *
@@ -114,3 +114,64 @@ def test_pawl_teeth_fit_into_the_cover_disc_teeth(index: int) -> None:
     for x in valleys:
         notch = degrees(mid + atan2(x, radius + c.teeth_depth)) / u.notch_step
         assert notch == pytest.approx(round(notch), abs=1e-6)
+
+
+def test_dial_corner_right_of_the_disc_is_rounded() -> None:
+    """Le coin à droite du disque, entre son arc et le bord plat, est arrondi."""
+    # Le centre est à `c.fillet` au-dessus du bord plat et à `rayon + c.fillet` du rivet
+    inner = u.slot_radii[1]
+    expected = sqrt((inner + c.fillet) ** 2 - c.fillet**2), c.fillet
+    arcs = [
+        e
+        for e in dial(0).edges()
+        if e.geom_type == GeomType.CIRCLE
+        and pytest.approx(c.fillet, abs=TOLERANCE) == e.radius
+        and pytest.approx(expected, abs=TOLERANCE) == (e.arc_center.X, e.arc_center.Z)
+    ]
+    assert arcs
+
+
+def front_arcs(index: int, radius: float) -> list[Edge]:
+    """Retourne les arcs de la face arrière du cadran n° `index`, du rayon `radius`."""
+    extra = (len(c.dials) - 1 - index) * c.cardboard_thickness
+    part = dial(index * c.dial_tab_step, index * c.dial_slot_step, extra)
+    return [
+        e
+        for e in part.edges()
+        if e.geom_type == GeomType.CIRCLE
+        and abs(e.center().Y) < TOLERANCE
+        and pytest.approx(radius, abs=TOLERANCE) == e.radius
+    ]
+
+
+def test_outer_corners_of_the_flat_edge_are_rounded() -> None:
+    """Les coins du bord plat, au départ de l'onglet et au bout de l'arc, sont arrondis."""
+    radius = c.fillet
+    index = len(c.dials) // 2
+    inner = u.dial_radius - c.dial_tab_height
+    # Le centre d'un arrondi est à `radius` sous le bord plat, à `rayon - radius` du rivet
+    left = -sqrt((inner - radius) ** 2 - radius**2), -radius
+    right = sqrt((u.dial_radius - radius) ** 2 - radius**2), -radius
+    centers = [(e.arc_center.X, e.arc_center.Z) for e in front_arcs(index, radius)]
+    for expected in (left, right):
+        assert any(center == pytest.approx(expected, abs=TOLERANCE) for center in centers)
+
+
+def test_stop_is_clear_of_the_rounded_outer_corner() -> None:
+    """La butée finit avant le début de l'arrondi du bout de l'arc extérieur."""
+    start = sqrt((u.dial_radius - c.fillet) ** 2 - c.fillet**2)
+    reach = u.dial_radius - c.dial_stop_loc + c.dial_stop_size[0] / 2
+    assert reach <= start
+
+
+@pytest.mark.parametrize("index", range(len(c.dials)))
+def test_corner_next_to_the_pawl_is_rounded(index: int) -> None:
+    """Le coin entre la fente et l'empreinte du cliquet est arrondi, de `light_fillet`."""
+    start, _ = pawl_angles(index * c.dial_slot_step)
+    arcs = []
+    for e in front_arcs(index, c.light_fillet):
+        center = e.arc_center
+        angle = degrees(atan2(center.Z, center.X)) % 360
+        if 0 < start - angle < u.notch_step and hypot(center.X, center.Z) < u.slot_radii[1]:
+            arcs.append(e)
+    assert len(arcs) == 1

@@ -122,7 +122,7 @@ dial_notch_size = 0.25  # jeu horizontal entre l'entaille cadran et l'onglet
 
 # --- Butée (petite excroissance oblongue à droite des cadrans) ---
 dial_stop_size = (5, 2)  # longueur et largeur de la butée
-dial_stop_loc = 5  # position de la butée depuis l'extérieur du cadran
+dial_stop_loc = 7.5  # position de la butée depuis l'extérieur du cadran
 
 # --- Cliquets ---
 dial_pawl_depth = 0.6  # hauteur du cliquet plié vers l'avant, depuis le cadran

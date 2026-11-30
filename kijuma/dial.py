@@ -1,6 +1,7 @@
 """Construit le cadran servant à afficher le profil de mérite."""
 
-from math import ceil, cos, degrees, floor, hypot, radians, sin, tan
+from itertools import pairwise
+from math import acos, atan2, ceil, cos, degrees, floor, hypot, radians, sin, tan
 
 from build123d import *
 
@@ -179,13 +180,83 @@ def rounded_corners(
     tab_angle: float,
     slot_ends: tuple[float, ...],
 ) -> list[Vertex]:
-    """Retourne les sommets à arrondir : disque central et bout de l'onglet."""
+    """Retourne les sommets à arrondir : disque central, coins extérieurs et onglet."""
     # Pas d'arrondis sur les bouts de la fente
     slot = [p for a in slot_ends for p in u.polar_vertices(vertices, a, u.slot_radii)]
     center = [p for p in vertices if hypot(p.X, p.Y) < u.disc_radius + 1]
     tab_radii = u.dial_radius, u.dial_radius - c.dial_tab_height
     tab_end = u.polar_vertices(vertices, tab_angle - 180, tab_radii)
-    return [p for p in center if p not in slot] + tab_end
+    corners = [p for p in center if p not in slot] + tab_end
+    # Les coins extérieurs du bord plat : le départ de l'onglet, à gauche, et le bout de
+    # l'arc extérieur, à droite. Le premier est déjà arrondi sur le cadran sans onglet.
+    outer = u.polar_vertices(vertices, 180, (tab_radii[1],))
+    outer += u.polar_vertices(vertices, 0, (tab_radii[0],))
+    return corners + [p for p in outer if p not in corners]
+
+
+def pawl_corner_cut(sketch: BuildSketch, pawl_start: float) -> Face:
+    """
+    Construit la matière à retirer pour arrondir le coin du cliquet (`light_fillet`).
+
+    Le coin est sur le rayon intérieur de la fente, là où le bord de l'empreinte du cliquet
+    la rejoint, juste avant le bout de la fenêtre. Il est trop proche du pli du bord de
+    l'empreinte pour que `fillet` l'arrondisse : l'arrondi est construit à la main, tangent
+    à l'arc de la fente et au premier bord droit assez long pour le porter.
+    """
+    inner, radius = u.slot_radii[1], c.light_fillet
+
+    def angle(v: Vertex) -> float:
+        return degrees(atan2(v.Y, v.X)) % 360
+
+    corner = next(
+        Vector(v.X, v.Y)
+        for v in sketch.vertices()
+        if abs(hypot(v.X, v.Y) - inner) < u.TOLERANCE / 10
+        and 0 < pawl_start - angle(v) < u.notch_step
+    )
+    # Le long de l'arc de la fente, vers l'extérieur de la fenêtre
+    a = atan2(corner.Y, corner.X)
+    along_arc = Vector(sin(a), -cos(a))
+    # Le premier bord droit du cliquet est à suivre depuis le coin, jusqu'à ce qu'un bord
+    # soit assez long pour que l'arrondi s'y arrête
+    lines = [e for e in sketch.edges() if e.geom_type == GeomType.LINE]
+    here, reach, along_edge, start = corner, 0.0, None, corner
+    path = [corner]  # les bouts des bords trop courts, que le retrait longe
+    while along_edge is None:
+        edge = min(lines, key=lambda e: min((e @ 0 - here).length, (e @ 1 - here).length))
+        ends = sorted((edge @ 0, edge @ 1), key=lambda p: (p - here).length)
+        near, far = ends
+        direction = (far - near).normalized()
+        gap = (near - here).length
+        if reach == 0 and gap > u.TOLERANCE:
+            break
+        # Avance jusqu'au bout du bord, sauf s'il porte déjà l'arrondi
+        angle_between = acos(max(-1, min(1, along_arc.dot(direction))))
+        tangent = radius / tan(angle_between / 2)
+        if reach + (far - near).length >= tangent:
+            along_edge, start = direction, near
+        else:
+            reach += (far - near).length
+            lines.remove(edge)
+            here = far
+            path.append(far)
+    assert along_edge is not None, "le bord du cliquet ne part pas du coin"
+    # Le coin est reporté sur la droite du bord qui porte l'arrondi
+    apex = start + along_edge * (corner - start).dot(along_edge)
+    angle_between = acos(along_arc.dot(along_edge))
+    tangent = radius / tan(angle_between / 2)
+    bisector = (along_arc + along_edge).normalized()
+    center = apex + bisector * (radius / sin(angle_between / 2))
+    first, last = apex + along_arc * tangent, apex + along_edge * tangent
+    middle = center - bisector * radius
+    # Du coin, le long des bords courts, puis l'arrondi, et retour au coin
+    path.append(last)
+    edges = [Edge.make_line(a, b) for a, b in pairwise(path)]
+    edges += [
+        Edge.make_three_point_arc(last, middle, first),
+        Edge.make_line(first, path[0]),
+    ]
+    return Face(Wire(edges))
 
 
 def notch_corners() -> list[tuple[float, float]]:
@@ -199,7 +270,7 @@ def notch_corners() -> list[tuple[float, float]]:
 
 
 def dial_sheet(
-    tab_angle: int,
+    tab_angle: float,
     slot_extra: float = 0,
     pawl_extra: float = 0,
 ) -> tuple[Part, BuildSheet]:
@@ -224,13 +295,15 @@ def dial_sheet(
                 with BuildSketch(mode=Mode.SUBTRACT):
                     insert(pawl_window(pawl_start, slot_length))
 
-                slot_ends = 0, pawl_start, slot_length
+                slot_ends = pawl_start, slot_length
                 fillet(rounded_corners(sketch.vertices(), tab_angle, slot_ends), c.fillet)
                 Circle(c.rivet_diam / 2, mode=Mode.SUBTRACT)
 
                 # Vide du disque central où le cliquet se déplierait, sans arrondis
                 with BuildSketch(mode=Mode.SUBTRACT):
                     insert(pawl_pocket(pawl_start, slot_length, depth))
+                with BuildSketch(mode=Mode.SUBTRACT):
+                    insert(pawl_corner_cut(sketch, pawl_start))
 
                 # Entailles aux deux bouts du bord plat, pour dégager le tenon du
                 # présentoir
@@ -259,7 +332,7 @@ def dial_sheet(
     return builder.part, sheet
 
 
-def dial(tab_angle: int, slot_extra: float = 0, pawl_extra: float = 0) -> Part:
+def dial(tab_angle: float, slot_extra: float = 0, pawl_extra: float = 0) -> Part:
     """
     Construit le cadran configuré pour l'angle d'onglet donné.
 

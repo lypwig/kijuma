@@ -34,6 +34,14 @@ def front_cutter() -> Sketch:
     return sketch.sketch_local
 
 
+def round_disc_side(sheet: BuildSheet) -> None:
+    """Arrondit le coin rentrant à droite du disque, où le bord du panneau le rejoint."""
+    # Le disque dépasse dans la fente du cadran, un arrondi plus grand toucherait le disque
+    # du cadran quand il est tourné à fond
+    corner = u.slot_radii[1], 0
+    fillet(u.point_vertices(sheet.vertices(), [corner]), c.light_fillet)
+
+
 def view_radii() -> tuple[float, float]:
     """Construit les rayons extérieur et intérieur de la fenêtre en arc de cercle."""
     outer = u.dial_radius + c.base_view_width - c.dial_tab_height
@@ -423,6 +431,12 @@ def fold_wrap_tab(sheet: BuildSheet) -> None:
     # Le coin bas du prolongement est arrondi, comme les coins du bout du rabat
     corner = cast("Vector", mid.from_local_coords((second[0], bottom)))
     fillet(sheet.vertices().sort_by_distance(corner)[:1], c.fillet)
+    # Le coin rentrant, où le bord du rabat rejoint le haut du tenon, est arrondi aussi
+    inner = cast(
+        "Vector",
+        mid.from_local_coords((c.base_size / 2 - c.base_wrap_length, first[1])),
+    )
+    fillet(sheet.vertices().sort_by_distance(inner)[:1], c.fillet)
 
     # La charnière est le bord libre du prolongement, à 45° : le tenon est plié vers
     # l'arrière, et son bec traverse le panneau arrière comme celui des autres tenons
@@ -544,9 +558,9 @@ def front_corners(vertices: ShapeList[Vertex]) -> list[Vertex]:
     """Retourne les sommets du panneau avant à arrondir, sauf au bas de la fenêtre."""
     min_pos, max_pos = -c.base_size / 2 + 1, c.base_size
     corners = vertices.filter_by_position(Axis.Y, min_pos, max_pos)
-    # Pas d'arrondi au bas de la fenêtre, ni à droite du disque intérieur (début de la
-    # fente) ni en haut du pli du battant (milieu du bord droit), où le pli commence à angle
-    # vif
+    # Pas d'arrondi au bas de la fenêtre, ni au bout de la fente, ni en haut du pli du
+    # battant (milieu du bord droit), où le pli commence à angle vif. Le début de la fente
+    # à droite du disque est arrondi à part, par `round_disc_side`.
     skipped = [
         p
         for angle in (u.base_slot_angle, 0)
@@ -659,6 +673,7 @@ def base_sheet() -> tuple[Part, BuildSheet]:
                 insert(front_cutter())
 
             fillet(front_corners(sheet.vertices()), c.fillet)
+            round_disc_side(sheet)
 
             with BuildSketch(mode=Mode.SUBTRACT):
                 Circle(c.rivet_diam / 2)
