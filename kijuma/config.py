@@ -10,10 +10,9 @@ Unités exprimées en mm, sauf si indiqué.
 viewer_theme = "dark"  # thème du viewer : "light", "dark" ou "browser"
 
 # --- Animation ---
-animated_dial = 1  # numéro du cadran dont la page du livret est animée avec lui
 animated_votes = (5, 5, 5, 5, 5)  # participants par mention, de la 1re à la dernière
 animated_dial_duration = 2  # durée de chaque déplacement des cadrans
-animated_page_angle = -90  # course de la page du livret, en ° (négatif : vers la gauche)
+animated_page_angle = -90  # course des feuillets du livret, en ° (négatif : vers la gauche)
 
 # --- Plis ---
 base_wrap_angle = 180  # angle total des 2 plis du rabat
