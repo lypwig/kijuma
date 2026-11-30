@@ -39,6 +39,8 @@ def leaf(
     """
     Construit une feuille carrée aux coins arrondis, percée pour le rivet.
 
+    Le coin haut gauche, autour du rivet, est arrondi de `booklet_rivet_inset`.
+
     Avec `notched`, une encoche rectangulaire coupe son coin haut droit, sur toute sa
     largeur sauf `booklet_notch_inset`, et laisse voir les pages sous la couverture.
 
@@ -66,7 +68,15 @@ def leaf(
                         align=(Align.MAX, Align.MAX),
                         mode=Mode.SUBTRACT,
                     )
-            fillet(sketch.vertices(), c.fillet)
+            # Le coin haut gauche, concentrique au rivet, a son propre rayon. Les sommets
+            # de l'esquisse sont dans le plan : (x, z) devient (x, y).
+            top_left = Vector(
+                center_x() - x - c.booklet_size / 2,
+                center_z() - z + c.booklet_size / 2,
+            )
+            vertices = sketch.vertices().sort_by_distance(top_left)
+            fillet(vertices[1:], c.fillet)
+            fillet(sketch.vertices().sort_by_distance(top_left)[:1], c.booklet_rivet_inset)
             Circle(c.rivet_diam / 2, mode=Mode.SUBTRACT)
         extrude(amount=thickness)
     part = builder.part

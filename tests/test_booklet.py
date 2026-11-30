@@ -42,6 +42,7 @@ def test_leaves_are_square_with_rounded_corners(leaves: list[Shape]) -> None:
     """Chaque feuille est un carré de `booklet_size` aux coins arrondis, percé du rivet."""
     corner = (1 - pi / 4) * c.fillet**2
     hole = pi * (c.rivet_diam / 2) ** 2
+    big = (1 - pi / 4) * c.booklet_rivet_inset**2
     notch = c.booklet_notch_height * (c.booklet_size - c.booklet_notch_inset)
     for leaf in leaves:
         box = leaf.bounding_box()
@@ -49,7 +50,7 @@ def test_leaves_are_square_with_rounded_corners(leaves: list[Shape]) -> None:
         assert pytest.approx(c.booklet_size, abs=TOLERANCE) == box.size.Z
         covered = leaf in (leaves[0], leaves[-1])
         # 4 coins arrondis : avec l'encoche, 5 convexes et 1 concave, soit 4 en tout
-        area = c.booklet_size**2 - hole - 4 * corner - (notch if covered else 0)
+        area = c.booklet_size**2 - hole - 3 * corner - big - (notch if covered else 0)
         volume = sum(solid.volume for solid in leaf.solids())
         assert volume / box.size.Y == pytest.approx(area, abs=0.1)
 
@@ -189,3 +190,21 @@ def test_pages_pivot_around_the_rivet(leaves: list[Shape], pin: Shape) -> None:
         position = leaf.location.position
         assert position.X == pytest.approx(x, abs=TOLERANCE) == pytest.approx(axis.X)
         assert position.Z == pytest.approx(z, abs=TOLERANCE) == pytest.approx(axis.Z)
+
+
+def test_top_left_corner_is_rounded_around_the_rivet(
+    leaves: list[Shape],
+    pin: Shape,
+) -> None:
+    """Le coin haut gauche est un arc de rayon `booklet_rivet_inset` centré sur le rivet."""
+    center = pin.bounding_box().center()
+    for leaf in leaves:
+        arcs = [
+            e
+            for e in leaf.edges()
+            if e.geom_type == GeomType.CIRCLE
+            and e.radius == pytest.approx(c.booklet_rivet_inset, abs=TOLERANCE)
+        ]
+        assert len(arcs) == 2  # noqa: PLR2004 - une par face
+        assert pytest.approx(center.X, abs=TOLERANCE) == arcs[0].arc_center.X
+        assert pytest.approx(center.Z, abs=TOLERANCE) == arcs[0].arc_center.Z
