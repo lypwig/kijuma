@@ -45,6 +45,15 @@ card_group_label = "Carte"  # label du groupe de la carte graduée
 card = "Papier", (0.96, 0.94, 0.86)  # label et couleur du papier de la carte graduée
 card_ticks = "Graduations", (0.15, 0.15, 0.15)  # label et couleur des traits gravés
 
+# --- Livret ---
+booklet_group_label = "Livret"  # label du groupe du livret
+booklet_cover = (
+    "Couverture",
+    (0.78, 0.62, 0.42),
+)  # label et couleur du carton des couvertures
+booklet_page = "Page", (0.96, 0.94, 0.86)  # label et couleur du papier des pages
+booklet_rivet = "Rivet", (0.3, 0.3, 0.3)  # label et couleur du rivet du livret
+
 # --- Autre ---
 assembly_label = "Kijuma"
 base = "Socle", (0.7, 0.7, 0.7)  # label et couleur (r, g, b) du socle
@@ -109,6 +118,13 @@ dial_flap_gap = 0.3  # retrait de la pliure à chaque bout (pour éviter les che
 rivet_diam = 5  # diamètre de la tige du rivet, et des trous qui la reçoivent
 rivet_length = 10  # espace entre les 2 têtes du rivet
 rivet_head = 8, 1  # diamètre et épaisseur de la tête du rivet
+
+# === Livret ===
+
+booklet_size = 60  # largeur et hauteur des couvertures et des pages
+booklet_pages = 5  # nombre de pages en papier, entre les deux couvertures
+booklet_distance = 50  # distance entre le siège du rivet du socle et le dos du livret
+booklet_rivet_inset = 10  # distance du rivet à chaque bord du coin haut gauche
 
 # === Papier de proposition ===
 

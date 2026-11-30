@@ -5,28 +5,11 @@ from build123d import *
 from . import config as c
 from . import utils as u
 from .base import base
+from .booklet import booklet
 from .card import card
 from .dial import dial
 from .label import proposal
-
-
-def rivet(length: float) -> Part:
-    """Construit le rivet des cadrans au socle, avec une tête à chaque bout."""
-    head_diam, head_thickness = c.rivet_head
-    center = Align.CENTER, Align.CENTER
-    with BuildPart() as builder:
-        # Première tête, au-dessus du repère ; seconde tête identique, `length` plus bas
-        for z, align in ((0, Align.MIN), (-length, Align.MAX)):
-            with Locations((0, 0, z)):
-                head = Cylinder(head_diam / 2, head_thickness, align=(*center, align))
-            free_face = head.faces().sort_by(Axis.Z)[-1 if align == Align.MIN else 0]
-            fillet(free_face.edges().filter_by(GeomType.CIRCLE), c.light_fillet)
-        Cylinder(c.rivet_diam / 2, length, align=(*center, Align.MAX))
-
-    part = builder.part
-    part.label = c.rivet[0]
-    part.color = Color(c.rivet[1])
-    return part
+from .rivet import rivet
 
 
 def assembly() -> Compound:
@@ -61,5 +44,5 @@ def assembly() -> Compound:
     dials_group = Compound(label=c.dials_group_label, children=dials)
     return Compound(
         label=c.assembly_label,
-        children=[base_part, screw_part, dials_group, card(), proposal()],
+        children=[base_part, screw_part, dials_group, card(), proposal(), booklet()],
     )
