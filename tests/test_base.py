@@ -1,6 +1,6 @@
 """Vérifie la forme du socle : patte du support, volet, rabat, languettes et dents."""
 
-from math import atan2, cos, degrees, hypot, pi, radians, sin, tan
+from math import atan2, cos, degrees, hypot, pi, radians, sin, sqrt, tan
 
 import pytest
 from build123d import *
@@ -12,6 +12,7 @@ from kijuma.base import (
     cover_teeth_points,
     strips,
     window_bottom,
+    wrap_chamfer,
     wrap_tab_edge,
     wrap_tab_hinge,
     wrap_tab_out,
@@ -244,9 +245,18 @@ def test_wrap_has_disc_and_rivet_hole(body: Solid) -> None:
     assert any(pytest.approx(c.dial_disc_diam / 2) == e.radius for e in circles)
 
 
-def test_wrap_tip_has_two_rounded_corners(body: Solid) -> None:
-    """Le coin haut du bout du rabat et le coin bas de la languette sont arrondis."""
-    arcs = [
+def chamfer_fillet_centers() -> list[tuple[float, float]]:
+    """Retourne les centres des congés des 2 angles du chanfrein du rabat."""
+    (x1, z1), (x2, z2) = wrap_chamfer()
+    r = c.fillet
+    # Chaque centre est à `r` du chanfrein à 45° et à `r` du bord qui le rejoint, dans la
+    # matière : le bout du rabat, à gauche, et son bord haut
+    return [(x1 + r, z1 + r * (1 - sqrt(2))), (x2 - r * (1 - sqrt(2)), z2 - r)]
+
+
+def wrap_arcs(body: Solid) -> list[Edge]:
+    """Retourne les arcs de congé de la face avant du rabat, sans le trou du rivet."""
+    return [
         e
         for e in body.edges()
         if e.geom_type == GeomType.CIRCLE
@@ -255,15 +265,44 @@ def test_wrap_tip_has_two_rounded_corners(body: Solid) -> None:
         # Le trou du rivet, au centre, peut avoir le même rayon que les angles
         and hypot(e.arc_center.X, e.arc_center.Z) > c.rivet_diam
     ]
-    half = c.base_size / 2
-    centers = sorted((e.arc_center.X, e.arc_center.Z) for e in arcs)
-    tip = half - c.base_wrap_length + c.fillet
+
+
+def test_wrap_has_three_rounded_corners(body: Solid) -> None:
+    """Le coin bas de la languette et les deux angles du chanfrein sont arrondis."""
+    centers = sorted((e.arc_center.X, e.arc_center.Z) for e in wrap_arcs(body))
     # Le coin bas est celui du prolongement de la languette, qui descend à la verticale
-    low = wrap_tab_hinge()[1][0] + c.fillet
-    expected = [(low, -half + c.fillet), (tip, c.base_size / 2 - half - c.fillet)]
+    low = wrap_tab_hinge()[1][0] + c.fillet, -c.base_size / 2 + c.fillet
+    expected = sorted([low, *chamfer_fillet_centers()])
     assert len(centers) == len(expected)
-    for center, target in zip(centers, sorted(expected), strict=True):
+    for center, target in zip(centers, expected, strict=True):
         assert center == pytest.approx(target, abs=TOLERANCE)
+
+
+def test_wrap_top_left_corner_is_chamfered_at_45_degrees(body: Solid) -> None:
+    """Le coin haut gauche du rabat est coupé à 45°, sur `base_wrap_chamfer` de côté."""
+    (x1, z1), (x2, z2) = wrap_chamfer()
+    # Le coin du rabat est à (x1, z2) : le chanfrein enlève un triangle isocèle de côté
+    # `base_wrap_chamfer`, dont la pente est celle de la droite z - x = z1 - x1
+    assert x2 - x1 == pytest.approx(c.base_wrap_chamfer)
+    assert z2 - z1 == pytest.approx(c.base_wrap_chamfer)
+    slopes = [
+        e
+        for e in body.edges()
+        if e.geom_type == GeomType.LINE
+        and pytest.approx(wrap_outer_y(), abs=TOLERANCE) == e.center().Y
+        and all(
+            pytest.approx(z1 - x1, abs=TOLERANCE) == p.Z - p.X
+            for p in (e.position_at(0), e.position_at(1))
+        )
+    ]
+    assert len(slopes) == 1
+    # Les congés des 2 bouts raccourcissent la droite de leur longueur de tangente
+    tangent = c.fillet * tan(radians(22.5))
+    expected = c.base_wrap_chamfer * sqrt(2) - 2 * tangent
+    assert slopes[0].length == pytest.approx(expected, abs=TOLERANCE)
+    # Le coin d'origine est coupé : le point juste à l'intérieur n'a plus de matière
+    corner = Vector(x1 + 1, wrap_outer_y() + c.cardboard_thickness / 2, z2 - 1)
+    assert not body.is_inside(corner)
 
 
 def test_wrap_has_three_rounded_slots(body: Solid) -> None:
@@ -340,6 +379,9 @@ def test_cover_left_side_goes_down_at_45_degrees(body: Solid) -> None:
         and abs(e.end_point().X - e.start_point().X) > TOLERANCE
         and abs(e.end_point().Z - e.start_point().Z) > TOLERANCE
         and e.length > c.base_cover_disc_diam / 4  # hors des côtés des dents
+        # Descendante vers la droite : le chanfrein du rabat, derrière, monte vers la droite
+        and (e.end_point().X - e.start_point().X) * (e.end_point().Z - e.start_point().Z)
+        < 0
     ]
     assert len(slanted) == 1
     run = slanted[0].end_point().X - slanted[0].start_point().X

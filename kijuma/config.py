@@ -83,6 +83,7 @@ teeth_depth = 0.54  # profondeur des dents (disque du volet et cadrans)
 
 # --- Rabat (contourne la tranche droite, recouvre le volet) ---
 base_wrap_length = 180  # longueur du rabat replié sur la face avant, après la tranche
+base_wrap_chamfer = 20  # côté du chanfrein à 45° du coin haut gauche du rabat
 base_wrap_slot_width = 2  # largeur des fentes verticales et circulaires (arrondis exclus)
 base_wrap_slot_spacing = 100  # écart entre les fentes verticales
 base_wrap_slot_v_height = 50  # hauteur du centre des fentes verticales en partant du bas

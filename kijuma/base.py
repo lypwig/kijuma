@@ -240,10 +240,10 @@ def fold_wrap(sheet: BuildSheet) -> None:
     x, y = wrap_wall_end()
     end = sheet.rims().filter_by(Axis.Y).sort_by_distance((x, 0, -y))[0]
     flange(end, c.base_wrap_length, -angle)
-    # Les deux coins du bout du rabat sont arrondis
+    # Le coin bas du bout du rabat est arrondi ; le coin haut est chanfreiné, ensuite
     x, y = wrap_tip()
     tip = sheet.rims().filter_by(Axis.Y).sort_by_distance((x, 0, -y))[0]
-    fillet(tip.vertices(), c.fillet)
+    fillet(tip.vertices().sort_by(Axis.Y)[:1], c.fillet)
 
 
 def wrap_slot_arc() -> Edge:
@@ -261,6 +261,33 @@ def wrap_plane() -> Plane:
     # Replié contre la face avant du volet, puis déplié
     mid = Plane.XZ.offset(u.cover_offset + u.min_gap + c.cardboard_thickness / 2)
     return u.to_sheet(Plane(wrap_fold() * mid.location))
+
+
+def wrap_chamfer() -> tuple[tuple[float, float], tuple[float, float]]:
+    """Retourne les 2 bouts du chanfrein du coin haut gauche du rabat, vu de face."""
+    side = c.base_wrap_chamfer
+    left = c.base_size / 2 - c.base_wrap_length
+    # Le rabat ne monte que jusqu'à la hauteur du rivet, où le disque prend le relais
+    return (left, -side), (left + side, 0)
+
+
+def chamfer_wrap(sheet: BuildSheet) -> None:
+    """Coupe le coin haut gauche du rabat à 45°, et arrondit les 2 angles de la coupe."""
+    mid = wrap_plane()
+    (x1, y1), (x2, y2) = wrap_chamfer()
+    # Le triangle dépasse du rabat, mais prolonge exactement la droite du chanfrein
+    over = 1
+    with BuildSketch(mode=Mode.PRIVATE) as cut:
+        Polygon(
+            (x1 - over, y1 - over),
+            (x2 + over, y2 + over),
+            (x1 - over, y2 + over),
+            align=None,
+        )
+    u.sketch_on(sheet, mid, cut.sketch, Mode.SUBTRACT)
+    ends = [cast("Vector", mid.from_local_coords((x, y))) for x, y in ((x1, y1), (x2, y2))]
+    for end in ends:
+        fillet(sheet.vertices().sort_by_distance(end)[:1], c.fillet)
 
 
 def shape_wrap(sheet: BuildSheet) -> None:
@@ -397,6 +424,7 @@ def fold_sides(sheet: BuildSheet) -> None:
     fold_wrap(sheet)
     fold_wrap_tab(sheet)
     shape_wrap(sheet)
+    chamfer_wrap(sheet)
     shape_cover(sheet)
 
 
