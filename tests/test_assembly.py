@@ -54,8 +54,11 @@ POSITIONS = {
 def parts() -> list[Shape]:
     """Retourne le présentoir, le rivet et les cadrans de l'assemblage."""
     children = {c.label: c for c in merit_profile().children}
+    base_part = next(
+        p for p in children[c.base_group_label].children if p.label == c.base[0]
+    )
     dials = list(children[c.dials_group_label].children)
-    return [children[c.base[0]], children[c.rivet[0]], *dials]
+    return [base_part, children[c.rivet[0]], *dials]
 
 
 def overlaps(parts: list[Shape], angles: tuple[float, ...]) -> list[str]:

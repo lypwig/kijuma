@@ -41,7 +41,7 @@ def placed_outlines(placements: list[Placement]) -> list[Face]:
 def test_every_piece_is_placed(placements: list[Placement]) -> None:
     """Le présentoir et chaque cadran ont un patron sur la feuille."""
     labels = sorted(p.piece.label for p in placements)
-    assert labels == sorted([c.base[0], *(label for label, _ in c.dials)])
+    assert labels == sorted([c.base_group_label, *(label for label, _ in c.dials)])
 
 
 def test_pieces_stay_apart(placements: list[Placement]) -> None:

@@ -59,7 +59,10 @@ card_ticks = "Graduations", (0.15, 0.15, 0.15)  # label et couleur des traits gr
 
 # --- Livret ---
 booklet_group_label = "Livret"  # label du groupe du livret
-booklet_cover = "Couverture", cardboard_color  # label et couleur de la couverture
+booklet_cover_group_label = (
+    "Couverture"  # label du groupe de la couverture et de ses smileys
+)
+booklet_cover = "Carton", cardboard_color  # label et couleur du carton de la couverture
 booklet_smileys = "Smileys", (0.15, 0.15, 0.15)  # label et couleur des smileys gravés
 booklet_pages_group_label = "Feuillets"  # label du groupe des feuillets du livret
 booklet_rivet = "Rivet", (0.3, 0.3, 0.3)  # label et couleur du rivet du livret
@@ -67,8 +70,9 @@ booklet_rivet = "Rivet", (0.3, 0.3, 0.3)  # label et couleur du rivet du livret
 # --- Autre ---
 assembly_label = "Kijuma"
 merit_profile_label = "Profil de mérite"  # label du groupe du présentoir, des cadrans, etc.
-base = "Présentoir", cardboard_color  # label et couleur du présentoir
-base_smileys = "Smileys présentoir", (0.15, 0.15, 0.15)  # label et couleur des smileys
+base_group_label = "Présentoir"  # label du groupe du présentoir et de ses smileys
+base = "Carton", cardboard_color  # label et couleur du carton du présentoir
+base_smileys = "Smileys", (0.15, 0.15, 0.15)  # label et couleur des smileys
 rivet = "Rivet", (0.3, 0.3, 0.3)  # label et couleur du rivet
 
 # === Présentoir ===
@@ -143,7 +147,7 @@ booklet_distance = 70  # écart entre le bord droit du présentoir et le bord ga
 booklet_notch_height = 5  # hauteur de l'encoche des couvertures, en haut à droite
 booklet_notch_inset = 20  # largeur de l'encoche : celle du livret, moins cette valeur
 booklet_smiley_size = 6  # diamètre du cercle des smileys, sous les onglets
-booklet_smiley_gap = 1  # écart entre le bas de l'encoche et le haut des smileys
+booklet_smiley_gap = 2  # écart entre le bas de l'encoche et le haut des smileys
 booklet_clearance = 0.5  # jeu entre la couverture et les feuillets, de chaque côté
 booklet_rivet_inset = 10  # distance du rivet à chaque bord du coin haut gauche
 

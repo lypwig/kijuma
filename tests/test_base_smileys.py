@@ -81,8 +81,9 @@ def test_smiley_moods_go_from_big_smile_to_big_frown(engraving: Shape) -> None:
 def test_smileys_do_not_cut_into_the_display_or_the_dials() -> None:
     """Les smileys, en relief, ne pénètrent ni le présentoir ni les cadrans."""
     children = {p.label: p for p in merit_profile().children}
-    engraving = children[c.base_smileys[0]]
-    for part in (children[c.base[0]], *children[c.dials_group_label].children):
+    group = {p.label: p for p in children[c.base_group_label].children}
+    engraving = group[c.base_smileys[0]]
+    for part in (group[c.base[0]], *children[c.dials_group_label].children):
         common = part.intersect(engraving)
         assert sum(s.volume for s in common.solids()) < VOLUME_TOLERANCE if common else True
 

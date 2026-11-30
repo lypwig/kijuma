@@ -27,10 +27,15 @@ FLAT = 0.99  # composante minimale de la normale d'une face parallèle au plan X
 VOLUME_TOLERANCE = 0.05  # mm³, bruit de calcul d'un cylindre confondu avec son trou
 
 
+def cover_group() -> Shape:
+    """Retourne le groupe de la couverture : son carton et ses smileys."""
+    return next(p for p in booklet().children if p.label == c.booklet_cover_group_label)
+
+
 @pytest.fixture(scope="module")
 def cover() -> Shape:
     """Retourne la couverture du livret."""
-    return next(p for p in booklet().children if p.label == c.booklet_cover[0])
+    return next(p for p in cover_group().children if p.label == c.booklet_cover[0])
 
 
 @pytest.fixture(scope="module")
@@ -43,7 +48,7 @@ def pages() -> list[Shape]:
 @pytest.fixture(scope="module")
 def engraving() -> Shape:
     """Retourne les smileys gravés sur la couverture avant."""
-    return next(p for p in booklet().children if p.label == c.booklet_smileys[0])
+    return next(p for p in cover_group().children if p.label == c.booklet_smileys[0])
 
 
 @pytest.fixture(scope="module")
@@ -310,7 +315,7 @@ def test_assembly_groups_the_merit_profile_and_the_booklet_side_by_side() -> Non
     ]
     profile = next(p for p in root.children if p.label == c.merit_profile_label)
     labels = [p.label for p in profile.children]
-    assert c.base[0] in labels
+    assert c.base_group_label in labels
     assert c.dials_group_label in labels
     assert c.booklet_group_label not in labels
 
@@ -332,15 +337,18 @@ def test_cover_is_cardboard_colored_and_pages_have_the_dial_colors(
 
 
 def test_pages_are_in_their_own_group() -> None:
-    """Le livret a la couverture, ses smileys, le groupe des pages et le rivet."""
+    """Le livret a le groupe de la couverture, celui des pages et le rivet."""
     children = booklet().children
     assert [p.label for p in children] == [
-        c.booklet_cover[0],
-        c.booklet_smileys[0],
+        c.booklet_cover_group_label,
         c.booklet_pages_group_label,
         c.booklet_rivet[0],
     ]
-    assert len(children[2].children) == len(c.dials)
+    assert [p.label for p in children[0].children] == [
+        c.booklet_cover[0],
+        c.booklet_smileys[0],
+    ]
+    assert len(children[1].children) == len(c.dials)
 
 
 def test_pages_are_named_like_the_dials(pages: list[Shape]) -> None:

@@ -42,9 +42,10 @@ def merit_profile() -> Compound:
         screw_part.joints[f"pivot {i + 1}"].attach(dial_part.joints["pivot"])
 
     dials_group = Compound(label=c.dials_group_label, children=dials)
+    base_group = Compound(label=c.base_group_label, children=[base_part, smileys()])
     return Compound(
         label=c.merit_profile_label,
-        children=[base_part, smileys(), screw_part, dials_group, card(), proposal()],
+        children=[base_group, screw_part, dials_group, card(), proposal()],
     )
 
 

@@ -74,9 +74,9 @@ def flat_piece(label: str, sheet: BuildSheet) -> Piece:
 
 def flat_pieces() -> list[Piece]:
     """Retourne les patrons du présentoir et des cadrans."""
-    logger.info("Construction de %s", c.base[0])
+    logger.info("Construction de %s", c.base_group_label)
     _, sheet = base_sheet()
-    pieces = [flat_piece(c.base[0], sheet)]
+    pieces = [flat_piece(c.base_group_label, sheet)]
     for i, (label, _) in enumerate(c.dials):
         extra = (len(c.dials) - 1 - i) * c.cardboard_thickness
         logger.info("Construction de %s", label)
