@@ -6,6 +6,9 @@ Unités exprimées en mm, sauf si indiqué.
 
 # === Rendu 3D ===
 
+# --- Affichage ---
+viewer_theme = "dark"  # thème du viewer : "light", "dark" ou "browser"
+
 # --- Animation ---
 animated_dial = 1  # numéro du cadran à animer, avec sa page du livret
 animated_dial_angle = 180  # course du cadran animé, en °

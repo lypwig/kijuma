@@ -6,7 +6,7 @@ from ocp_viewer import Animation, show
 from . import config as c
 from .assembly import assembly
 
-show(assembly())
+show(assembly(), theme=c.viewer_theme)
 
 anim = Animation()
 label = c.dials[c.animated_dial - 1][0]
