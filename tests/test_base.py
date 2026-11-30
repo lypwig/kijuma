@@ -12,6 +12,7 @@ from kijuma.base import (
     base,
     cover_teeth_points,
     strips,
+    view_radii,
     window_bottom,
     wrap_chamfer,
     wrap_tab_edge,
@@ -268,15 +269,18 @@ def wrap_arcs(body: Solid) -> list[Edge]:
     ]
 
 
-def test_wrap_has_four_rounded_corners(body: Solid) -> None:
-    """Les coins bas et rentrant du tenon, et les 2 angles du chanfrein, sont arrondis."""
+def test_wrap_has_six_rounded_corners(body: Solid) -> None:
+    """Les coins du tenon, le chanfrein et les 2 côtés du disque sont arrondis."""
     centers = sorted((e.arc_center.X, e.arc_center.Z) for e in wrap_arcs(body))
     # Le coin bas est celui du prolongement du tenon, qui descend à la verticale
     low = wrap_tab_hinge()[1][0] + c.fillet, -c.base_size / 2 + c.fillet
     # Le coin rentrant est au bord gauche du rabat, au-dessus du tenon
     left = c.base_size / 2 - c.base_wrap_length
     inner = left - c.fillet, wrap_tab_hinge()[0][1] + c.fillet
-    expected = sorted([low, inner, *chamfer_fillet_centers()])
+    # Les coins rentrants du disque : à `fillet` au-dessus du bord haut du rabat
+    reach = sqrt((u.disc_radius + c.fillet) ** 2 - c.fillet**2)
+    disc = [(-reach, c.fillet), (reach, c.fillet)]
+    expected = sorted([low, inner, *disc, *chamfer_fillet_centers()])
     assert len(centers) == len(expected)
     for center, target in zip(centers, expected, strict=True):
         assert center == pytest.approx(target, abs=TOLERANCE)
@@ -409,12 +413,28 @@ def test_wrap_inner_corner_above_the_tab_is_rounded(body: Solid) -> None:
 def test_panel_corner_right_of_the_disc_is_rounded(body: Solid) -> None:
     """Le coin à droite du disque, entre son arc et le bord plat du panneau, est arrondi."""
     inner = u.slot_radii[1]
-    expected = sqrt((inner + c.light_fillet) ** 2 - c.light_fillet**2), c.light_fillet
+    expected = sqrt((inner + c.fillet) ** 2 - c.fillet**2), c.fillet
     arcs = [
         e
         for e in body.edges()
         if e.geom_type == GeomType.CIRCLE
-        and pytest.approx(c.light_fillet, abs=TOLERANCE) == e.radius
+        and pytest.approx(c.fillet, abs=TOLERANCE) == e.radius
+        and abs(e.center().Y - c.cardboard_thickness / 2) < c.cardboard_thickness
+        and pytest.approx(expected, abs=TOLERANCE) == (e.arc_center.X, e.arc_center.Z)
+    ]
+    assert arcs
+
+
+def test_window_start_corner_is_rounded(body: Solid) -> None:
+    """Le coin entre l'arc intérieur de la fenêtre et le bord plat est arrondi."""
+    inner = view_radii()[1]
+    # Le centre est à `fillet` sous le bord plat et à `rayon - fillet` du rivet
+    expected = -sqrt((inner - c.fillet) ** 2 - c.fillet**2), -c.fillet
+    arcs = [
+        e
+        for e in body.edges()
+        if e.geom_type == GeomType.CIRCLE
+        and pytest.approx(c.fillet, abs=TOLERANCE) == e.radius
         and abs(e.center().Y - c.cardboard_thickness / 2) < c.cardboard_thickness
         and pytest.approx(expected, abs=TOLERANCE) == (e.arc_center.X, e.arc_center.Z)
     ]

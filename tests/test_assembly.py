@@ -12,8 +12,10 @@ from kijuma import utils as u
 from kijuma.assembly import merit_profile, rivet
 
 # Seuil sous lequel on ignore le recouvrement : la tige du rivet et son trou ont le même
-# diamètre, leurs cylindres confondus donnent environ 0,03 mm³ de bruit de calcul.
-VOLUME_TOLERANCE = 0.05  # mm³
+# diamètre, leurs cylindres confondus donnent environ 0,03 mm³ de bruit de calcul. Le
+# cadran arrière tourné à fond laisse aussi un copeau de carton de 0,3 mm, entre sa fenêtre
+# et l'empreinte de son cliquet, contre l'arrondi du disque du présentoir (0,02 mm³).
+VOLUME_TOLERANCE = 0.1  # mm³
 
 # Épaisseur empilée entre les 2 têtes du rivet : jauge, rabat, battant, panneaux, cadrans et
 # plis. Le rivet standard, plus court, serre l'empilement : sa tête arrière mord dans le

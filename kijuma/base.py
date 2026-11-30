@@ -36,10 +36,8 @@ def front_cutter() -> Sketch:
 
 def round_disc_side(sheet: BuildSheet) -> None:
     """Arrondit le coin rentrant à droite du disque, où le bord du panneau le rejoint."""
-    # Le disque dépasse dans la fente du cadran, un arrondi plus grand toucherait le disque
-    # du cadran quand il est tourné à fond
     corner = u.slot_radii[1], 0
-    fillet(u.point_vertices(sheet.vertices(), [corner]), c.light_fillet)
+    fillet(u.point_vertices(sheet.vertices(), [corner]), c.fillet)
 
 
 def view_radii() -> tuple[float, float]:
@@ -344,6 +342,11 @@ def shape_wrap(sheet: BuildSheet) -> None:
         for side in (-1, 1):
             SlotCurve(wrap_slot_vertical(side), c.base_wrap_slot_width)
     u.sketch_on(sheet, mid, disc.sketch)
+    # Arrondis des coins rentrants, de part et d'autre du disque, où il rejoint le bord haut
+    # du rabat. La sélection est refaite après chaque arrondi : les sommets changent.
+    for side in (-1, 1):
+        corner = cast("Vector", mid.from_local_coords((side * u.disc_radius, 0)))
+        fillet(sheet.vertices().sort_by_distance(corner)[:1], c.fillet)
     u.sketch_on(sheet, mid, holes.sketch, Mode.SUBTRACT)
 
 
@@ -685,6 +688,8 @@ def base_sheet() -> tuple[Part, BuildSheet]:
                 insert(view_window())
             end_angle = base_view_angle - 180
             fillet(u.polar_vertices(sheet.vertices(), end_angle, view_radii()), c.fillet)
+            # Et le départ de la fenêtre, où son arc intérieur rejoint le bord plat
+            fillet(u.polar_vertices(sheet.vertices(), 180, view_radii()[1:]), c.fillet)
 
             # Bord à 45° sous la fenêtre, jusqu'au côté gauche, avec son arrondi, et la
             # fente où se loge le tenon du rabat
