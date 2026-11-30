@@ -12,7 +12,7 @@ viewer_theme = "dark"  # thème du viewer : "light", "dark" ou "browser"
 # --- Animation ---
 animated_dial = 1  # numéro du cadran à animer, avec sa page du livret
 animated_dial_angle = 180  # course du cadran animé, en °
-animated_page_angle = 270  # course de la page du livret animée avec lui, en °
+animated_page_angle = -90  # course de la page du livret, en ° (négatif : vers la gauche)
 
 # --- Pliures ---
 base_wrap_angle = 180  # angle total des 2 plis du rabat
