@@ -1,4 +1,4 @@
-"""Crée l'assemblage du profil de mérite, contenant le socle et les cadrans."""
+"""Crée l'assemblage : le profil de mérite, avec le socle et les cadrans, et le livret."""
 
 from build123d import *
 
@@ -12,8 +12,8 @@ from .label import proposal
 from .rivet import rivet
 
 
-def assembly() -> Compound:
-    """Construit l'assemblage."""
+def merit_profile() -> Compound:
+    """Construit le profil de mérite : socle, rivet, cadrans, carte et label."""
     base_part = base()
     screw_part = rivet(c.rivet_length)
 
@@ -43,6 +43,11 @@ def assembly() -> Compound:
 
     dials_group = Compound(label=c.dials_group_label, children=dials)
     return Compound(
-        label=c.assembly_label,
-        children=[base_part, screw_part, dials_group, card(), proposal(), booklet()],
+        label=c.merit_profile_label,
+        children=[base_part, screw_part, dials_group, card(), proposal()],
     )
+
+
+def assembly() -> Compound:
+    """Construit l'assemblage, qui contient le profil de mérite et le livret."""
+    return Compound(label=c.assembly_label, children=[merit_profile(), booklet()])

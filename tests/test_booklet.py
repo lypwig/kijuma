@@ -97,12 +97,24 @@ def test_booklet_parts_do_not_intersect(leaves: list[Shape], pin: Shape) -> None
 
 
 def test_booklet_does_not_touch_the_rest_of_the_assembly() -> None:
-    """Le livret est à `booklet_distance` du socle, sans rien de l'assemblage devant lui."""
+    """Le livret est à `booklet_distance` du socle, sans rien du profil devant lui."""
     children = {p.label: p for p in assembly().children}
-    others = Compound(
-        [p for label, p in children.items() if label != c.booklet_group_label],
-    )
-    gap = children[c.booklet_group_label].distance_to(others)
+    gap = children[c.booklet_group_label].distance_to(children[c.merit_profile_label])
     # Le plus proche est la tête avant du rivet du socle, qui dépasse du siège
     expected = c.booklet_distance - c.rivet_head[1]
     assert gap == pytest.approx(expected, abs=TOLERANCE)
+
+
+def test_assembly_groups_the_merit_profile_and_the_booklet_side_by_side() -> None:
+    """Le profil de mérite et le livret sont deux groupes au même niveau."""
+    root = assembly()
+    assert root.label == c.assembly_label
+    assert [p.label for p in root.children] == [
+        c.merit_profile_label,
+        c.booklet_group_label,
+    ]
+    profile = next(p for p in root.children if p.label == c.merit_profile_label)
+    labels = [p.label for p in profile.children]
+    assert c.base[0] in labels
+    assert c.dials_group_label in labels
+    assert c.booklet_group_label not in labels

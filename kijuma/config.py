@@ -56,6 +56,7 @@ booklet_rivet = "Rivet", (0.3, 0.3, 0.3)  # label et couleur du rivet du livret
 
 # --- Autre ---
 assembly_label = "Kijuma"
+merit_profile_label = "Profil de mérite"  # label du groupe du socle, des cadrans, etc.
 base = "Socle", (0.7, 0.7, 0.7)  # label et couleur (r, g, b) du socle
 rivet = "Rivet", (0.3, 0.3, 0.3)  # label et couleur du rivet
 

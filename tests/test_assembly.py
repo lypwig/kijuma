@@ -9,7 +9,7 @@ from build123d.topology import Shape
 
 from kijuma import config as c
 from kijuma import utils as u
-from kijuma.assembly import assembly, rivet
+from kijuma.assembly import merit_profile, rivet
 
 # Seuil sous lequel on ignore le recouvrement : la tige du rivet et son trou ont le même
 # diamètre, leurs cylindres confondus donnent environ 0,03 mm³ de bruit de calcul.
@@ -51,7 +51,7 @@ POSITIONS = {
 @pytest.fixture(scope="module")
 def parts() -> list[Shape]:
     """Retourne le socle, le rivet et les cadrans de l'assemblage."""
-    children = {c.label: c for c in assembly().children}
+    children = {c.label: c for c in merit_profile().children}
     dials = list(children[c.dials_group_label].children)
     return [children[c.base[0]], children[c.rivet[0]], *dials]
 
