@@ -10,8 +10,9 @@ Unités exprimées en mm, sauf si indiqué.
 viewer_theme = "dark"  # thème du viewer : "light", "dark" ou "browser"
 
 # --- Animation ---
-animated_dial = 1  # numéro du cadran à animer, avec sa page du livret
-animated_dial_angle = 180  # course du cadran animé, en °
+animated_dial = 1  # numéro du cadran dont la page du livret est animée avec lui
+animated_votes = (5, 5, 5, 5, 5)  # participants par mention, de la 1re à la dernière
+animated_dial_duration = 2  # durée de chaque déplacement des cadrans
 animated_page_angle = -90  # course de la page du livret, en ° (négatif : vers la gauche)
 
 # --- Plis ---
@@ -20,7 +21,7 @@ base_cover_angle = 180  # angle du pli du battant
 base_support_angle = 180  # angle du pli de la jambe
 
 # --- Jauge et proposition ---
-participants_amount = 25  # nombre de participants sur la jauge
+participants_amount = sum(animated_votes)  # nombre de participants sur la jauge
 proposal_text_content = "Proposition"  # Contenu du texte par défaut à graver sur le libellé
 
 # === Global ===
@@ -59,9 +60,7 @@ card_ticks = "Graduations", (0.15, 0.15, 0.15)  # label et couleur des traits gr
 
 # --- Livret ---
 booklet_group_label = "Livret"  # label du groupe du livret
-booklet_cover_group_label = (
-    "Couverture"  # label du groupe de la couverture et de ses smileys
-)
+booklet_cover_group_label = "Couverture"  # label du groupe de la couverture
 booklet_cover = "Carton", cardboard_color  # label et couleur du carton de la couverture
 booklet_smileys = "Smileys", (0.15, 0.15, 0.15)  # label et couleur des smileys gravés
 booklet_pages_group_label = "Feuillets"  # label du groupe des feuillets du livret
@@ -70,7 +69,7 @@ booklet_rivet = "Rivet", (0.3, 0.3, 0.3)  # label et couleur du rivet du livret
 # --- Autre ---
 assembly_label = "Kijuma"
 merit_profile_label = "Profil de mérite"  # label du groupe du présentoir, des cadrans, etc.
-base_group_label = "Présentoir"  # label du groupe du présentoir et de ses smileys
+base_group_label = "Présentoir"  # label du groupe du présentoir
 base = "Carton", cardboard_color  # label et couleur du carton du présentoir
 base_smileys = "Smileys", (0.15, 0.15, 0.15)  # label et couleur des smileys
 rivet = "Rivet", (0.3, 0.3, 0.3)  # label et couleur du rivet
@@ -105,9 +104,7 @@ base_wrap_chamfer = 18  # côté du chanfrein à 45° du coin haut gauche du rab
 base_wrap_slot_width = 2  # largeur des fentes verticales et circulaires (arrondis exclus)
 base_wrap_slot_spacing = 110  # écart entre les fentes verticales
 base_wrap_slot_v_height = 50  # hauteur du centre des fentes verticales en partant du bas
-base_wrap_slot_v_radius = (
-    10  # rayon des arcs des bouts des fentes verticales, vers le centre
-)
+base_wrap_slot_v_radius = 10  # rayon des arcs des bouts des fentes verticales
 base_wrap_slot_arc_diam = 60  # diamètre de la fente circulaire
 base_wrap_slot_arc_angle = 200  # angle de la fente circulaire
 

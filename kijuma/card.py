@@ -63,6 +63,25 @@ def tick_ends(angle: float) -> tuple[tuple[float, float], ...]:
     )
 
 
+def dial_moves() -> list[tuple[int, float]]:
+    """
+    Retourne les déplacements successifs des cadrans : (nombre de cadrans, angle en °).
+
+    Les cadrans bougent par groupes, chacun d'autant de traits que de participants de la
+    dernière mention : d'abord tous les cadrans, puis tous sauf le dernier (de la dernière
+    mention) de la valeur de l'avant-dernière, et ainsi de suite jusqu'au 1er seul. Les
+    cadrans arrière bougent donc le plus, et le 1er finit sur le trait du maximum.
+    """
+    votes, step = c.animated_votes, tick_step()
+    return [(len(votes) - i, votes[len(votes) - 1 - i] * step) for i in range(len(votes))]
+
+
+def dial_angles() -> list[float]:
+    """Retourne l'angle final de chaque cadran, de l'arrière à l'avant, en °."""
+    moves = dial_moves()
+    return [sum(angle for count, angle in moves if i < count) for i in range(len(moves))]
+
+
 def long_angles() -> list[float]:
     """Retourne les angles des trois grands traits : le maximum, la médiane, le minimum."""
     # Les traits sont à pas égaux : la médiane est à mi-chemin entre le 0 et le maximum,

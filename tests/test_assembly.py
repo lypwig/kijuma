@@ -10,6 +10,7 @@ from build123d.topology import Shape
 from kijuma import config as c
 from kijuma import utils as u
 from kijuma.assembly import merit_profile, rivet
+from kijuma.card import dial_angles
 
 # Seuil sous lequel on ignore le recouvrement : la tige du rivet et son trou ont le même
 # diamètre, leurs cylindres confondus donnent environ 0,03 mm³ de bruit de calcul. Le
@@ -47,6 +48,7 @@ POSITIONS = {
     "escalier 20": (99, 81, 60, 39, 21),
     "escalier fin": (12, 9, 6, 3, 0),
     "escalier haut": (180, 150, 120, 90, 60),
+    "fin d'animation": tuple(dial_angles()),
 }
 
 
