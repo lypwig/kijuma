@@ -1,6 +1,6 @@
 """La jauge, en papier fin, en arc de cercle, plaquée contre le rabat."""
 
-from math import cos, hypot, inf, isclose, radians, sin
+from math import acos, atan2, cos, hypot, inf, isclose, radians, sin
 
 from build123d import *
 
@@ -10,50 +10,72 @@ from .base import wrap_fold
 from .text import stroke_face, text_strokes
 
 
-def card_ears() -> list[list[tuple[float, float]]]:
+def card_ears() -> list[tuple[tuple[float, float], tuple[float, float]]]:
     """
-    Retourne les triangles des excroissances, de part et d'autre de la jauge.
+    Retourne les 2 excroissances de la jauge, à gauche puis à droite.
 
-    Chacune part de l'arc, à 0° ou 180°, avance de `card_ear_length` vers l'extérieur,
-    puis rejoint le coin bas, au bout de l'arc.
+    Chacune part de l'arc, à 180° ou 0°, et avance de `card_ear_length` vers l'extérieur :
+    ce sont ses deux sommets, le bord de la jauge descend ensuite à la verticale.
     """
-    start, end = arc_limits()
     radius, length = u.disc_radius, c.card_ear_length
-    corners = [(radius * cos(radians(a)), radius * sin(radians(a))) for a in (start, end)]
-    return [
-        [(side * radius, 0), (side * (radius + length), 0), corner]
-        for side, corner in zip((1, -1), corners, strict=True)
-    ]
+    return [((side * radius, 0), (side * (radius + length), 0)) for side in (-1, 1)]
+
+
+def card_notch() -> list[tuple[float, float]]:
+    """
+    Retourne les points de l'encoche, de gauche à droite.
+
+    Ce sont le coin du bas puis le point de tangente au trou du rivet, à gauche, et leurs
+    symétriques à droite.
+
+    L'encoche s'élargit du rivet jusqu'à `card_notch_width`, au bas de la jauge. Ses côtés
+    sont les tangentes du trou, et non des droites qui partent de son centre.
+    """
+    depth, half, radius = c.card_bottom_depth, c.card_notch_width / 2, c.rivet_diam / 2
+    # La tangente du côté droit touche le trou à l'angle du coin, élargi de l'écart acos
+    angle = atan2(-depth, half) + acos(radius / hypot(half, depth))
+    touch = radius * cos(angle), radius * sin(angle)
+    return [(-half, -depth), (-touch[0], touch[1]), touch, (half, -depth)]
 
 
 def card_outline() -> Face:
     """
-    Construit le contour de la jauge, un secteur de disque entaillé en son centre.
+    Construit le contour de la jauge : un demi-disque, des bords verticaux et un bas droit.
 
-    Une excroissance de chaque côté s'ajoute à l'arc, à 0° et 180°.
+    Le bas est entaillé d'un triangle, dont les côtés sont les tangentes du trou du rivet.
+    Une excroissance de chaque côté s'ajoute à l'arc, à 0° et 180°, et le papier descend de
+    là à la verticale.
     """
-    start, end = arc_limits()
     ears = card_ears()
+    depth = c.card_bottom_depth
+    left_ear, right_ear = ears[0][1], ears[1][1]
+    corner_left, touch_left, touch_right, corner_right = card_notch()
     with BuildSketch() as sketch:
         with BuildLine():
-            arc = CenterArc((0, 0), u.disc_radius, start, end - start)
-            Polyline(arc @ 1, (0, 0), arc @ 0)
+            arc = CenterArc((0, 0), u.disc_radius, 0, 180)
+            Polyline(
+                arc @ 1,
+                left_ear,
+                (left_ear[0], -depth),
+                corner_left,
+                touch_left,
+            )
+            # Le trou du rivet est contourné par le haut, entre les deux tangentes
+            ThreePointArc(touch_left, (0, c.rivet_diam / 2), touch_right)
+            Polyline(
+                touch_right,
+                corner_right,
+                (right_ear[0], -depth),
+                right_ear,
+                arc @ 0,
+            )
         make_face()
-        for ear in ears:
-            Polygon(*ear, align=None)
-        Circle(c.rivet_diam / 2, mode=Mode.SUBTRACT)
         # Les excroissances sont petites : leurs deux angles ont un arrondi léger
-        ear_points = [point for ear in ears for point in ear[:2]]
-        light = u.point_vertices(sketch.vertices(), ear_points)
-        fillet([v for v in sketch.vertices() if v not in light], c.fillet)
+        ear_points = [point for ear in ears for point in ear]
+        corners = [corner_left, corner_right, (left_ear[0], -depth), (right_ear[0], -depth)]
+        fillet(u.point_vertices(sketch.vertices(), corners), c.fillet)
         fillet(u.point_vertices(sketch.vertices(), ear_points), c.light_fillet)
     return sketch.sketch.face()
-
-
-def arc_limits() -> tuple[float, float]:
-    """Retourne les angles de début et de fin de l'arc, centré vers le haut."""
-    half = c.base_wrap_slot_arc_angle / 2
-    return 90 - half, 90 + half
 
 
 def tick_step() -> float:
