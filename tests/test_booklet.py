@@ -166,7 +166,7 @@ def test_pages_turn_without_touching_the_cover(cover: Shape, pages: list[Shape])
     steps = 9
     for page in (pages[0], pages[-1]):
         for step in range(steps + 1):
-            angle = c.animated_page_angle * step / steps
+            angle = -c.animated_page_angle * step / steps
             turned = page.rotate(axis, angle)
             assert volume(turned & cover) < VOLUME_TOLERANCE, f"{page.label} à {angle}°"
 

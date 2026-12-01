@@ -9,6 +9,8 @@ from . import utils as u
 from .base import wrap_fold
 from .text import stroke_face, text_strokes
 
+PARTICIPANTS_AMOUNT = sum(c.animated_votes)  # nombre de participants sur la jauge
+
 
 def card_ears() -> list[tuple[tuple[float, float], tuple[float, float]]]:
     """
@@ -81,7 +83,7 @@ def card_outline() -> Face:
 def tick_step() -> float:
     """Retourne l'écart angulaire entre deux traits, en nombre entier de crans."""
     # N participants font N intervalles, qui doivent tenir dans les 180° des crans
-    count = c.participants_amount
+    count = PARTICIPANTS_AMOUNT
     if count < 1 or count > c.teeth_count:
         msg = f"{count} participants ne tiennent pas sur {c.teeth_count} crans"
         raise ValueError(msg)
@@ -96,7 +98,7 @@ def tick_angles() -> list[float]:
     (180°) et les suivants avancent vers la droite d'un nombre entier de crans : le trait
     du nombre maximal est donc à 180° moins ce nombre de crans, souvent au-dessus de 0°.
     """
-    step, count = tick_step(), c.participants_amount
+    step, count = tick_step(), PARTICIPANTS_AMOUNT
     return [180 - step * (count - i) for i in range(count + 1)]
 
 
@@ -104,7 +106,7 @@ def tick_ends(angle: float) -> tuple[tuple[float, float], ...]:
     """Retourne les bouts, intérieur puis extérieur, du trait radial à `angle` degrés."""
     # Les traits rayonnent depuis le rivet, centre de l'arc
     center = 0, 0
-    outer = u.disc_radius - c.card_tick_margin
+    outer = u.disc_radius
     radius = outer - c.card_tick_length, outer
     return tuple(
         (center[0] + r * cos(radians(angle)), center[1] + r * sin(radians(angle)))
@@ -168,7 +170,7 @@ def long_tick_ends(angle: float) -> list[tuple[tuple[float, float], ...]]:
     chiffre, il s'interrompt, avec un peu de jeu autour du chiffre, au lieu de le barrer.
     """
     inner = (c.base_wrap_slot_arc_diam + c.base_wrap_slot_width) / 2
-    outer = u.disc_radius - c.card_tick_margin
+    outer = u.disc_radius
     spans = [
         span
         for group in digit_groups()
@@ -211,7 +213,7 @@ def card_ticks() -> list[Wire]:
 
 def digit_step() -> int:
     """Retourne l'écart entre deux chiffres gravés : 2 si les participants sont nombreux."""
-    return 2 if c.participants_amount >= c.card_digit_step_from else 1
+    return 2 if PARTICIPANTS_AMOUNT >= c.card_digit_step_from else 1
 
 
 def digit_groups() -> list[list[Wire]]:
@@ -223,9 +225,9 @@ def digit_groups() -> list[list[Wire]]:
     Si le nombre maximal est alors impair, il est quand même gravé, à la place du nombre
     pair suivant, où le trait n'existe pas.
     """
-    inner = u.disc_radius - c.card_tick_margin - c.card_tick_length
+    inner = u.disc_radius - c.card_tick_length
     radius = inner - c.card_digit_gap - c.card_digit_size / 2
-    count, step = c.participants_amount, digit_step()
+    count, step = PARTICIPANTS_AMOUNT, digit_step()
     numbered = [(count - i, angle) for i, angle in enumerate(tick_angles())]
     shown = [(number, angle) for number, angle in numbered if number % step == 0]
     # Le nombre pair suivant le maximal serait un pas plus loin que le trait du maximal
@@ -274,8 +276,8 @@ def card() -> Compound:
             insert(card_outline())
         extrude(amount=-c.paper_thickness)
     paper = paper_builder.part
-    paper.label = c.card[0]
-    paper.color = Color(*c.card[1])
+    paper.label = c.paper[0]
+    paper.color = Color(*c.paper[1])
 
     # Chaque trait est un petit rectangle, de la largeur de la gravure, et chaque chiffre
     # est tracé d'un trait épaissi à cette largeur

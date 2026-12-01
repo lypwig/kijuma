@@ -26,7 +26,7 @@ def merit_profile() -> Compound:
     for i, (_, color) in enumerate(c.dials):
         pawl_extra = (len(c.dials) - 1 - i) * c.cardboard_thickness
         dial_part = dial(i * c.dial_tab_step, i * c.dial_slot_step, pawl_extra)
-        dial_part.label = c.dial_cardboard_label
+        dial_part.label = c.cardboard[0]
         dial_part.color = Color(*color)
         # Rivet : pivot du cadran, sous la tête : jauge, rabat, battant, panneau, cadrans
         depth = u.rivet_seat + (i + 1) * c.cardboard_thickness

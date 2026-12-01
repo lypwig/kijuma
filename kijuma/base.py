@@ -613,7 +613,7 @@ def shape_strip_head(
     repère de la tôle, qui l'emmène de sa place repliée à sa place courante.
     """
     thickness = c.cardboard_thickness
-    head = width - 2 * c.base_strip_stop - 2 * c.base_strip_clearance
+    head = width - 2 * c.base_strip_stop
     # La base vient en butée sur la face avant du panneau arrière, le bec la traverse
     back_front = (len(c.dials) + 1) * thickness
     # Le plan du tenon : son axe x suit le tenon, à `angle` de l'axe x du
@@ -643,10 +643,7 @@ def cut_strip_window(
 ) -> None:
     """Perce dans le panneau arrière la fenêtre où passe le bec d'un tenon."""
     back_z = sheet.flats().sort_by(Face.area)[-1].center().Z
-    window = (
-        width - 2 * c.base_strip_stop,
-        c.cardboard_thickness + 2 * c.base_strip_clearance,
-    )
+    window = (width - 2 * c.base_strip_stop, c.cardboard_thickness)
     with Locations((*center, back_z)):
         Rectangle(*window, rotation=angle, mode=Mode.SUBTRACT)
 
@@ -732,6 +729,6 @@ def base_sheet() -> tuple[Part, BuildSheet]:
 def base() -> Part:
     """Construit la pièce correspondant au présentoir."""
     part, _ = base_sheet()
-    part.label = c.base[0]
-    part.color = Color(c.base[1])
+    part.label = c.cardboard[0]
+    part.color = Color(c.cardboard[1])
     return part

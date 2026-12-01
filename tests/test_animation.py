@@ -76,7 +76,7 @@ def test_pages_pause_when_unfolded() -> None:
         flat = [
             t2 - t1
             for (t1, v1), (t2, v2) in pairwise(zip(times, values, strict=True))
-            if v1 == v2 == c.animated_page_angle
+            if v1 == v2 == -c.animated_page_angle
         ]
         assert flat == [pytest.approx(c.animated_step_pause, abs=TOLERANCE)]
 
@@ -106,7 +106,7 @@ def test_each_page_opens_to_the_animated_angle_and_closes() -> None:
     """Chaque feuillet va à `animated_page_angle`, et revient fermé."""
     for _, values in page_tracks().values():
         assert values[-1] == 0
-        assert max(values, key=abs) == c.animated_page_angle
+        assert max(values, key=abs) == -c.animated_page_angle
 
 
 def test_final_pause_then_dials_go_back_in_the_reverse_order() -> None:

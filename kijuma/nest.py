@@ -9,6 +9,8 @@ from math import ceil, hypot
 import numpy as np
 from build123d import *
 
+from kijuma.export import EXPORT_RESOLUTION, EXPORT_ROTATION_STEP
+
 from . import config as c
 
 logger = logging.getLogger(__name__)
@@ -190,7 +192,7 @@ def turned_outline(piece: Piece, angle: float) -> Face:
 
 def best_spot(taken: Spectrum, piece: Piece, angle: float, margin: int) -> Spot | None:
     """Retourne la place libre la plus à gauche pour le patron pivoté de `angle`."""
-    grid = rasterize(turned_outline(piece, angle), c.export_resolution)
+    grid = rasterize(turned_outline(piece, angle), EXPORT_RESOLUTION)
     height, width = taken.sheet
     rows, columns = grid.shape
     if rows > height - 2 * margin or columns > width - 2 * margin:
@@ -227,7 +229,7 @@ def nest(
     sheet: tuple[float, float] = c.export_cardboard_sheet_size,
     gap: float = c.export_gap,
     margin: float = c.export_margin,
-    step: float = c.export_rotation_step,
+    step: float = EXPORT_ROTATION_STEP,
 ) -> list[list[Placement]]:
     """
     Range les patrons sur des feuilles, en minimisant la longueur utilisée de chacune.
@@ -239,7 +241,7 @@ def nest(
     voisins. Ils ne sont que pivotés, jamais retournés, et ceux qui portent du texte ne
     sont pas pivotés. Lève ValueError si un patron ne tient pas même sur une feuille vide.
     """
-    resolution = c.export_resolution
+    resolution = EXPORT_RESOLUTION
     shape = ceil(sheet[1] / resolution), ceil(sheet[0] / resolution)
     reach, border = ceil(gap / resolution) + 1, ceil(margin / resolution)
     grids: list[Grid] = []  # la grille occupée de chaque feuille

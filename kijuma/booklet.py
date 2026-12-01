@@ -300,7 +300,7 @@ def fold() -> Part:
 
 def cover() -> Part:
     """Construit la couverture, d'une pièce : deux côtés reliés par le pli du bas."""
-    cover_label, color = c.booklet_cover
+    cover_label, color = c.cardboard
     thickness = c.cardboard_thickness
     depth = -u.base_back
     front_depth = depth + stack_thickness() - thickness
@@ -424,8 +424,8 @@ def booklet() -> Compound:
     # La tête arrière est derrière la couverture arrière, la tête avant devant l'autre
     x, z = rivet_position()
     pin = rivet(stack_thickness())
-    pin.label = c.booklet_rivet[0]
-    pin.color = Color(*c.booklet_rivet[1])
+    pin.label = c.rivet[0]
+    pin.color = Color(*c.rivet[1])
     pin.locate(Location((x, -depth, z), (90, 0, 0)))
     pages_group = Compound(label=c.booklet_pages_group_label, children=pages)
     cover_group = Compound(label=c.booklet_cover_group_label, children=[cover(), smileys()])

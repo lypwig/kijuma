@@ -112,7 +112,7 @@ def page_tracks() -> dict[str, Track]:
     for i, (label, _) in enumerate(c.dials):
         track: Track = [0.0], [0.0]
         start = i * period
-        move_to(track, start, start + swing, c.animated_page_angle)
+        move_to(track, start, start + swing, -c.animated_page_angle)
         move_to(track, start + swing + pause, start + 2 * swing + pause, 0.0)
         tracks[label] = track
     return tracks

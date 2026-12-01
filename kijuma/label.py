@@ -62,8 +62,8 @@ def proposal() -> Compound:
             insert(label_outline())
         extrude(amount=-c.paper_thickness)
     paper = paper_builder.part
-    paper.label = c.proposal_sheet[0]
-    paper.color = Color(*c.proposal_sheet[1])
+    paper.label = c.paper[0]
+    paper.color = Color(*c.paper[1])
 
     # Le texte est lu depuis l'avant, tracé d'un trait, chaque trait épaissi à la largeur de
     # la gravure, bouts arrondis

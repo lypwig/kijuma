@@ -24,7 +24,8 @@ logger = logging.getLogger(__name__)
 
 CARDBOARD_FILE = "carton.svg"
 PAPER_FILE = "papier.svg"
-
+EXPORT_ROTATION_STEP = 15  # pas des rotations essayées pour ranger chaque pièce, en degrés
+EXPORT_RESOLUTION = 1  # taille des pixels de la grille de rangement
 PARALLEL = 0.999  # cosinus minimal entre deux directions considérées parallèles
 TOLERANCE = 1e-3  # distance en dessous de laquelle deux points sont confondus, en mm
 
@@ -258,16 +259,17 @@ def paper_pieces(
     pieces = [
         paper_piece(
             label_outline(),
-            f"{c.proposal_sheet[0]} {text}",
+            f"{c.proposal_group_label} {text}",
             list(label_text(text)),
         )
         for text in texts
     ]
-    for count in cards or [c.participants_amount]:
+    for count in cards or [sum(c.animated_votes)]:
         # La jauge lit `participants_amount` : on le change le temps de la dessiner
         with patch.object(c, "participants_amount", count):
             engravings = card_ticks() + card_digits()
-            pieces.append(paper_piece(card_outline(), f"{c.card[0]} {count}", engravings))
+            piece = paper_piece(card_outline(), f"{c.card_group_label} {count}", engravings)
+            pieces.append(piece)
     # Les pages du livret, une par cadran, sont découpées avec leur trou de rivet
     for i, (label, _) in enumerate(c.dials):
         if amount:
