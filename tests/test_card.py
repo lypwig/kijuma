@@ -12,6 +12,7 @@ from kijuma.base import base
 from kijuma.card import (
     card,
     card_digits,
+    card_ears,
     card_outline,
     card_ticks,
     digit_groups,
@@ -46,6 +47,14 @@ def folded(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(c, "base_wrap_angle", 180)
 
 
+def ears_area() -> float:
+    """Retourne l'aire des triangles des excroissances, avant leurs arrondis."""
+    total = 0.0
+    for (x0, y0), (x1, y1), (x2, y2) in card_ears():
+        total += abs((x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0)) / 2
+    return total
+
+
 def test_card_is_an_arc_of_the_dials_disc() -> None:
     """La jauge est un secteur du rayon du disque des cadrans, centré vers le haut."""
     outline = card_outline()
@@ -55,8 +64,8 @@ def test_card_is_an_arc_of_the_dials_disc() -> None:
     # Le secteur de l'angle de la fente circulaire, moins l'encoche centrale
     sector = u.disc_radius**2 * radians(c.base_wrap_slot_arc_angle) / 2
     notch = pi * (c.rivet_diam / 2) ** 2 * c.base_wrap_slot_arc_angle / 360
-    # Les arrondis des angles ôtent un peu de papier
-    assert sector - notch - 50 < outline.area < sector - notch
+    # Les arrondis des angles ôtent un peu de papier, les excroissances en ajoutent
+    assert sector - notch - 50 < outline.area < sector - notch + ears_area()
 
 
 def test_card_center_is_cut_for_the_rivet_stem() -> None:
@@ -258,3 +267,22 @@ def test_odd_maximum_is_engraved_where_the_next_even_number_would_be(
     assert angle == pytest.approx(tick_angles()[0] - tick_step(), abs=3)
     assert len(digit_groups()) == 13 + 1
     assert abs(first) < u.disc_radius
+
+
+def test_card_has_an_ear_on_each_side() -> None:
+    """La jauge a une excroissance à 0° et 180°, qui avance vers l'extérieur."""
+    box = card_outline().bounding_box()
+    # Les arrondis rognent le bout : l'avancée est un peu en dessous de `card_ear_length`
+    assert (
+        u.disc_radius + c.card_ear_length - 1
+        < box.max.X
+        < u.disc_radius + c.card_ear_length
+    )
+    assert pytest.approx(-box.min.X, abs=1e-6) == box.max.X
+    for ear in card_ears():
+        start, out, corner = ear
+        assert start[1] == 0 == out[1]
+        assert abs(out[0]) - abs(start[0]) == pytest.approx(c.card_ear_length)
+        # Elle rejoint le coin bas, au bout de l'arc : sous le niveau de 0°, du même côté
+        assert corner[1] < 0
+        assert corner[0] * start[0] > 0

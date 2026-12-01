@@ -162,6 +162,7 @@ card_digit_size = 4.5  # hauteur des chiffres
 card_digit_gap = 1.5  # distance entre le bout intérieur des traits et les chiffres
 card_digit_step_from = 21  # nombre de participants dès lequel un chiffre sur 2 est gravé
 card_tick_margin = 0  # distance entre le bout extérieur des traits et le bord de la jauge
+card_ear_length = 3  # avancée des excroissances, de part et d'autre de la jauge
 
 # === Export SVG ===
 

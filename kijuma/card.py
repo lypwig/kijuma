@@ -10,16 +10,43 @@ from .base import wrap_fold
 from .text import stroke_face, text_strokes
 
 
-def card_outline() -> Face:
-    """Construit le contour de la jauge, un secteur de disque entaillé en son centre."""
+def card_ears() -> list[list[tuple[float, float]]]:
+    """
+    Retourne les triangles des excroissances, de part et d'autre de la jauge.
+
+    Chacune part de l'arc, à 0° ou 180°, avance de `card_ear_length` vers l'extérieur,
+    puis rejoint le coin bas, au bout de l'arc.
+    """
     start, end = arc_limits()
+    radius, length = u.disc_radius, c.card_ear_length
+    corners = [(radius * cos(radians(a)), radius * sin(radians(a))) for a in (start, end)]
+    return [
+        [(side * radius, 0), (side * (radius + length), 0), corner]
+        for side, corner in zip((1, -1), corners, strict=True)
+    ]
+
+
+def card_outline() -> Face:
+    """
+    Construit le contour de la jauge, un secteur de disque entaillé en son centre.
+
+    Une excroissance de chaque côté s'ajoute à l'arc, à 0° et 180°.
+    """
+    start, end = arc_limits()
+    ears = card_ears()
     with BuildSketch() as sketch:
         with BuildLine():
             arc = CenterArc((0, 0), u.disc_radius, start, end - start)
             Polyline(arc @ 1, (0, 0), arc @ 0)
         make_face()
+        for ear in ears:
+            Polygon(*ear, align=None)
         Circle(c.rivet_diam / 2, mode=Mode.SUBTRACT)
-        fillet(sketch.vertices(), c.fillet)
+        # Les excroissances sont petites : leurs deux angles ont un arrondi léger
+        ear_points = [point for ear in ears for point in ear[:2]]
+        light = u.point_vertices(sketch.vertices(), ear_points)
+        fillet([v for v in sketch.vertices() if v not in light], c.fillet)
+        fillet(u.point_vertices(sketch.vertices(), ear_points), c.light_fillet)
     return sketch.sketch.face()
 
 
