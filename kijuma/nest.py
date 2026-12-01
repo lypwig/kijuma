@@ -13,6 +13,7 @@ from . import config as c
 
 logger = logging.getLogger(__name__)
 
+Point = tuple[float, float]
 Grid = np.ndarray  # tableau de booléens : vrai là où la grille est occupée
 EXPORT_ROTATION_STEP = 15  # pas des rotations essayées pour ranger chaque pièce, en degrés
 QUARTER_TURNS = [0.0, 90.0, 180.0, 270.0]  # rotations des pièces gravées, en degrés
@@ -63,6 +64,22 @@ class Sheet:
     name: str
     size: tuple[float, float]  # longueur et largeur
     placements: list[Placement]
+
+
+def used_length(placements: Iterable[Placement]) -> float:
+    """Retourne la longueur utilisée de la feuille : où le dernier patron finit, en mm."""
+    return max((p.placed().outline.bounding_box().max.X for p in placements), default=0)
+
+
+def end_line(placements: Iterable[Placement], width: float) -> tuple[Point, Point]:
+    """
+    Retourne les bouts de la ligne verticale où s'arrête le rangement, en mm.
+
+    Elle est à `export_gap` du dernier patron, comme les patrons entre eux, et va d'une
+    marge `export_margin` du bas à une marge du haut de la feuille de largeur `width`.
+    """
+    x = used_length(placements) + c.export_gap
+    return (x, c.export_margin), (x, width - c.export_margin)
 
 
 @dataclass

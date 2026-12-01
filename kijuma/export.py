@@ -21,7 +21,7 @@ from .booklet import bend_length, flat_cover, flat_face, leaf, spine_width
 from .card import card_digits, card_outline, card_ticks
 from .dial import dial_args, dial_sheet, engraving_marks
 from .label import label_outline, label_text
-from .nest import Piece, Placement, Sheet, nest
+from .nest import Piece, Placement, Sheet, end_line, nest, used_length
 from .pdf import write_pdf
 from .text import text_strokes
 
@@ -30,6 +30,7 @@ logger = logging.getLogger(__name__)
 CARDBOARD_FILE = "carton.svg"
 PAPER_FILE = "papier.svg"
 PDF_FILE = "apercu.pdf"
+END_GROUP = "Fin"  # groupe SVG de la ligne où s'arrête le rangement
 SVG_NAMESPACE = "http://www.w3.org/2000/svg"
 PARALLEL = 0.999  # cosinus minimal entre deux directions considérées parallèles
 TOLERANCE = 1e-3  # distance en dessous de laquelle deux points sont confondus, en mm
@@ -305,7 +306,8 @@ def export_svg(placements: list[Placement], path: str, sheet: tuple[float, float
 
     Le groupe d'une pièce, à la racine du SVG et portant son label, contient ses calques
     Decoupe, Pliage et Gravure, nommés `label/calque`. Leurs pointillés viennent de la
-    config.
+    config. Un dernier groupe, `Fin`, est la ligne verticale où le rangement s'arrête, à
+    l'écart et dans les marges de la config.
     """
     moved = [p.placed() for p in placements]
     groups = group_ids(moved)
@@ -313,17 +315,21 @@ def export_svg(placements: list[Placement], path: str, sheet: tuple[float, float
         ("Decoupe", c.export_cut_line),
         ("Pliage", c.export_fold_line),
         ("Gravure", c.export_engrave_line),
+        (END_GROUP, c.export_end_line),
     )
     svg = ExportSVG(unit=Unit.MM, margin=0)
     for group in groups:
-        for kind, line in kinds:
+        for kind, line in kinds[:-1]:
             add_layer(svg, f"{group}/{kind}", line)
+    add_layer(svg, f"{END_GROUP}/{END_GROUP}", c.export_end_line)
     for group, piece in zip(groups, moved, strict=True):
         svg.add_shape(piece.cuts, f"{group}/Decoupe")
         svg.add_shape(piece.folds, f"{group}/Pliage")
         svg.add_shape(piece.engravings, f"{group}/Gravure")
+    bottom, top = end_line(placements, sheet[1])
+    svg.add_shape(Edge.make_line(bottom, top), f"{END_GROUP}/{END_GROUP}")
     svg.write(path)
-    finish_svg(path, groups, sheet, {kind: line[2] for kind, line in kinds})
+    finish_svg(path, [*groups, END_GROUP], sheet, {k: line[2] for k, line in kinds})
 
 
 def paper_piece(outline: Face, label: str, engravings: list[Wire] | None = None) -> Piece:
@@ -475,7 +481,7 @@ def export_cardboard(
     )
     written = write_sheets(sheets, path, size)
     for placements in sheets:
-        used = max(p.placed().outline.bounding_box().max.X for p in placements)
+        used = used_length(placements)
         area = sum(p.piece.outline.area for p in placements)
         logger.info("%d pièces, longueur utilisée %.0f mm", len(placements), used)
         logger.info(

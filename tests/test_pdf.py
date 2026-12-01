@@ -101,6 +101,15 @@ def test_pdf_draws_cuts_folds_and_engravings_with_their_style() -> None:
     )
 
 
+def test_pdf_has_a_line_where_the_placement_ends() -> None:
+    """Une ligne verticale, sur toute la largeur, est tracée à la fin des pièces."""
+    text = build_pdf([square_sheet("a", (60, 40))]).decode("cp1252")
+    assert stroke_style(c.export_end_line) in text
+    # Le carré de test finit à 10 mm : la ligne est à l'écart de là, et dans les marges
+    x = number(10 + c.export_gap)
+    assert f"{x} {number(c.export_margin)} m {x} {number(40 - c.export_margin)} l S" in text
+
+
 def test_pdf_label_has_the_configured_size(monkeypatch: pytest.MonkeyPatch) -> None:
     """Le nom de la feuille est écrit à la taille de la config, en points."""
     monkeypatch.setattr(c, "export_pdf_label_size", 12)

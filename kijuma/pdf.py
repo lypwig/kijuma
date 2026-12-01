@@ -10,7 +10,7 @@ from build123d.topology.shape_core import Shape
 from PIL import ImageColor
 
 from . import config as c
-from .nest import Piece, Sheet
+from .nest import Piece, Sheet, end_line
 
 logger = logging.getLogger(__name__)
 
@@ -89,6 +89,13 @@ def page_content(sheet: Sheet) -> bytes:
     commands = [f"{number(POINTS_PER_MM)} 0 0 {number(POINTS_PER_MM)} 0 0 cm", "1 J"]
     for placement in sheet.placements:
         commands += piece_commands(placement.placed())
+
+    # La ligne verticale où le rangement s'arrête
+    (x0, y0), (x1, y1) = end_line(sheet.placements, width)
+    commands += [
+        stroke_style(c.export_end_line),
+        f"{number(x0)} {number(y0)} m {number(x1)} {number(y1)} l S",
+    ]
 
     # Le nom est dans la marge de la feuille, là où il ne gêne aucun patron
     red, green, blue = (channel / 255 for channel in ImageColor.getrgb(LABEL_COLOR)[:3])

@@ -27,13 +27,19 @@ proposal_text_content = "Proposition"  # Contenu du texte par défaut à graver 
 
 # === Export SVG ===
 
-# --- Feuille de carton ---
-export_cardboard_sheet_size = (650, 500)  # longueur et largeur de la feuille de carton
-export_paper_sheet_size = (700, 500)  # longueur et largeur de la feuille de papier
+# --- Contenu ---
 export_booklets_amount = 1  # nombre d'exemplaires du livret exportés
 export_test_pieces_amount = 1  # nombre de platines de test exportées sur la 1ère feuille
+
+# --- Feuille ---
+export_cardboard_sheet_size = (650, 500)  # longueur et largeur de la feuille de carton
+export_paper_sheet_size = (700, 500)  # longueur et largeur de la feuille de papier
+
+# --- Marges ---
 export_margin = 5  # marge entre les pièces et le bord de la feuille
 export_gap = 4  # écart minimal entre deux pièces
+
+# --- export PDF ---
 export_pdf_line_width = 0.5  # épaisseur de tous les traits du PDF, en mm
 export_pdf_label_size = 30  # taille du nom de la feuille dans le PDF, en points
 
@@ -41,6 +47,7 @@ export_pdf_label_size = 30  # taille du nom de la feuille dans le PDF, en points
 export_cut_line = 0.001, "red", ""  # découpe
 export_fold_line = 0.001, "blue", "2 2"  # pliage
 export_engrave_line = 0.001, "lime", ""  # gravure
+export_end_line = 0.001, "black", ""  # ligne verticale où le rangement des pièces s'arrête
 
 # === Global ===
 

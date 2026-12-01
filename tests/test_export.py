@@ -8,6 +8,7 @@ from xml.etree import ElementTree as ET
 
 import pytest
 from build123d import *
+from PIL import ImageColor
 
 from kijuma import card
 from kijuma import config as c
@@ -32,7 +33,7 @@ from kijuma.export import (
     parse_size,
     sheet_path,
 )
-from kijuma.nest import EXPORT_RESOLUTION, Piece, Placement, nest
+from kijuma.nest import EXPORT_RESOLUTION, Piece, Placement, nest, used_length
 
 EYES_AND_MOUTH = 3
 TOLERANCE = 1e-3  # mm
@@ -92,14 +93,36 @@ def test_svg_has_a_group_per_piece(placements: list[Placement], tmp_path: Path) 
     export_svg(placements, str(path), SHEET)
     root = ET.parse(path).getroot()  # noqa: S314
     groups = {g.get("id"): g for g in root}
-    assert sorted(map(str, groups)) == sorted(p.piece.label for p in placements)
+    assert sorted(map(str, groups)) == sorted([*(p.piece.label for p in placements), "Fin"])
     for label, group in groups.items():
+        if label == "Fin":
+            continue
         ids = [layer.get("id") for layer in group]
         assert ids
         assert all(i is not None and i.startswith(f"{label}/") for i in ids)
         assert f"{label}/Decoupe" in ids
         # Le groupe a l'axe Y vers le haut, comme le groupe qui englobait tout avant
         assert group.get("transform") == "scale(1,-1)"
+
+
+def test_svg_has_a_line_where_the_placement_ends(
+    placements: list[Placement],
+    tmp_path: Path,
+) -> None:
+    """Un groupe `Fin` a une ligne verticale à l'écart des pièces, dans les marges."""
+    path = tmp_path / "kijuma.svg"
+    export_svg(placements, str(path), SHEET)
+    root = ET.parse(path).getroot()  # noqa: S314
+    (end,) = (g for g in root if g.get("id") == "Fin")
+    (layer,) = end
+    (line,) = layer
+    x = used_length(placements) + c.export_gap
+    assert float(line.get("x1", "")) == pytest.approx(x, abs=TOLERANCE)
+    assert float(line.get("x2", "")) == pytest.approx(x, abs=TOLERANCE)
+    ends = {float(line.get("y1", "")), float(line.get("y2", ""))}
+    assert ends == {c.export_margin, SHEET[1] - c.export_margin}
+    red, green, blue = ImageColor.getrgb(c.export_end_line[1])[:3]
+    assert layer.get("stroke") == f"rgb({red},{green},{blue})"
 
 
 def test_svg_group_ids_stay_unique_for_copies() -> None:
