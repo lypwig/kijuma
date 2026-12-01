@@ -239,9 +239,9 @@ def flat_pieces(booklets: int | None = None) -> list[Piece]:
 
 
 def add_layer(svg: ExportSVG, name: str, line: tuple[float, str, str]) -> None:
-    """Ajoute au SVG le calque `name`, dont le trait est (épaisseur, couleur, type)."""
-    weight, color, kind = line
-    svg.add_layer(name, line_color=color, line_weight=weight, line_type=LineType[kind])
+    """Ajoute au SVG le calque `name`, de trait (épaisseur, couleur, pointillés)."""
+    weight, color, _ = line
+    svg.add_layer(name, line_color=color, line_weight=weight, line_type=LineType.CONTINUOUS)
 
 
 def group_ids(pieces: list[Piece]) -> list[str]:
@@ -255,12 +255,18 @@ def group_ids(pieces: list[Piece]) -> list[str]:
     return ids
 
 
-def finish_svg(path: str, groups: list[str], sheet: tuple[float, float]) -> None:
+def finish_svg(
+    path: str,
+    groups: list[str],
+    sheet: tuple[float, float],
+    dashes: dict[str, str],
+) -> None:
     """
     Regroupe les calques `groupe/type` du SVG `path` par pièce, et lui donne la feuille.
 
     Le document a la taille de la feuille (longueur, largeur), son coin en bas à gauche en
-    (0, 0), comme les placements.
+    (0, 0), comme les placements. `dashes` donne les pointillés de chaque type de calque,
+    en `stroke-dasharray` SVG, vide pour un trait continu.
     """
     ET.register_namespace("", SVG_NAMESPACE)
     tree = ET.parse(path)  # noqa: S314
@@ -274,6 +280,11 @@ def finish_svg(path: str, groups: list[str], sheet: tuple[float, float]) -> None
     wrappers = {group: ET.Element("g", {"id": group}) for group in groups}
     for layer in list(container):
         group = (layer.get("id") or "").rpartition("/")[0]
+        kind = (layer.get("id") or "").rpartition("/")[2]
+        if dash := dashes.get(kind):
+            layer.set("stroke-dasharray", dash)
+        else:
+            layer.attrib.pop("stroke-dasharray", None)
         if group in wrappers:
             container.remove(layer)
             if wrappers[group] not in list(container):
@@ -288,7 +299,7 @@ def export_svg(placements: list[Placement], path: str, sheet: tuple[float, float
     Écrit le SVG de la feuille `sheet` (longueur, largeur) : un groupe par pièce.
 
     Le groupe d'une pièce, qui porte son label, contient ses calques Decoupe, Pliage et
-    Gravure, nommés `label/calque`.
+    Gravure, nommés `label/calque`. Leurs pointillés viennent de la config.
     """
     moved = [p.placed() for p in placements]
     groups = group_ids(moved)
@@ -306,7 +317,7 @@ def export_svg(placements: list[Placement], path: str, sheet: tuple[float, float
         svg.add_shape(piece.folds, f"{group}/Pliage")
         svg.add_shape(piece.engravings, f"{group}/Gravure")
     svg.write(path)
-    finish_svg(path, groups, sheet)
+    finish_svg(path, groups, sheet, {kind: line[2] for kind, line in kinds})
 
 
 def paper_piece(outline: Face, label: str, engravings: list[Wire] | None = None) -> Piece:

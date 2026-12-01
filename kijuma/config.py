@@ -35,10 +35,10 @@ export_test_pieces_amount = 1  # nombre de platines de test exportées sur la 1�
 export_margin = 5  # marge entre les pièces et le bord de la feuille
 export_gap = 4  # écart minimal entre deux pièces
 
-# --- Lignes du SVG : épaisseur, couleur et type de trait (nom d'un `LineType`) ---
-export_cut_line = 0.001, "red", "CONTINUOUS"  # découpe
-export_fold_line = 0.001, "blue", "ISO_DASH"  # pliage
-export_engrave_line = 0.001, "lime", "CONTINUOUS"  # texte gravé
+# --- Lignes du SVG : épaisseur, couleur, pointillés en mm ---
+export_cut_line = 0.001, "red", ""  # découpe
+export_fold_line = 0.001, "blue", "2 2"  # pliage
+export_engrave_line = 0.001, "lime", ""  # gravure
 
 # === Global ===
 

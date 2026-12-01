@@ -118,6 +118,25 @@ def test_svg_has_cuts_and_folds(placements: list[Placement], tmp_path: Path) -> 
     assert layers["Pliage"]
 
 
+def test_svg_lines_use_the_configured_dashes(
+    placements: list[Placement],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Chaque type de calque a les pointillés de la config, continu s'ils sont vides."""
+    monkeypatch.setattr(c, "export_fold_line", (0.5, "blue", "2 1.5"))
+    monkeypatch.setattr(c, "export_cut_line", (0.5, "red", ""))
+    path = tmp_path / "kijuma.svg"
+    export_svg(placements, str(path), SHEET)
+    root = ET.parse(path).getroot()  # noqa: S314
+    dashes: dict[str, set[str | None]] = {}
+    for group in root.iter("{http://www.w3.org/2000/svg}g"):
+        kind = (group.get("id") or "").rpartition("/")[2]
+        dashes.setdefault(kind, set()).add(group.get("stroke-dasharray"))
+    assert dashes["Pliage"] == {"2 1.5"}
+    assert dashes["Decoupe"] == {None}
+
+
 def test_svg_has_the_size_of_the_sheet(placements: list[Placement], tmp_path: Path) -> None:
     """Le document SVG a la taille de la feuille, et son origine en bas à gauche."""
     path = tmp_path / "kijuma.svg"
