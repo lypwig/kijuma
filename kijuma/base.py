@@ -341,11 +341,11 @@ def shape_wrap(sheet: BuildSheet) -> None:
         for side in (-1, 1):
             SlotCurve(wrap_slot_vertical(side), c.base_wrap_slot_width)
     u.sketch_on(sheet, mid, disc.sketch)
-    # Arrondis des coins rentrants, de part et d'autre du disque, où il rejoint le bord haut
-    # du rabat. La sélection est refaite après chaque arrondi : les sommets changent.
+    # Mini arrondis des coins rentrants, de part et d'autre du disque, où il rejoint le bord
+    # haut du rabat. La sélection est refaite après chaque arrondi : les sommets changent.
     for side in (-1, 1):
         corner = cast("Vector", mid.from_local_coords((side * u.disc_radius, 0)))
-        fillet(sheet.vertices().sort_by_distance(corner)[:1], c.fillet)
+        fillet(sheet.vertices().sort_by_distance(corner)[:1], c.light_fillet)
     u.sketch_on(sheet, mid, holes.sketch, Mode.SUBTRACT)
 
 

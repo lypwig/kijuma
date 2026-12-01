@@ -257,29 +257,32 @@ def chamfer_fillet_centers() -> list[tuple[float, float]]:
 
 
 def wrap_arcs(body: Solid) -> list[Edge]:
-    """Retourne les arcs d'arrondi de la face avant du rabat, sans le trou du rivet."""
+    """Retourne les arcs d'arrondi, grands ou mini, du rabat, sans le trou du rivet."""
     return [
         e
         for e in body.edges()
         if e.geom_type == GeomType.CIRCLE
         and pytest.approx(wrap_outer_y(), abs=TOLERANCE) == e.center().Y
-        and pytest.approx(c.fillet, abs=TOLERANCE) == e.radius
+        and any(
+            pytest.approx(r, abs=TOLERANCE) == e.radius for r in (c.fillet, c.light_fillet)
+        )
         # Le trou du rivet, au centre, peut avoir le même rayon que les angles
         and hypot(e.arc_center.X, e.arc_center.Z) > c.rivet_diam
     ]
 
 
 def test_wrap_has_six_rounded_corners(body: Solid) -> None:
-    """Les coins du tenon, le chanfrein et les 2 côtés du disque sont arrondis."""
+    """Les coins du tenon, le chanfrein et les 2 côtés du disque, en mini, sont arrondis."""
     centers = sorted((e.arc_center.X, e.arc_center.Z) for e in wrap_arcs(body))
     # Le coin bas est celui du prolongement du tenon, qui descend à la verticale
     low = wrap_tab_hinge()[1][0] + c.fillet, -c.base_size / 2 + c.fillet
     # Le coin rentrant est au bord gauche du rabat, au-dessus du tenon
     left = c.base_size / 2 - c.base_wrap_length
     inner = left - c.fillet, wrap_tab_hinge()[0][1] + c.fillet
-    # Les coins rentrants du disque : à `fillet` au-dessus du bord haut du rabat
-    reach = sqrt((u.disc_radius + c.fillet) ** 2 - c.fillet**2)
-    disc = [(-reach, c.fillet), (reach, c.fillet)]
+    # Les coins rentrants du disque : à `light_fillet` au-dessus du bord haut du rabat
+    small = c.light_fillet
+    reach = sqrt((u.disc_radius + small) ** 2 - small**2)
+    disc = [(-reach, small), (reach, small)]
     expected = sorted([low, inner, *disc, *chamfer_fillet_centers()])
     assert len(centers) == len(expected)
     for center, target in zip(centers, expected, strict=True):
