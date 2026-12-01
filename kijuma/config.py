@@ -92,7 +92,7 @@ base_support_length = 150  # longueur horizontale de la jambe, depuis le panneau
 base_support_tilt = 20  # inclinaison de la jambe
 
 # --- Battant (replié sur la face avant, côté droit) ---
-base_cover_disc_diam = 91  # diamètre du disque denté
+base_cover_disc_diam = 71  # diamètre du disque denté
 teeth_count = 120  # nombre de crans sur 180° (disque denté et cadrans)
 teeth_depth = 0.54  # profondeur des dents (disque denté et cadrans)
 
@@ -109,7 +109,7 @@ base_wrap_slot_arc_angle = 200  # angle de la fente circulaire
 # === Cadran ===
 
 # --- Disque et fente ---
-dial_disc_diam = base_size * 0.5  # diamètre du disque central
+dial_disc_diam = 85  # diamètre du disque central
 dial_diam = base_size - 5  # diamètre extérieur du cadran
 dial_slot_width = 3  # largeur de la fente en arc de cercle
 dial_slot_step = 18  # décalage de l'angle de la fente d'un cadran au suivant, en °
@@ -138,7 +138,7 @@ rivet_head = 8, 1  # diamètre et épaisseur de la tête du rivet
 
 # === Livret ===
 
-booklet_size = 60  # largeur et hauteur des couvertures et des pages
+booklet_size = 52.5  # largeur et hauteur des couvertures et des pages
 booklet_distance = 30  # écart entre le bord droit du présentoir et le bord gauche du livret
 booklet_notch_height = 5  # hauteur de l'encoche des couvertures, en haut à droite
 booklet_notch_inset = 20  # largeur de l'encoche : celle du livret, moins cette valeur
@@ -149,7 +149,7 @@ booklet_rivet_inset = 10  # distance du rivet à chaque bord du coin haut gauche
 
 # === Papier de proposition ===
 
-proposal_size = 150, 53  # largeur et hauteur du papier de la proposition
+proposal_size = 150, 52.5  # largeur et hauteur du papier de la proposition
 proposal_text_size = 12  # taille du texte de la proposition
 
 # === Jauge ===
