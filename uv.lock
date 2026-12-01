@@ -633,7 +633,7 @@ wheels = [
 
 [[package]]
 name = "kijuma"
-version = "0.3.0"
+version = "0.3.1"
 source = { virtual = "." }
 dependencies = [
     { name = "build123d" },
@@ -1005,7 +1005,7 @@ wheels = [
 
 [[package]]
 name = "ocp-viewer"
-version = "1.3.0"
+version = "1.4.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "click" },
@@ -1014,14 +1014,14 @@ dependencies = [
     { name = "pyyaml" },
     { name = "websockets" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/85/e3/91150c9c4c72a96b9a5eae31cf3cae85c7de28cebc61ef9fa31f4b151e8a/ocp_viewer-1.3.0.tar.gz", hash = "sha256:c57d4d531059d63f774d6d703e1f7d96edb07ad59cc28116eabb772af2cc67a9", size = 1028539, upload-time = "2026-11-20T18:26:04.003Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/13/65/f81222bf36214323137e73657cf6099c8ec3d04cf96313fa425a90b17171/ocp_viewer-1.4.0.tar.gz", hash = "sha256:7501299886abba7df6aad06091f5b95e092b1bf587146460e92000034b7de37a", size = 1033361, upload-time = "2026-12-01T15:11:09.698Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/79/51/a93bd4adda2bf83302dbae9fb3cb19142585701fe1cd0438339ed0efce5e/ocp_viewer-1.3.0-py3-none-any.whl", hash = "sha256:9a6ce83b399e5e2b6488b933272601feb60a2e7d8804ecffcb8c22008b26cfd6", size = 1032574, upload-time = "2026-11-20T18:26:02.455Z" },
+    { url = "https://files.pythonhosted.org/packages/25/05/dcdeed62131cb65caeab687141d24ce62918a905b0c9ff5a183a8bf3b13d/ocp_viewer-1.4.0-py3-none-any.whl", hash = "sha256:7cc4b1827e03caf33ccfe996c423d926c3ef1a976ab87ae0ea3f4b8253a58956", size = 1036705, upload-time = "2026-12-01T15:11:07.855Z" },
 ]
 
 [[package]]
 name = "ocp-viewer-core"
-version = "1.2.0"
+version = "1.3.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "ocp-tessellate" },
@@ -1030,9 +1030,9 @@ dependencies = [
     { name = "threejs-materials" },
     { name = "websockets" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/d6/7e/c3c729f773d01159b171060f4ab9a13f0c7d9bb7226f0fcf6e744b537c5b/ocp_viewer_core-1.2.0.tar.gz", hash = "sha256:ef364cf4c48e15f95634fabffcdcc5d342abd9f8762a1f4c346ed555ed81dd90", size = 146518, upload-time = "2026-11-20T16:26:41.192Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/0b/a1/3b72b1f393055aae799871d8a0c06729d629ea7d7caf5067bcb1e779ebdf/ocp_viewer_core-1.3.0.tar.gz", hash = "sha256:e671a98b95b9013e1db3bff471b6a868987a8417644490fda51abf6ed4c6e2f6", size = 175040, upload-time = "2026-12-01T14:55:32.523Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/7b/9c/d107094a680434ecffcb75b5da45ded350963d0fe302d231bbb30557d72d/ocp_viewer_core-1.2.0-py3-none-any.whl", hash = "sha256:9f1c6205c80661103dea7956dd684cbd2ad0015ae5e67d5e78c36bbaadaab21d", size = 129241, upload-time = "2026-11-20T16:26:39.971Z" },
+    { url = "https://files.pythonhosted.org/packages/16/51/5cc6b5c2ca9970422422014d93564a5c3bf47483ca8f7877f6fada021c10/ocp_viewer_core-1.3.0-py3-none-any.whl", hash = "sha256:8196560337cbdda90249ba6482e604c4356c19414d14961fb41799c1e90559b2", size = 153999, upload-time = "2026-12-01T14:55:31.224Z" },
 ]
 
 [package.optional-dependencies]
