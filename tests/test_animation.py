@@ -93,8 +93,8 @@ def test_there_is_a_pause_between_pages() -> None:
         assert start - end == pytest.approx(c.animated_step_pause, abs=TOLERANCE)
 
 
-def test_pages_unfold_starting_with_the_last_dial() -> None:
-    """Le premier feuillet à s'ouvrir est celui du dernier cadran, le rouge."""
+def test_pages_unfold_starting_with_the_first_dial() -> None:
+    """Le premier feuillet à s'ouvrir est celui du premier cadran, le vert foncé."""
     starts = {label: moving_spans(*track)[0][0] for label, track in page_tracks().items()}
     assert starts[c.dials[-1][0]] == 0
     assert sorted(starts, key=starts.__getitem__) == [
@@ -110,14 +110,15 @@ def test_each_page_opens_to_the_animated_angle_and_closes() -> None:
 
 
 def test_final_pause_then_dials_go_back_in_the_reverse_order() -> None:
-    """Après la longue pause, le 1er cadran repart seul, puis les 2 premiers, etc."""
+    """Après la longue pause, tous les cadrans repartent, puis tous sauf le dernier, etc."""
     assert reset_start() - unfold_duration() == pytest.approx(c.animated_final_pause)
     count = len(c.dials)
     for i, (times, values) in enumerate(dial_tracks().values()):
         # Un cadran se déplie en autant de déplacements qu'il revient d'étapes
         back = moving_spans(times, values)[count - i :]
-        # Le cadran n° i part à partir de l'étape n° i du retour, et bouge à chacune
-        starts = [reset_start() + step * fold_step() for step in range(i, count)]
+        # Le cadran n° i bouge aux `count - i` premières étapes du retour, les autres le
+        # laissent sur place
+        starts = [reset_start() + step * fold_step() for step in range(count - i)]
         assert [s for s, _ in back] == pytest.approx(starts, abs=TOLERANCE)
 
 
@@ -131,13 +132,14 @@ def test_return_has_no_pause() -> None:
 
 
 def test_animation_ends_with_a_last_pause() -> None:
-    """Les cadrans restent à 0 pendant la toute dernière pause."""
+    """Les cadrans restent à 0 pendant la toute dernière pause, le 1er jusqu'à la fin."""
+    pauses = []
     for times, values in dial_tracks().values():
         assert times[-1] == pytest.approx(end_time(), abs=TOLERANCE)
-        assert times[-1] - moving_spans(times, values)[-1][1] == pytest.approx(
-            c.animated_end_pause,
-            abs=TOLERANCE,
-        )
+        pauses.append(times[-1] - moving_spans(times, values)[-1][1])
+    # Le 1er cadran bouge jusqu'à la fin du retour ; les autres ont fini avant
+    assert pauses[0] == pytest.approx(c.animated_end_pause, abs=TOLERANCE)
+    assert all(pause >= c.animated_end_pause - TOLERANCE for pause in pauses)
 
 
 def test_pages_stay_still_after_the_unfolding() -> None:

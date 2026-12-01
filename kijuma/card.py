@@ -67,13 +67,13 @@ def dial_moves() -> list[tuple[int, float]]:
     """
     Retourne les déplacements successifs des cadrans : (nombre de cadrans, angle en °).
 
-    Les cadrans bougent par groupes, chacun d'autant de traits que de participants de la
-    dernière mention : d'abord tous les cadrans, puis tous sauf le dernier (de la dernière
-    mention) de la valeur de l'avant-dernière, et ainsi de suite jusqu'au 1er seul. Les
-    cadrans arrière bougent donc le plus, et le 1er finit sur le trait du maximum.
+    Les cadrans bougent par groupes, chacun d'autant de traits que de participants de sa
+    dernière mention : d'abord le 1er cadran seul, puis les 2 premiers, et ainsi de suite
+    jusqu'à tous les cadrans. Les cadrans arrière bougent donc le plus, et le 1er finit sur
+    le trait du maximum.
     """
     votes, step = c.animated_votes, tick_step()
-    return [(len(votes) - i, votes[len(votes) - 1 - i] * step) for i in range(len(votes))]
+    return [(i + 1, votes[i] * step) for i in range(len(votes))]
 
 
 def dial_angles() -> list[float]:

@@ -17,17 +17,16 @@ def test_there_is_one_vote_count_per_dial_and_they_make_the_participants() -> No
     assert c.participants_amount == sum(c.animated_votes)
 
 
-def test_moves_start_with_every_dial_and_end_with_the_first_alone() -> None:
-    """Chaque déplacement laisse sur place un cadran de moins, en commençant par l'avant."""
+def test_moves_start_with_the_first_alone_and_end_with_every_dial() -> None:
+    """Chaque déplacement entraîne un cadran de plus, en commençant par le 1er seul."""
     counts = [count for count, _ in dial_moves()]
-    assert counts == list(range(len(c.dials), 0, -1))
+    assert counts == list(range(1, len(c.dials) + 1))
 
 
 def test_each_move_is_the_vote_count_of_the_dial_left_behind() -> None:
     """Le déplacement de chaque groupe est celui des participants de sa dernière mention."""
     angles = [angle for _, angle in dial_moves()]
-    votes = [c.animated_votes[len(c.dials) - 1 - i] for i in range(len(c.dials))]
-    assert angles == pytest.approx([v * tick_step() for v in votes])
+    assert angles == pytest.approx([v * tick_step() for v in c.animated_votes])
 
 
 def test_angles_are_on_the_notches() -> None:
@@ -53,6 +52,6 @@ def test_the_first_dial_ends_on_the_maximum_tick() -> None:
 
 
 def test_last_dial_moves_once() -> None:
-    """Le dernier cadran ne bouge que lors du 1er déplacement."""
-    assert dial_angles()[-1] == pytest.approx(dial_moves()[0][1])
+    """Le dernier cadran ne bouge que lors du dernier déplacement."""
+    assert dial_angles()[-1] == pytest.approx(dial_moves()[-1][1])
     assert all(a > b for a, b in pairwise(dial_angles()))

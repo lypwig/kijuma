@@ -56,12 +56,12 @@ def dial_tracks() -> dict[str, Track]:
     """
     Retourne la piste de chaque cadran, par label.
 
-    Les cadrans se déplient par groupes : d'abord tous, puis tous sauf le dernier, et ainsi
-    de suite jusqu'au 1er seul. Chaque déplacement dure `animated_dial_duration`, suivi
-    d'une petite pause. Après une pause plus longue en position finale, les cadrans
-    reviennent à leur position initiale par les mêmes déplacements, dans l'ordre inverse
-    et sans pause : d'abord le 1er seul, puis les 2 premiers, et ainsi de suite jusqu'à
-    tous. Le retour entier dure autant qu'un seul déplacement. Une toute dernière pause
+    Les cadrans se déplient par groupes : d'abord le 1er seul, puis les 2 premiers, et ainsi
+    de suite jusqu'à tous. Chaque déplacement dure `animated_dial_duration`, suivi d'une
+    petite pause. Après une pause plus longue en position finale, les cadrans reviennent à
+    leur position initiale par les mêmes déplacements, dans l'ordre inverse et sans pause :
+    d'abord tous, puis tous sauf le dernier, et ainsi de suite jusqu'au 1er seul. Le retour
+    entier dure autant qu'un seul déplacement. Une toute dernière pause
     termine l'animation.
     """
     moves = dial_moves()
@@ -99,7 +99,7 @@ def page_tracks() -> dict[str, Track]:
     Retourne la piste de chaque feuillet du livret, par label.
 
     Les feuillets se déplient, restent dépliés le temps d'une petite pause, puis se
-    replient, un à un, en commençant par le dernier cadran (le rouge), avec une petite
+    replient, un à un, en commençant par le premier cadran (le vert foncé), avec une petite
     pause entre deux feuillets. Ils se partagent la durée du dépliage du présentoir : les
     deux finissent donc ensemble. Ils ne bougent plus ensuite.
     """
@@ -109,7 +109,7 @@ def page_tracks() -> dict[str, Track]:
     # Le feuillet s'ouvre, reste ouvert pendant la pause, puis se referme
     swing = (period - 2 * pause) / 2
     tracks = {}
-    for i, (label, _) in enumerate(reversed(c.dials)):
+    for i, (label, _) in enumerate(c.dials):
         track: Track = [0.0], [0.0]
         start = i * period
         move_to(track, start, start + swing, c.animated_page_angle)
