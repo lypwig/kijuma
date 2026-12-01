@@ -5,9 +5,6 @@ description = "Kit de jugement majoritaire"
 readme = "README.md"
 requires-python = ">=3.12"
 
-[project.urls]
-Homepage = "https://codeberg.org/lipwig/kijuma"
-
 dependencies = [
     "build123d",
     "hershey-fonts",
@@ -24,6 +21,9 @@ dev = [
     "ty",
     "watchfiles",
 ]
+
+[project.urls]
+Homepage = "https://codeberg.org/lipwig/kijuma"
 
 [tool.ruff]
 line-length = 92
