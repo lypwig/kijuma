@@ -9,6 +9,7 @@ from xml.etree import ElementTree as ET
 import pytest
 from build123d import *
 
+from kijuma import card
 from kijuma import config as c
 from kijuma import utils as u
 from kijuma.booklet import bend_length, leaf, spine_width
@@ -27,7 +28,7 @@ from kijuma.export import (
     parse_size,
     sheet_path,
 )
-from kijuma.nest import Piece, Placement, nest
+from kijuma.nest import EXPORT_RESOLUTION, Piece, Placement, nest
 
 EYES_AND_MOUTH = 3
 TOLERANCE = 1e-3  # mm
@@ -57,13 +58,13 @@ def test_pieces_stay_apart(placements: list[Placement]) -> None:
     """Deux patrons sont séparés d'au moins l'écart demandé, à un pixel près."""
     outlines = placed_outlines(placements)
     gap = min(a.distance_to(b) for a, b in combinations(outlines, 2))
-    assert gap >= c.export_gap - c.export_resolution
+    assert gap >= c.export_gap - EXPORT_RESOLUTION
 
 
 def test_pieces_stay_within_margins(placements: list[Placement]) -> None:
     """Les patrons restent dans la feuille, à distance de son bord."""
     length, width = c.export_cardboard_sheet_size
-    margin = c.export_margin - c.export_resolution
+    margin = c.export_margin - EXPORT_RESOLUTION
     for outline in placed_outlines(placements):
         box = outline.bounding_box()
         assert margin <= box.min.X <= box.max.X <= length - margin
@@ -125,8 +126,8 @@ def test_paper_has_a_label_per_proposal() -> None:
     pieces = paper_pieces(["Pierre", "Paul"])
     assert len(pieces) == len(paper_pieces()) + 1
     assert [p.label for p in pieces[:2]] == [
-        f"{c.proposal_sheet[0]} Pierre",
-        f"{c.proposal_sheet[0]} Paul",
+        f"{c.proposal_group_label} Pierre",
+        f"{c.proposal_group_label} Paul",
     ]
     # Le texte gravé est celui de la proposition : deux textes différents, deux gravures
     lengths = [sum(w.length for w in p.engravings) for p in pieces[:2]]
@@ -159,12 +160,15 @@ def test_parse_participants_rejects_invalid_text(text: str) -> None:
 
 def test_paper_has_a_card_per_participant_count() -> None:
     """Chaque nombre de participants a sa jauge, et la valeur par défaut est conservée."""
-    before = c.participants_amount
+    before = card.PARTICIPANTS_AMOUNT
     pieces = paper_pieces(cards=[8, 20])
-    assert [p.label for p in pieces[1:3]] == [f"{c.card[0]} 8", f"{c.card[0]} 20"]
+    assert [p.label for p in pieces[1:3]] == [
+        f"{c.card_group_label} 8",
+        f"{c.card_group_label} 20",
+    ]
     # Plus il y a de participants, plus il y a de traits gravés
     assert len(pieces[2].engravings) > len(pieces[1].engravings)
-    assert c.participants_amount == before
+    assert before == card.PARTICIPANTS_AMOUNT
 
 
 def test_main_cards_option_adds_cards(tmp_path: Path) -> None:

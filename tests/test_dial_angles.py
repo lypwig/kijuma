@@ -4,6 +4,7 @@ from itertools import pairwise
 
 import pytest
 
+from kijuma import card
 from kijuma import config as c
 from kijuma import utils as u
 from kijuma.card import dial_angles, dial_moves, long_angles, tick_step
@@ -14,7 +15,7 @@ TOLERANCE = 1e-6  # degrés
 def test_there_is_one_vote_count_per_dial_and_they_make_the_participants() -> None:
     """Un nombre de participants par cadran, dont la somme est celle de la jauge."""
     assert len(c.animated_votes) == len(c.dials)
-    assert c.participants_amount == sum(c.animated_votes)
+    assert sum(c.animated_votes) == card.PARTICIPANTS_AMOUNT
 
 
 def test_moves_start_with_the_first_alone_and_end_with_every_dial() -> None:

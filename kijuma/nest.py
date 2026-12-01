@@ -9,13 +9,13 @@ from math import ceil, hypot
 import numpy as np
 from build123d import *
 
-from kijuma.export import EXPORT_RESOLUTION, EXPORT_ROTATION_STEP
-
 from . import config as c
 
 logger = logging.getLogger(__name__)
 
 Grid = np.ndarray  # tableau de booléens : vrai là où la grille est occupée
+EXPORT_ROTATION_STEP = 15  # pas des rotations essayées pour ranger chaque pièce, en degrés
+EXPORT_RESOLUTION = 1  # taille des pixels de la grille de rangement
 THRESHOLD = 0.5  # seuil entre un pixel vide et un pixel occupé, après convolution
 
 

@@ -6,6 +6,7 @@ from math import atan2, degrees, hypot, pi
 import pytest
 from build123d import *
 
+from kijuma import card as card_module
 from kijuma import config as c
 from kijuma import utils as u
 from kijuma.base import base
@@ -180,13 +181,13 @@ def test_ordinary_ticks_have_the_tick_length() -> None:
     ]
     ticks = card_ticks()
     on_tick = any(abs(long_angles()[1] - a) < ANGLE_TOLERANCE for a in tick_angles())
-    assert len(ordinary) == c.participants_amount - 1 - on_tick
+    assert len(ordinary) == card_module.PARTICIPANTS_AMOUNT - 1 - on_tick
     for angle in ordinary:
         found = [t for t in ticks if abs(tilt_of(t) - angle) < ANGLE_TOLERANCE]
         assert len(found) == 1
         assert pytest.approx(c.card_tick_length) == found[0].length
         outer = max((found[0].position_at(0), found[0].position_at(1)), key=abs)
-        assert pytest.approx(u.disc_radius - c.card_tick_margin) == abs(outer)
+        assert pytest.approx(u.disc_radius) == abs(outer)
 
 
 @pytest.mark.parametrize("participants", [10, 24, 25, 40])
@@ -195,7 +196,7 @@ def test_maximum_and_median_lines_run_to_the_circular_slot(
     participants: int,
 ) -> None:
     """Le maximum, la médiane et le minimum ont un grand trait, du bord à la fente."""
-    monkeypatch.setattr(c, "participants_amount", participants)
+    monkeypatch.setattr(card_module, "PARTICIPANTS_AMOUNT", participants)
     angles = tick_angles()
     maximum, median, minimum = long_angles()
     assert maximum == pytest.approx(angles[0])
@@ -205,7 +206,7 @@ def test_maximum_and_median_lines_run_to_the_circular_slot(
     for angle in (maximum, median, minimum):
         pieces = [t for t in card_ticks() if abs(tilt_of(t) - angle) < ANGLE_TOLERANCE]
         radii = [abs(p) for t in pieces for p in (t.position_at(0), t.position_at(1))]
-        assert max(radii) == pytest.approx(u.disc_radius - c.card_tick_margin)
+        assert max(radii) == pytest.approx(u.disc_radius)
         assert min(radii) == pytest.approx(slot)
 
 
@@ -215,7 +216,7 @@ def test_long_lines_stop_around_digits_instead_of_crossing_them(
     participants: int,
 ) -> None:
     """Les grands traits s'interrompent autour des chiffres, avec le jeu des chiffres."""
-    monkeypatch.setattr(c, "participants_amount", participants)
+    monkeypatch.setattr(card_module, "PARTICIPANTS_AMOUNT", participants)
     digits = Compound(card_digits())
     for angle in long_angles():
         pieces = [t for t in card_ticks() if abs(tilt_of(t) - angle) < ANGLE_TOLERANCE]
@@ -227,7 +228,7 @@ def test_long_line_is_interrupted_where_it_passes_over_a_digit(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Le grand trait du maximum passe sur son chiffre : il s'interrompt, en 2 morceaux."""
-    monkeypatch.setattr(c, "participants_amount", 24)
+    monkeypatch.setattr(card_module, "PARTICIPANTS_AMOUNT", 24)
     pieces = [
         t for t in card_ticks() if abs(tilt_of(t) - long_angles()[0]) < ANGLE_TOLERANCE
     ]
@@ -242,7 +243,7 @@ def test_digits_are_engraved_inside_the_card_at_the_inner_end_of_ticks() -> None
     """Chaque trait a son chiffre, entre le rivet et son bout intérieur, sur la jauge."""
     digits = card_digits()
     assert digits
-    inner = u.disc_radius - c.card_tick_margin - c.card_tick_length
+    inner = u.disc_radius - c.card_tick_length
     outline = card_outline()
     for wire in digits:
         for point in (wire.position_at(0), wire.position_at(1)):
@@ -269,7 +270,7 @@ def test_one_digit_in_two_when_participants_are_many(
     shown: int,
 ) -> None:
     """Dès 21 participants, un chiffre sur 2 est gravé, le 0 compris, sans chevauchement."""
-    monkeypatch.setattr(c, "participants_amount", count)
+    monkeypatch.setattr(card_module, "PARTICIPANTS_AMOUNT", count)
     monkeypatch.setattr(c, "card_digit_step_from", 21)
     assert digit_step() == step
     groups = digit_groups()
@@ -285,7 +286,7 @@ def test_ticks_fall_on_the_notches(
     participants: int,
 ) -> None:
     """Chaque trait est sur un cran du disque, le 0 à 180°, et le maximum au-dessus."""
-    monkeypatch.setattr(c, "participants_amount", participants)
+    monkeypatch.setattr(card_module, "PARTICIPANTS_AMOUNT", participants)
     angles = tick_angles()
     assert len(angles) == participants + 1
     assert angles[-1] == pytest.approx(180)
@@ -301,7 +302,7 @@ def test_odd_maximum_is_engraved_where_the_next_even_number_would_be(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Avec un chiffre sur 2 et un maximum impair, celui-ci est gravé un pas plus loin."""
-    monkeypatch.setattr(c, "participants_amount", 25)
+    monkeypatch.setattr(card_module, "PARTICIPANTS_AMOUNT", 25)
     monkeypatch.setattr(c, "card_digit_step_from", 21)
     first = Compound(digit_groups()[0]).center()
     # Le nombre maximal est à droite de tous les autres, un pas après son trait

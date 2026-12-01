@@ -37,7 +37,7 @@ def cover_group() -> Shape:
 @pytest.fixture(scope="module")
 def cover() -> Shape:
     """Retourne la couverture du livret."""
-    return next(p for p in cover_group().children if p.label == c.booklet_cover[0])
+    return next(p for p in cover_group().children if p.label == c.cardboard[0])
 
 
 @pytest.fixture(scope="module")
@@ -56,7 +56,7 @@ def engraving() -> Shape:
 @pytest.fixture(scope="module")
 def pin() -> Shape:
     """Retourne le rivet du livret."""
-    return next(p for p in booklet().children if p.label == c.booklet_rivet[0])
+    return next(p for p in booklet().children if p.label == c.rivet[0])
 
 
 def fold_top() -> float:
@@ -382,8 +382,7 @@ def test_cover_is_cardboard_colored_and_pages_have_the_dial_colors(
     pages: list[Shape],
 ) -> None:
     """La couverture a la couleur du présentoir, et les pages celles des cadrans."""
-    assert rgba(cover) == tuple(Color(*c.cardboard_color))
-    assert c.base[1] == c.cardboard_color
+    assert rgba(cover) == tuple(Color(*c.cardboard[1]))
     assert [rgba(p) for p in pages] == [tuple(Color(*color)) for _, color in c.dials]
 
 
@@ -393,10 +392,10 @@ def test_pages_are_in_their_own_group() -> None:
     assert [p.label for p in children] == [
         c.booklet_cover_group_label,
         c.booklet_pages_group_label,
-        c.booklet_rivet[0],
+        c.rivet[0],
     ]
     assert [p.label for p in children[0].children] == [
-        c.booklet_cover[0],
+        c.cardboard[0],
         c.engraving[0],
     ]
     assert len(children[1].children) == len(c.dials)

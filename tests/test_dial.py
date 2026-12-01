@@ -172,7 +172,11 @@ def test_corner_next_to_the_pawl_is_rounded(index: int) -> None:
     for e in front_arcs(index, c.light_fillet):
         center = e.arc_center
         angle = degrees(atan2(center.Z, center.X)) % 360
-        if 0 < start - angle < u.notch_step and hypot(center.X, center.Z) < u.slot_radii[1]:
+        # L'arrondi est à quelques crans du bord, d'autant plus que le disque est petit
+        if (
+            0 < start - angle < 2 * u.notch_step
+            and hypot(center.X, center.Z) < u.slot_radii[1]
+        ):
             arcs.append(e)
     assert len(arcs) == 1
 

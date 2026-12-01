@@ -96,10 +96,8 @@ def test_there_is_a_pause_between_pages() -> None:
 def test_pages_unfold_starting_with_the_first_dial() -> None:
     """Le premier feuillet à s'ouvrir est celui du premier cadran, le vert foncé."""
     starts = {label: moving_spans(*track)[0][0] for label, track in page_tracks().items()}
-    assert starts[c.dials[-1][0]] == 0
-    assert sorted(starts, key=starts.__getitem__) == [
-        label for label, _ in reversed(c.dials)
-    ]
+    assert starts[c.dials[0][0]] == 0
+    assert sorted(starts, key=starts.__getitem__) == [label for label, _ in c.dials]
 
 
 def test_each_page_opens_to_the_animated_angle_and_closes() -> None:

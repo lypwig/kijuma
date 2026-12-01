@@ -120,7 +120,7 @@ def test_smileys_follow_their_dial_and_rest_on_its_front_face() -> None:
     assert [g.label for g in group.children] == [label for label, _ in c.dials]
     for dial_group in group.children:
         dial_part, engraved = dial_group.children
-        assert dial_part.label == c.dial_cardboard_label
+        assert dial_part.label == c.cardboard[0]
         assert engraved.label == c.engraving[0]
         # Le cadran n° i est à la profondeur du pivot n° (nombre de cadrans - i)
         rank = [label for label, _ in c.dials].index(dial_group.label)

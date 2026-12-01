@@ -12,6 +12,7 @@ from build123d import *
 from build123d.sheet_utils import FaceMap, UnfoldedFace
 from build123d.topology.shape_core import Shape
 
+from . import card as card_module
 from . import config as c
 from .base import base_sheet
 from .booklet import bend_length, flat_cover, flat_face, leaf, spine_width
@@ -24,8 +25,6 @@ logger = logging.getLogger(__name__)
 
 CARDBOARD_FILE = "carton.svg"
 PAPER_FILE = "papier.svg"
-EXPORT_ROTATION_STEP = 15  # pas des rotations essayées pour ranger chaque pièce, en degrés
-EXPORT_RESOLUTION = 1  # taille des pixels de la grille de rangement
 PARALLEL = 0.999  # cosinus minimal entre deux directions considérées parallèles
 TOLERANCE = 1e-3  # distance en dessous de laquelle deux points sont confondus, en mm
 
@@ -251,7 +250,7 @@ def paper_pieces(
     Retourne les patrons des libellés (un par proposition), jauges (un par effectif), pages.
 
     Sans `proposals`, il n'y a qu'un libellé, avec le texte de `proposal_text_content`. Sans
-    `cards`, il n'y a qu'une jauge, avec `participants_amount` participants. Il y a les
+    `cards`, il n'y a qu'une jauge, avec `PARTICIPANTS_AMOUNT` participants. Il y a les
     pages de `booklets` exemplaires du livret, ou de `export_booklets_amount`.
     """
     amount = c.export_booklets_amount if booklets is None else booklets
@@ -265,8 +264,8 @@ def paper_pieces(
         for text in texts
     ]
     for count in cards or [sum(c.animated_votes)]:
-        # La jauge lit `participants_amount` : on le change le temps de la dessiner
-        with patch.object(c, "participants_amount", count):
+        # La jauge lit `PARTICIPANTS_AMOUNT` : on le change le temps de la dessiner
+        with patch.object(card_module, "PARTICIPANTS_AMOUNT", count):
             engravings = card_ticks() + card_digits()
             piece = paper_piece(card_outline(), f"{c.card_group_label} {count}", engravings)
             pieces.append(piece)
@@ -377,7 +376,7 @@ def main(argv: list[str] | None = None) -> None:
         metavar="PLAGE",
         help="nombres de participants, une jauge chacun, séparés par des virgules ou "
         'en plage avec un tiret, comme "5,10-12,25" '
-        "(remplace `participants_amount`)",
+        "(remplace `PARTICIPANTS_AMOUNT`)",
     )
     parser.add_argument(
         "--booklets",

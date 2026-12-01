@@ -213,7 +213,7 @@ def card_ticks() -> list[Wire]:
 
 def digit_step() -> int:
     """Retourne l'écart entre deux chiffres gravés : 2 si les participants sont nombreux."""
-    return 2 if PARTICIPANTS_AMOUNT >= c.card_digit_step_from else 1
+    return 2 if c.card_digit_step_from <= PARTICIPANTS_AMOUNT else 1
 
 
 def digit_groups() -> list[list[Wire]]:
