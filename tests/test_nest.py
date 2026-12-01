@@ -82,18 +82,23 @@ def text_bar(length: float, width: float) -> Piece:
     return Piece("Barre", outline, [outline.outer_wire()], [], [text])
 
 
-def test_nest_turns_a_text_piece_by_a_quarter_turn_only_when_needed() -> None:
-    """Un patron à texte reste à l'endroit, sauf s'il ne tient qu'une fois tourné."""
-    # Il tient à l'endroit : pas de rotation
-    upright = nest([text_bar(40, 20)], sheet=(60, 60), step=45)
+def test_nest_turns_an_engraved_piece_by_quarter_turns_to_save_length() -> None:
+    """Un patron gravé est couché ou debout, selon ce qui raccourcit le plus la feuille."""
+    # Debout, il est deux fois moins long : il est tourné d'un quart de tour
+    narrow = nest([text_bar(40, 20)], sheet=(60, 60), step=45)
+    size = narrow[0][0].piece.outline.bounding_box().size
+    assert (round(size.X), round(size.Y)) == (20, 40)
+    # Déjà debout, il reste comme il est
+    upright = nest([text_bar(20, 40)], sheet=(60, 60), step=45)
     size = upright[0][0].piece.outline.bounding_box().size
-    assert (round(size.X), round(size.Y)) == (40, 20)
-    # Sa longueur dépasse la largeur de la feuille : il tient tourné de 90°
+    assert (round(size.X), round(size.Y)) == (20, 40)
+
+
+def test_nest_fits_an_engraved_piece_only_turned() -> None:
+    """Un patron gravé trop long pour la feuille y tient tourné, ou est refusé."""
     sheets = nest([text_bar(20, 80)], sheet=(100, 60), step=45)
-    assert [len(s) for s in sheets] == [1]
     box = sheets[0][0].piece.outline.bounding_box()
     assert (round(box.size.X), round(box.size.Y)) == (80, 20)
-    # Même tourné, il ne tient pas s'il dépasse dans les deux sens
     with pytest.raises(ValueError, match="ne tient pas"):
         nest([text_bar(20, 80)], sheet=(60, 60), step=45)
 
