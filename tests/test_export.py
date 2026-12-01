@@ -12,7 +12,7 @@ from build123d import *
 from kijuma import config as c
 from kijuma import utils as u
 from kijuma.booklet import bend_length, leaf, spine_width
-from kijuma.dial import dial_sheet, engraving_outlines
+from kijuma.dial import dial_sheet, engraving_marks
 from kijuma.export import (
     PAPER_FILE,
     cover_piece,
@@ -285,7 +285,7 @@ def test_flat_placement_brings_the_sketch_onto_the_flat_pattern() -> None:
 def test_dial_pattern_has_its_engraving(rank: int) -> None:
     """Le patron d'un cadran a son smiley sur l'onglet, et l'arc de la base des onglets."""
     _, sheet = dial_sheet(rank * c.dial_tab_step, rank * c.dial_slot_step)
-    piece = flat_piece("Cadran", sheet, engraving_outlines(rank))
+    piece = flat_piece("Cadran", sheet, engraving_marks(rank))
     assert len(piece.engravings) == EYES_AND_MOUTH + 1
     hole = next(w for w in piece.cuts if abs(w.length - pi * c.rivet_diam) < TOLERANCE)
     center = hole.edges()[0].arc_center
@@ -300,6 +300,9 @@ def test_dial_pattern_has_its_engraving(rank: int) -> None:
         assert max(radii) < u.dial_radius
     mean = sum(arc) / len(arc)
     assert pytest.approx(base, abs=c.line_width) == mean  # l'arc est à sa base
+    # L'arc est une ligne seule, et non le contour d'un trait épais
+    assert max(arc) - min(arc) < TOLERANCE
+    assert sum(1 for e in piece.engravings[-1].edges()) == 1
 
 
 def test_cardboard_engravings_have_the_dials_and_the_cover() -> None:

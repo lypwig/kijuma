@@ -371,6 +371,20 @@ def smiley_outlines(rank: int) -> list[Face]:
     return smiley_faces(center, mood(rank, len(c.dials)), c.dial_smiley_size, angle - 90)
 
 
+def arc_start(rank: int) -> float:
+    """
+    Retourne l'angle de départ de l'arc gravé du cadran n° `rank`, en °.
+
+    C'est le début de l'onglet, ou celui de l'arrondi de son pied, qui quitte le cercle un
+    peu avant. Le cadran sans onglet démarre à 180°.
+    """
+    start = 180 + rank * c.dial_tab_step
+    if not rank:
+        return start
+    radius = u.dial_radius - c.dial_tab_height
+    return start - degrees(asin(c.fillet / (radius + c.fillet)))
+
+
 def arc_material(rank: int) -> Face:
     """
     Retourne la matière du cadran n° `rank` autour de l'arc de la base des onglets.
@@ -379,19 +393,16 @@ def arc_material(rank: int) -> Face:
     du pied de l'onglet.
     """
     radius = u.dial_radius - c.dial_tab_height
-    start = 180 + rank * c.dial_tab_step
+    start = arc_start(rank)
     with BuildSketch() as sketch:
+        Circle(radius + c.line_width, start - 360, None)
         # Le pied de l'onglet est un arrondi, tangent au cercle avant le bord de l'onglet
         if rank:
-            offset = degrees(asin(c.fillet / (radius + c.fillet)))
-            Circle(radius + c.line_width, start - offset - 360, None)
-            angle = radians(start - offset)
+            angle = radians(start)
             with Locations(
                 ((radius + c.fillet) * cos(angle), (radius + c.fillet) * sin(angle)),
             ):
                 Circle(c.fillet, mode=Mode.SUBTRACT)
-        else:
-            Circle(radius + c.line_width, start - 360, None)
     return sketch.face()
 
 
@@ -406,6 +417,21 @@ def arc_outline(rank: int) -> Face:
     # Les bouts arrondis du trait débordent de la matière : on le rogne sur son contour
     stroke = stroke_face(Wire([Edge.make_circle(radius, start_angle=170, end_angle=360)]))
     return (stroke & arc_material(rank)).face()
+
+
+def arc_line(rank: int) -> Wire:
+    """Retourne la ligne médiane de l'arc gravé du cadran n° `rank`, dans l'esquisse."""
+    radius = u.dial_radius - c.dial_tab_height
+    return Wire([Edge.make_circle(radius, start_angle=arc_start(rank), end_angle=360)])
+
+
+def engraving_marks(rank: int) -> list[Face | Wire]:
+    """
+    Retourne les traits de gravure du patron du cadran n° `rank` : son smiley, puis l'arc.
+
+    L'arc y est une ligne seule, que l'épaisseur du trait ne dédouble pas.
+    """
+    return [*smiley_outlines(rank), arc_line(rank)]
 
 
 def engraving_outlines(rank: int) -> list[Face]:

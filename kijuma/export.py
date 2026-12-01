@@ -2,6 +2,7 @@
 
 import argparse
 import logging
+from collections.abc import Sequence
 from dataclasses import replace
 from math import atan2, degrees, pi
 from pathlib import Path
@@ -15,7 +16,7 @@ from . import config as c
 from .base import base_sheet
 from .booklet import bend_length, flat_cover, flat_face, leaf, spine_width
 from .card import card_digits, card_outline, card_ticks
-from .dial import dial_sheet, engraving_outlines
+from .dial import dial_sheet, engraving_marks
 from .label import label_outline, label_text
 from .nest import Piece, Placement, nest
 
@@ -82,15 +83,20 @@ def flat_placement(flat: Shape, faces: FaceMap[UnfoldedFace]) -> Location:
     return Location((hole.X, hole.Y, 0), (0, 0, angle))
 
 
+def wire_of(shape: Face | Wire) -> Wire:
+    """Retourne le trait à graver : le contour d'une face, ou la ligne elle-même."""
+    return shape if isinstance(shape, Wire) else shape.outer_wire()
+
+
 def flat_piece(
     label: str,
     sheet: BuildSheet,
-    engravings: list[Face] | None = None,
+    engravings: Sequence[Face | Wire] | None = None,
 ) -> Piece:
     """
     Déplie la tôle, et retourne son patron : surface, traits de découpe et pliages.
 
-    `engravings` sont des faces à graver, dans le plan de l'esquisse de la tôle.
+    `engravings` sont les faces ou lignes à graver, dans le plan de l'esquisse de la tôle.
     """
     logger.info("Dépliage de %s", label)
     flat, faces = unfold(sheet.sheet_local, sheet_parameters=sheet.sheet_parameters)
@@ -107,7 +113,7 @@ def flat_piece(
         outline.moved(shift),
         [cut.moved(shift) for cut in cuts],
         [fold.moved(shift) for fold in folds],
-        [face.outer_wire().moved(place) for face in engravings or []],
+        [wire_of(shape).moved(place) for shape in engravings or []],
     )
 
 
@@ -158,7 +164,7 @@ def flat_pieces(booklets: int | None = None) -> list[Piece]:
         extra = (len(c.dials) - 1 - i) * c.cardboard_thickness
         logger.info("Construction de %s", label)
         _, sheet = dial_sheet(i * c.dial_tab_step, i * c.dial_slot_step, extra)
-        pieces.append(flat_piece(label, sheet, engraving_outlines(i)))
+        pieces.append(flat_piece(label, sheet, engraving_marks(i)))
     logger.info("Construction de %s", c.booklet_cover_group_label)
     return [*pieces, *(copies(cover_piece(), amount) if amount else [])]
 
