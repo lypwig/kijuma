@@ -56,6 +56,15 @@ class Placement:
 
 
 @dataclass
+class Sheet:
+    """Une feuille rangée, nommée d'après son fichier."""
+
+    name: str
+    size: tuple[float, float]  # longueur et largeur
+    placements: list[Placement]
+
+
+@dataclass
 class Spot:
     """Une place libre pour un patron, dans une orientation donnée (en pixels)."""
 

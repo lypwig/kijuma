@@ -34,6 +34,8 @@ export_booklets_amount = 1  # nombre d'exemplaires du livret exportés
 export_test_pieces_amount = 1  # nombre de platines de test exportées sur la 1ère feuille
 export_margin = 5  # marge entre les pièces et le bord de la feuille
 export_gap = 4  # écart minimal entre deux pièces
+export_pdf_line_width = 0.5  # épaisseur de tous les traits du PDF, en mm
+export_pdf_label_size = 30  # taille du nom de la feuille dans le PDF, en points
 
 # --- Lignes du SVG : épaisseur, couleur, pointillés en mm ---
 export_cut_line = 0.001, "red", ""  # découpe

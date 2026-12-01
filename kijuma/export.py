@@ -21,13 +21,15 @@ from .booklet import bend_length, flat_cover, flat_face, leaf, spine_width
 from .card import card_digits, card_outline, card_ticks
 from .dial import dial_args, dial_sheet, engraving_marks
 from .label import label_outline, label_text
-from .nest import Piece, Placement, nest
+from .nest import Piece, Placement, Sheet, nest
+from .pdf import write_pdf
 from .text import text_strokes
 
 logger = logging.getLogger(__name__)
 
 CARDBOARD_FILE = "carton.svg"
 PAPER_FILE = "papier.svg"
+PDF_FILE = "apercu.pdf"
 SVG_NAMESPACE = "http://www.w3.org/2000/svg"
 PARALLEL = 0.999  # cosinus minimal entre deux directions considérées parallèles
 TOLERANCE = 1e-3  # distance en dessous de laquelle deux points sont confondus, en mm
@@ -438,13 +440,16 @@ def write_sheets(
     sheets: list[list[Placement]],
     path: Path,
     size: tuple[float, float],
-) -> list[Path]:
-    """Écrit un SVG par feuille, numérotés si plusieurs, et retourne les chemins."""
+) -> list[Sheet]:
+    """Écrit un SVG par feuille, numérotés si plusieurs, et retourne les feuilles."""
     paths = [sheet_path(path, i, len(sheets)) for i in range(len(sheets))]
     for sheet_file, placements in zip(paths, sheets, strict=True):
         logger.info("Écriture de %s", sheet_file)
         export_svg(placements, str(sheet_file), size)
-    return paths
+    return [
+        Sheet(sheet_file.stem, size, placements)
+        for sheet_file, placements in zip(paths, sheets, strict=True)
+    ]
 
 
 def export_cardboard(
@@ -452,9 +457,9 @@ def export_cardboard(
     size: tuple[float, float] | None = None,
     booklets: int | None = None,
     test_pieces: int | None = None,
-) -> list[Path]:
+) -> list[Sheet]:
     """
-    Range les patrons du présentoir, des cadrans et du livret sur du carton.
+    Range les patrons du présentoir, des cadrans et du livret sur du carton, et les écrit.
 
     Les platines de test sont sur la première feuille seulement.
     """
@@ -464,7 +469,7 @@ def export_cardboard(
         sheet=size,
         first_sheet=calibration_pieces(test_pieces),
     )
-    paths = write_sheets(sheets, path, size)
+    written = write_sheets(sheets, path, size)
     for placements in sheets:
         used = max(p.placed().outline.bounding_box().max.X for p in placements)
         area = sum(p.piece.outline.area for p in placements)
@@ -473,7 +478,7 @@ def export_cardboard(
             "Taux d'utilisation : %.0f %%",
             100 * area / (used * size[1]),
         )
-    return paths
+    return written
 
 
 def export_paper(  # noqa: PLR0913, PLR0917
@@ -483,7 +488,7 @@ def export_paper(  # noqa: PLR0913, PLR0917
     size: tuple[float, float] | None = None,
     booklets: int | None = None,
     test_pieces: int | None = None,
-) -> list[Path]:
+) -> list[Sheet]:
     """
     Range les libellés, jauges et pages sur des feuilles de papier, et les écrit.
 
@@ -545,6 +550,11 @@ def main(argv: list[str] | None = None) -> None:
             help=f"longueur et largeur des feuilles de {key} en mm, comme 1000x700 "
             f"(remplace `export_{name}_sheet_size`)",
         )
+    parser.add_argument(
+        "--pdf",
+        action="store_true",
+        help=f"écrire aussi toutes les feuilles dans un seul PDF, {PDF_FILE}",
+    )
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--cardboard", action="store_true", help="n'exporter que le carton")
     group.add_argument("--paper", action="store_true", help="n'exporter que le papier")
@@ -562,8 +572,9 @@ def main(argv: list[str] | None = None) -> None:
 
     setup_logging()
     args.folder.mkdir(parents=True, exist_ok=True)
+    sheets: list[Sheet] = []
     if not args.paper:
-        export_cardboard(
+        sheets += export_cardboard(
             args.folder / CARDBOARD_FILE,
             cardboard_size,
             args.booklets,
@@ -571,7 +582,7 @@ def main(argv: list[str] | None = None) -> None:
         )
     if not args.cardboard:
         proposals = parse_proposals(args.proposals)
-        export_paper(
+        sheets += export_paper(
             args.folder / PAPER_FILE,
             proposals,
             cards,
@@ -579,6 +590,8 @@ def main(argv: list[str] | None = None) -> None:
             args.booklets,
             args.test_pieces,
         )
+    if args.pdf:
+        write_pdf(sheets, args.folder / PDF_FILE)
 
 
 if __name__ == "__main__":
