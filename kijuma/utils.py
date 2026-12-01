@@ -18,6 +18,7 @@ FLAT_NORMAL = 0.99  # composante minimale de la normale d'une face parallèle à
 
 disc_radius = c.dial_disc_diam / 2  # rayon du disque central
 dial_radius = c.dial_diam / 2  # rayon extérieur du cadran
+tab_base_radius = dial_radius - c.dial_tab_height  # rayon de la base des onglets
 slot_radii = (
     disc_radius,
     disc_radius - c.dial_slot_width,
@@ -36,14 +37,17 @@ base_half_width = c.base_size / 2 + c.cardboard_thickness + c.bend_radius
 # Dos du présentoir : la face arrière du panneau arrière, les deux panneaux étant écartés
 # des cadrans (un carton chacun), et le panneau avant étant à y = 0
 base_back = (len(c.dials) + 2) * c.cardboard_thickness
+# Face avant du panneau arrière, où viennent en butée le rabat et les tenons
+back_front = base_back - c.cardboard_thickness
 
 # Distance de la face avant du battant à celle du panneau avant, une fois le battant replié
 cover_offset = 2 * c.bend_radius + c.cardboard_thickness
 
+notch_step = 180 / c.teeth_count  # pas angulaire des crans des cadrans et du disque, en °
+
 # Jeu symbolique entre deux faces de tôle qui ne doivent pas se toucher, comme le rabat et
 # le battant : un contact exact, ou un bord dans le plan d'une autre face, fait échouer
 # l'épaississement de la tôle
-notch_step = 180 / c.teeth_count  # pas angulaire des crans des cadrans et du disque, en °
 min_gap = 0.001
 
 # Enfoncement du pli du battant dans le présentoir, pour que le rabat passe à l'extérieur du
@@ -60,6 +64,11 @@ def notch_half(strip_width: float) -> float:
     return strip_width / 2 + c.dial_notch_size
 
 
+def polar_point(radius: float, angle: float) -> tuple[float, float]:
+    """Retourne le point (x, y) à la distance `radius` de l'origine, à `angle` degrés."""
+    return radius * cos(radians(angle)), radius * sin(radians(angle))
+
+
 def point_vertices(vertices: Itr[Vertex], points: Itr[tuple[float, float]]) -> list[Vertex]:
     """Retourne les sommets situés aux points (x, y) donnés."""
     points = list(points)
@@ -72,10 +81,7 @@ def point_vertices(vertices: Itr[Vertex], points: Itr[tuple[float, float]]) -> l
 
 def polar_vertices(vertices: Itr[Vertex], angle: float, radii: Itr[float]) -> list[Vertex]:
     """Retourne les sommets situés à l'angle (en degrés) et aux rayons donnés."""
-    return point_vertices(
-        vertices,
-        [(r * cos(radians(angle)), r * sin(radians(angle))) for r in radii],
-    )
+    return point_vertices(vertices, [polar_point(r, angle) for r in radii])
 
 
 def to_sheet(plane: Plane) -> Plane:
@@ -93,6 +99,7 @@ def sketch_on(sheet: BuildSheet, mid: Plane, sketch: Shape, mode: Mode = Mode.AD
     ou en retire, comme si la tôle était à plat.
     """
     faces = [f for f in sheet.flats() if abs(f.normal_at().dot(mid.z_dir)) > FLAT_NORMAL]
+
     # Seules les faces à une demi-épaisseur du plan moyen sont candidates (la face de
     # référence est à ce plan ± une demi-épaisseur, les autres à plus d'une épaisseur) ;
     # la plus proche du centre de l'esquisse est choisie
@@ -103,10 +110,12 @@ def sketch_on(sheet: BuildSheet, mid: Plane, sketch: Shape, mode: Mode = Mode.AD
     face = min(near, key=lambda f: f.distance_to(center))
     normal = face.normal_at()
     origin = mid.origin - normal * normal.dot(mid.origin - face.center())
+
     # Le plan d'esquisse suit la normale de la face : si elle est opposée à celle de `mid`,
     # l'axe y est inversé, et l'esquisse est retournée pour le compenser
     flipped = normal.dot(mid.z_dir) < 0
     drawn = Sketch(sketch.mirror(Plane.XZ)) if flipped else sketch
+
     # Un constructeur créé dans une fonction ne publie pas dans la tôle : l'esquisse est
     # placée sur la face, puis ajoutée ou retirée directement
     placed = Plane(origin, x_dir=mid.x_dir, z_dir=normal) * drawn
@@ -115,15 +124,35 @@ def sketch_on(sheet: BuildSheet, mid: Plane, sketch: Shape, mode: Mode = Mode.AD
 
 def engrave(faces: Itr[Face], plane: Plane, height: float) -> Part:
     """
-    Extrude des faces tracées dans `plane`, de `height` vers sa normale, sans les fusionner.
+    Construit une gravure : les faces tracées dans `plane`, extrudées de `height`.
 
-    Les faces d'une gravure ne se touchent pas : les laisser en solides séparés évite des
-    unions booléennes, très longues quand elles sont nombreuses.
+    L'extrusion va vers la normale du plan. Les faces d'une gravure ne se touchent pas : les
+    laisser en solides séparés évite des unions booléennes, très longues quand elles sont
+    nombreuses. La gravure a le label et la couleur de `engraving`.
     """
     solids = [
         Solid.extrude(face.moved(Location(plane)), plane.z_dir * height) for face in faces
     ]
-    return Part(Compound(solids))
+    return painted(Part(Compound(solids)), c.engraving)
+
+
+def painted[T: Shape](part: T, style: tuple[str, tuple[float, float, float]]) -> T:
+    """Donne à la pièce le label et la couleur de `style`, comme `cardboard` ou `paper`."""
+    part.label, part.color = style[0], Color(*style[1])
+    return part
+
+
+def paper_sheet(outline: Face) -> Part:
+    """
+    Construit une feuille de papier de contour `outline`, sur le plan XZ.
+
+    Le plan XZ a sa normale vers -Y, vers l'avant : le papier va de y = -épaisseur à 0.
+    """
+    with BuildPart() as builder:
+        with BuildSketch(Plane.XZ.offset(c.paper_thickness)):
+            insert(outline)
+        extrude(amount=-c.paper_thickness)
+    return painted(builder.part, c.paper)
 
 
 class ProjectInfo(NamedTuple):

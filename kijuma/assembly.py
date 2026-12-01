@@ -7,7 +7,7 @@ from . import utils as u
 from .base import base, edge_engraving
 from .booklet import booklet
 from .card import card
-from .dial import dial, engraving
+from .dial import dial, dial_args, engraving
 from .label import proposal
 from .rivet import rivet
 
@@ -19,19 +19,19 @@ def merit_profile() -> Compound:
 
     # Présentoir : siège de la tête du rivet sur la face avant de la jauge, axe Z vers -Y
     RigidJoint("screw_seat", base_part, Location((0, -u.rivet_seat, 0), (90, 0, 0)))
+
     # Rivet : repère sous la tête
     RigidJoint("seat", screw_part, Location((0, 0, 0)))
 
     dials = []
     for i, (_, color) in enumerate(c.dials):
-        pawl_extra = (len(c.dials) - 1 - i) * c.cardboard_thickness
-        dial_part = dial(i * c.dial_tab_step, i * c.dial_slot_step, pawl_extra)
-        dial_part.label = c.cardboard[0]
-        dial_part.color = Color(*color)
+        dial_part = u.painted(dial(*dial_args(i)), (c.cardboard[0], color))
+
         # Rivet : pivot du cadran, sous la tête : jauge, rabat, battant, panneau, cadrans
         depth = u.rivet_seat + (i + 1) * c.cardboard_thickness
         axis = Axis((0, 0, -depth), (0, 0, 1))
         RevoluteJoint(f"pivot {i + 1}", screw_part, axis=axis)
+
         # Cadran : repère sur sa face avant (y = -épaisseur), axe Z vers -Y
         RigidJoint("pivot", dial_part, Location((0, -c.cardboard_thickness, 0), (90, 0, 0)))
         dials.append(dial_part)

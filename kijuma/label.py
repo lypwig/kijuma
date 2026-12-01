@@ -8,14 +8,9 @@ from .base import wrap_fold
 from .text import stroke_face, text_strokes
 
 
-def label_size() -> tuple[float, float]:
-    """Retourne la largeur et la hauteur du papier du libellé."""
-    return c.proposal_size
-
-
 def label_outline() -> Face:
     """Construit le contour du libellé, centré sur l'origine."""
-    width, height = label_size()
+    width, height = c.proposal_size
     with BuildSketch() as sketch:
         Rectangle(width, height)
         fillet(sketch.vertices(), c.fillet)
@@ -56,21 +51,12 @@ def label_location() -> Location:
 
 def proposal() -> Compound:
     """Construit le libellé : le papier et son texte sur la face avant."""
-    # Le plan XZ a sa normale vers -Y, vers l'avant : le papier va de y = -épaisseur à 0
-    with BuildPart() as paper_builder:
-        with BuildSketch(Plane.XZ.offset(c.paper_thickness)):
-            insert(label_outline())
-        extrude(amount=-c.paper_thickness)
-    paper = paper_builder.part
-    paper.label = c.paper[0]
-    paper.color = Color(*c.paper[1])
+    paper = u.paper_sheet(label_outline())
 
     # Le texte est lu depuis l'avant, tracé d'un trait, chaque trait épaissi à la largeur de
     # la gravure, bouts arrondis
     faces = [stroke_face(stroke) for stroke in label_text()]
     text = u.engrave(faces, Plane.XZ.offset(c.paper_thickness), c.paper_thickness / 10)
-    text.label = c.engraving[0]
-    text.color = Color(*c.engraving[1])
 
     group = Compound(label=c.proposal_group_label, children=[paper, text])
     group.locate(label_location())

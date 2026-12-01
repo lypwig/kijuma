@@ -3,6 +3,7 @@
 from build123d import *
 
 from . import config as c
+from . import utils as u
 
 
 def rivet(length: float) -> Part:
@@ -18,7 +19,4 @@ def rivet(length: float) -> Part:
             fillet(free_face.edges().filter_by(GeomType.CIRCLE), c.light_fillet)
         Cylinder(c.rivet_diam / 2, length, align=(*center, Align.MAX))
 
-    part = builder.part
-    part.label = c.rivet[0]
-    part.color = Color(c.rivet[1])
-    return part
+    return u.painted(builder.part, c.rivet)

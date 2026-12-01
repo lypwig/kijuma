@@ -30,6 +30,7 @@ def text_strokes(text: str, size: float) -> list[Wire]:
     """Construit les traits de `text`, d'une seule ligne, centrés sur l'origine."""
     font = load_font(c.text_font)
     font.normalize_rendering(size)
+
     # La police donne des segments : on enchaîne ceux qui se suivent en un seul trait
     strokes: list[list[tuple[float, float]]] = []
     for start, end in font.lines_for_text(text):
@@ -37,6 +38,7 @@ def text_strokes(text: str, size: float) -> list[Wire]:
             strokes[-1].append(end)
         else:
             strokes.append([start, end])
+
     # Un trait qui se croise (le « 8 ») ou repasse sur un de ses points (le « e », le « 6 »)
     # est coupé à cet endroit, car une ligne qui se touche ne peut pas être épaissie
     strokes = [add_crossings(stroke) for stroke in strokes]
@@ -132,9 +134,11 @@ def smooth_stroke(points: list[tuple[float, float]]) -> Wire:
     """Construit un trait lisse par les points, en gardant vifs les angles marqués."""
     vectors: list[VectorLike] = [Vector(x, y) for x, y in points]
     corners = cut_indices(points)
+
     # Un trait fermé sans angle (le « o ») est une seule courbe périodique
     if points[0] == points[-1] and len(points) >= PERIODIC_MIN_POINTS and not corners:
         return Wire([Edge.make_spline(vectors[:-1], periodic=True)])
+
     # Sinon, une courbe entre deux angles consécutifs, ou une droite entre 2 points
     cuts = [0, *corners, len(points) - 1]
     edges = [
@@ -173,6 +177,7 @@ def stroke_face(stroke: Wire) -> Face:
     half = c.line_width / 2
     pieces = thick_pieces(stroke, half)
     face = pieces[0].fuse(*pieces[1:]).clean().face() if len(pieces) > 1 else pieces[0]
+
     # Un trait fermé (le « o ») devient un anneau : on retire l'intérieur
     if stroke.is_closed:
         try:

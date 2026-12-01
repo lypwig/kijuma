@@ -135,6 +135,7 @@ def round_corners(
     notch_start = right - notch_width()
     notch_bottom = top - c.booklet_notch_height
     top_left = Vector(left, 0 if rounded else top)
+
     vertices = sketch.vertices().filter_by(
         lambda v: Vector(v.X, v.Y).sub(top_left).length > EPSILON,
     )
@@ -145,6 +146,7 @@ def round_corners(
         vertices = vertices.filter_by(
             lambda v: Vector(v).sub(Vector(0, bottom)).length > EPSILON,
         )
+
         # Le congé du pied de l'onglet n° 0 est déjà dessiné, et ne s'arrondit pas de
         # nouveau : ni ses bouts, ni son angle avec l'arc
         if slot == 0:
@@ -156,6 +158,7 @@ def round_corners(
                     )
                 ),
             )
+
         # Les onglets sont arrondis à part : leurs coins ne dépendent pas des autres
         tabs = vertices.filter_by(
             lambda v: notch_bottom - EPSILON < v.Y and notch_start - EPSILON < v.X,
@@ -165,6 +168,7 @@ def round_corners(
             fillet(tabs, c.fillet)
             vertices = ShapeList(sketch.vertices().sort_by_distance(v)[0] for v in vertices)
     fillet(vertices, c.fillet)
+
     if slot == 0:
         corner = foot_corner(notch_start, notch_bottom)
         fillet(sketch.vertices().sort_by_distance(corner)[:1], c.light_fillet)
@@ -203,6 +207,7 @@ def leaf(
     top = center_z() - z + c.booklet_size / 2
     bottom = fold_height() - z
     right = center_x() - x + c.booklet_size / 2
+
     with BuildPart() as builder:
         # Le plan XZ a sa normale vers -Y : l'extrusion va de la face arrière vers l'avant
         with BuildSketch(Plane.XZ) as sketch:
@@ -211,6 +216,7 @@ def leaf(
             if slot is not None:
                 tab_width = notch_width() / len(c.dials)
                 start = right - notch_width()
+
                 # Avant et après l'onglet, la page est coupée sur la hauteur de l'encoche
                 for left, end in (
                     (start, start + slot * tab_width),
@@ -226,17 +232,19 @@ def leaf(
                                 align=(Align.MAX, Align.MAX),
                                 mode=Mode.SUBTRACT,
                             )
+
                 # Le bas gauche, qui passe sous le rivet quand la page pivote, est coupé en
                 # arc de cercle centré sur le rivet, tangent au bas de la page, pour ne pas
                 # toucher le pli. La découpe déborde à gauche et en bas
                 swing = -bottom
                 side = center_x() - x - c.booklet_size / 2 - 1
-                zone = Pos(side / 2, (bottom - 1 - 0) / 2) * Rectangle(
+                zone = Pos(side / 2, (bottom - 1) / 2) * Rectangle(
                     -side,
                     -bottom + 1,
                     mode=Mode.PRIVATE,
                 )
                 insert(zone - Circle(swing, mode=Mode.PRIVATE), mode=Mode.SUBTRACT)
+
             if notched:
                 # L'encoche déborde du feuillet, pour ne laisser aucune arête au bord
                 over = 1
@@ -247,6 +255,7 @@ def leaf(
                         align=(Align.MAX, Align.MAX),
                         mode=Mode.SUBTRACT,
                     )
+
             # Sous l'encoche, le coin haut gauche, concentrique au rivet, se prolonge par
             # son arc de cercle jusqu'au bas de l'encoche, au lieu de rejoindre le haut
             # de la page par un congé
@@ -259,6 +268,7 @@ def leaf(
             round_corners(sketch, edges, slot, rounded=notched or slot is not None)
             Circle(c.rivet_diam / 2, mode=Mode.SUBTRACT)
         extrude(amount=thickness)
+
     part = builder.part
     part.locate(Location((x, -depth, z)))
     return part
@@ -284,6 +294,7 @@ def fold() -> Part:
             with BuildSketch(plane), Locations((axis, fold_height())):
                 Circle(reach)
                 Circle(radius, mode=Mode.SUBTRACT)
+
                 # Le quart de tube du côté de la couverture, sous l'axe du pli
                 Rectangle(
                     2 * reach,
@@ -300,19 +311,16 @@ def fold() -> Part:
 
 def cover() -> Part:
     """Construit la couverture, d'une pièce : deux côtés reliés par le pli du bas."""
-    cover_label, color = c.cardboard
     thickness = c.cardboard_thickness
     depth = -u.base_back
     front_depth = depth + stack_thickness() - thickness
+
     # Seule la couverture avant est encochée : les pages se voient de face
     flaps = [leaf(depth, thickness), leaf(front_depth, thickness, notched=True)]
     with BuildPart() as builder:
         for piece in (*flaps, fold()):
             insert(piece)
-    part = builder.part
-    part.label = cover_label
-    part.color = Color(*color)
-    return part
+    return u.painted(builder.part, c.cardboard)
 
 
 def smiley_centers() -> list[tuple[float, float]]:
@@ -373,6 +381,7 @@ def flat_cover() -> tuple[Face, list[Wire]]:
     shift = Location((0, -fold_height(), 0))
     back = flat_face(leaf(0, thickness)).moved(shift)
     front = flat_face(leaf(0, thickness, notched=True)).moved(shift)
+
     # Le côté avant est retourné autour du bas du livret, puis descendu au bout de la bande
     down = Location((0, -total, 0))
     front = front.mirror(Plane.XZ).moved(down)
@@ -392,12 +401,10 @@ def flat_cover() -> tuple[Face, list[Wire]]:
 def smileys() -> Part:
     """Construit les smileys gravés sur la couverture avant, sous chaque onglet."""
     faces = smiley_outlines()
+
     # Le plan XZ a sa normale vers -Y : la gravure ressort de la face avant, vers l'avant
     front = u.base_back - stack_thickness()
-    part = u.engrave(faces, Plane.XZ.offset(-front), c.cardboard_thickness / 10)
-    part.label = c.engraving[0]
-    part.color = Color(*c.engraving[1])
-    return part
+    return u.engrave(faces, Plane.XZ.offset(-front), c.cardboard_thickness / 10)
 
 
 def booklet() -> Compound:
@@ -415,17 +422,13 @@ def booklet() -> Compound:
     pages = []
     for label, color in c.dials:
         page = leaf(depth, c.paper_thickness, slot=len(pages))
-        page.label = label
-        page.color = Color(*color)
-        pages.append(page)
+        pages.append(u.painted(page, (label, color)))
         depth += c.paper_thickness
     depth += c.booklet_clearance + c.cardboard_thickness
 
     # La tête arrière est derrière la couverture arrière, la tête avant devant l'autre
     x, z = rivet_position()
     pin = rivet(stack_thickness())
-    pin.label = c.rivet[0]
-    pin.color = Color(*c.rivet[1])
     pin.locate(Location((x, -depth, z), (90, 0, 0)))
     pages_group = Compound(label=c.booklet_pages_group_label, children=pages)
     cover_group = Compound(label=c.booklet_cover_group_label, children=[cover(), smileys()])

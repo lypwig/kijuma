@@ -14,7 +14,7 @@ from kijuma.dial import engraving, engraving_outlines
 TOLERANCE = 1e-3
 VOLUME_TOLERANCE = 1e-3  # mm³
 EYES_AND_MOUTH = 3
-TAB_RADII = u.dial_radius - c.dial_tab_height, u.dial_radius
+TAB_RADII = u.tab_base_radius, u.dial_radius
 
 
 def tab_angle(rank: int) -> float:
@@ -109,7 +109,7 @@ def test_smiley_moods_go_from_big_smile_to_big_frown() -> None:
 def test_arc_is_centered_on_the_rivet_at_the_base_of_the_tabs(rank: int) -> None:
     """L'arc est un trait centré sur le rivet, au rayon de la base des onglets."""
     arc, _ = arc_and_smiley(rank)
-    base = u.dial_radius - c.dial_tab_height
+    base = u.tab_base_radius
     radii = [hypot(v.X, v.Z) for v in arc.vertices()]
     assert pytest.approx(base, abs=c.line_width) == sum(radii) / len(radii)
     assert max(radii) - min(radii) <= c.line_width + TOLERANCE
@@ -171,11 +171,11 @@ def test_width_mark_is_a_radial_stroke_on_the_tab_at_one_tab_step(rank: int) -> 
     """Le trait va vers le rivet, sur l'onglet, à un pas d'onglet de son début."""
     mark = width_mark_solid(rank)
     points = [(v.X, v.Z) for v in mark.vertices()]
-    base = u.dial_radius - c.dial_tab_height
+    base = u.tab_base_radius
     radii = [hypot(x, z) for x, z in points]
-    # Sur l'onglet, entre l'arc gravé et le bord du cadran
-    assert base < min(radii)
-    assert max(radii) < u.dial_radius
+    # Il couvre la hauteur de l'onglet, de l'arc gravé au bord du cadran
+    assert min(radii) == pytest.approx(base, abs=TOLERANCE)
+    assert max(radii) == pytest.approx(u.dial_radius, abs=TOLERANCE)
     # Radial : tous ses points sont sur le même angle, à l'épaisseur du trait près
     expected = 180 + (rank + 1) * c.dial_tab_step
     for (x, z), radius in zip(points, radii, strict=True):

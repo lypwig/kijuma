@@ -17,7 +17,7 @@ from . import config as c
 from .base import base_sheet, edge_strokes
 from .booklet import bend_length, flat_cover, flat_face, leaf, spine_width
 from .card import card_digits, card_outline, card_ticks
-from .dial import dial_sheet, engraving_marks
+from .dial import dial_args, dial_sheet, engraving_marks
 from .label import label_outline, label_text
 from .nest import Piece, Placement, nest
 from .text import text_strokes
@@ -92,9 +92,11 @@ def wall_placement(flat: Shape, faces: FaceMap[UnfoldedFace]) -> Location:
     """
     flats = [f for f in flat.faces() if not faces[f].is_bend]
     back = max(flats, key=lambda f: f.area)
+
     # La tranche est la face plane la plus à droite de la tôle repliée
     wall = max(flats, key=lambda f: faces[f].sheet_face.center().X)
     box, back_box = wall.bounding_box(), back.bounding_box()
+
     # Dépliés, la tranche et le panneau arrière gardent leur bas du même côté
     upright = abs(box.min.X - back_box.min.X) < abs(box.max.X - back_box.max.X)
     center = box.center()
@@ -121,6 +123,7 @@ def flat_piece(
     flat, faces = unfold(sheet.sheet_local, sheet_parameters=sheet.sheet_parameters)
     folds = [f.bend_line for f in faces.values() if f.is_bend and f.bend_line]
     cuts = cut_lines(flat, fold_joints(flat, folds))
+
     # Les plats et les pliages, fusionnés en une seule surface, servent au rangement
     parts = flat.faces()
     outline = parts[0].fuse(*parts[1:]).clean().face()
@@ -145,6 +148,7 @@ def cover_piece() -> Piece:
     """
     outline, smileys = flat_cover()
     box = outline.bounding_box()
+
     # Les plis sont tracés à mi-longueur des bandes qui relient les côtés à la tranche
     bend, spine = bend_length(), spine_width()
     folds = [
@@ -224,9 +228,8 @@ def flat_pieces(booklets: int | None = None) -> list[Piece]:
     _, sheet = base_sheet()
     pieces = [flat_piece(c.base_group_label, sheet, edge_strokes(), wall_placement)]
     for i, (label, _) in enumerate(c.dials):
-        extra = (len(c.dials) - 1 - i) * c.cardboard_thickness
         logger.info("Construction de %s", label)
-        _, sheet = dial_sheet(i * c.dial_tab_step, i * c.dial_slot_step, extra)
+        _, sheet = dial_sheet(*dial_args(i))
         pieces.append(flat_piece(label, sheet, engraving_marks(i)))
     logger.info("Construction de %s", c.booklet_cover_group_label)
     return [*pieces, *(copies(cover_piece(), amount) if amount else [])]
@@ -246,6 +249,7 @@ def export_svg(placements: list[Placement], path: str) -> None:
     add_layer(svg, "Pliage", c.export_fold_line)
     add_layer(svg, "Gravure", c.export_engrave_line)
     moved = [p.placed() for p in placements]
+
     # Le cadre entoure la boîte englobante des découpes, avec la marge
     box = Compound([piece.outline for piece in moved]).bounding_box()
     margin = c.export_margin
@@ -332,6 +336,7 @@ def paper_pieces(
             engravings = card_ticks() + card_digits()
             piece = paper_piece(card_outline(), f"{c.card_group_label} {count}", engravings)
             pieces.append(piece)
+
     # Les pages du livret, une par cadran, sont découpées avec leur trou de rivet
     for i, (label, _) in enumerate(c.dials):
         if amount:

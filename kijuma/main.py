@@ -1,6 +1,5 @@
 """Point d'entrée pour construire et animer le modèle."""
 
-from build123d import *
 from ocp_viewer import Animation, show
 
 from . import config as c

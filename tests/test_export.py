@@ -13,7 +13,7 @@ from kijuma import card
 from kijuma import config as c
 from kijuma import utils as u
 from kijuma.booklet import bend_length, leaf, spine_width
-from kijuma.dial import dial_sheet, engraving_marks
+from kijuma.dial import dial_args, dial_sheet, engraving_marks
 from kijuma.export import (
     CARDBOARD_FILE,
     PAPER_FILE,
@@ -295,7 +295,7 @@ def test_flat_placement_brings_the_sketch_onto_the_flat_pattern() -> None:
 @pytest.mark.parametrize("rank", range(len(c.dials)))
 def test_dial_pattern_has_its_engraving(rank: int) -> None:
     """Le patron d'un cadran a son smiley et son trait de largeur sur l'onglet, et l'arc."""
-    _, sheet = dial_sheet(rank * c.dial_tab_step, rank * c.dial_slot_step)
+    _, sheet = dial_sheet(*dial_args(rank))
     piece = flat_piece("Cadran", sheet, engraving_marks(rank))
     assert len(piece.engravings) == EYES_AND_MOUTH + 2
     hole = next(w for w in piece.cuts if abs(w.length - pi * c.rivet_diam) < TOLERANCE)
@@ -305,10 +305,13 @@ def test_dial_pattern_has_its_engraving(rank: int) -> None:
         [hypot(v.X - center.X, v.Y - center.Y) for v in wire.vertices()]
         for wire in piece.engravings
     )
-    base = u.dial_radius - c.dial_tab_height
-    for radii in [*smiley, mark]:  # le smiley et le trait de largeur sont sur l'onglet
+    base = u.tab_base_radius
+    for radii in smiley:  # le smiley est sur l'onglet
         assert base < min(radii)
         assert max(radii) < u.dial_radius
+    # Le trait de largeur va de la base de l'onglet au bord du cadran
+    assert min(mark) == pytest.approx(base, abs=TOLERANCE)
+    assert max(mark) == pytest.approx(u.dial_radius, abs=TOLERANCE)
     mean = sum(arc) / len(arc)
     assert pytest.approx(base, abs=c.line_width) == mean  # l'arc est à sa base
     # L'arc est une ligne seule, et non le contour d'un trait épais

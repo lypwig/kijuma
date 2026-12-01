@@ -86,6 +86,7 @@ def rasterize(face: Face, resolution: float) -> Grid:
     """Remplit une grille dont les pixels, de côté `resolution`, sont dans la face."""
     size = face.bounding_box().size
     width, height = ceil(size.X / resolution), ceil(size.Y / resolution)
+
     # Parité : chaque bord croisé par la ligne de pixels inverse l'état à partir de là
     toggles = np.zeros((height, width + 1), dtype=np.int8)
     for x0, y0, x1, y1 in outline_segments(face, resolution):
@@ -120,6 +121,7 @@ def fast_length(length: int) -> int:
 def convolve(first: np.ndarray, second: np.ndarray) -> np.ndarray:
     """Retourne la convolution complète de deux tableaux, par transformée de Fourier."""
     shape = [a + b - 1 for a, b in zip(first.shape, second.shape, strict=True)]
+
     # Le calcul est fait sur une taille rapide, plus grande : le surplus est écarté
     fast = [fast_length(n) for n in shape]
     full = np.fft.irfft2(np.fft.rfft2(first, fast) * np.fft.rfft2(second, fast), fast)
@@ -156,6 +158,7 @@ class Spectrum:
         columns = np.flatnonzero(taken.any(axis=0))
         used = max(int(columns[-1]) + 1 if columns.size else 0, margin)
         grid = taken[:, : used + reach]
+
         # Pour les seules positions où la pièce est entière dans la grille, la transformée
         # n'a pas besoin d'être plus grande : le débordement circulaire n'y touche pas
         shape = (fast_length(grid.shape[0]), fast_length(grid.shape[1]))
@@ -205,6 +208,7 @@ def best_spot(taken: Spectrum, piece: Piece, angle: float, margin: int) -> Spot 
     if not free.any():
         return None
     free_rows, free_columns = np.nonzero(free)
+
     # La feuille est remplie de gauche à droite : on minimise la longueur utilisée
     best = np.lexsort((free_rows, free_columns))[0]
     column, row = int(free_columns[best]), int(free_rows[best])
@@ -235,6 +239,7 @@ def find_piece_spot(taken: Grid, piece: Piece, step: float, border: int) -> Spot
     """Retourne la meilleure place du patron sur la grille `taken`, ou `None`."""
     # Une pièce avec du texte garde son orientation, pour qu'il reste lisible
     angles = [0.0] if piece.engravings else np.arange(0, 360, step)
+
     # Quel que soit son angle, le patron tient dans un carré de côté sa diagonale
     size = piece.outline.bounding_box().size
     span = ceil(hypot(size.X, size.Y) / EXPORT_RESOLUTION) + 1
@@ -267,6 +272,7 @@ def nest(  # noqa: PLR0913, PLR0917
     grids: list[Grid] = []  # la grille occupée de chaque feuille
     sheets: list[list[Placement]] = []
     logger.info("Rangement de %d pièces, rotations de %g°", len(pieces), step)
+
     # Les patrons de la première feuille y sont réservés avant tous les autres
     reserved = {id(piece) for piece in first_sheet}
     ordered = [*first_sheet, *sorted(pieces, key=lambda p: -p.outline.area)]
@@ -288,6 +294,7 @@ def nest(  # noqa: PLR0913, PLR0917
                 raise ValueError(message)
             grids.append(taken)
             sheets.append(placements)
+
         number = 1 + next(i for i, s in enumerate(sheets) if s is placements)
         logger.info("Rangement de %s : %.0f°, feuille %d", piece.label, spot.angle, number)
         placements.append(commit(taken, piece, spot, reach))

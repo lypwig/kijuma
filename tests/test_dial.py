@@ -11,6 +11,7 @@ from kijuma import utils as u
 from kijuma.dial import (
     cover_disc_diam,
     dial,
+    dial_args,
     dial_sheet,
     pawl_angles,
     pawl_hinge,
@@ -24,10 +25,27 @@ AREA_TOLERANCE = 1e-3  # mm²
 TOLERANCE = 0.01  # mm
 
 
+def test_dial_args_follow_the_rank() -> None:
+    """Chaque cadran décale son onglet et sa fente d'un pas, et son cliquet d'un carton."""
+    last = len(c.dials) - 1
+    assert dial_args(0) == (0, 0, last * c.cardboard_thickness)
+    tab, slot, pawl = dial_args(last)
+    assert tab == pytest.approx(last * c.dial_tab_step)
+    assert slot == pytest.approx(last * c.dial_slot_step)
+    # Le cadran de devant n'a personne devant lui : son cliquet n'est pas allongé
+    assert pawl == 0
+
+
+def pawl_of(index: int) -> tuple[float, float, float]:
+    """Retourne le début et la fin de la fenêtre du cliquet du cadran, et sa profondeur."""
+    _, slot_extra, pawl_extra = dial_args(index)
+    start, end = pawl_angles(slot_extra)
+    return start, end, c.dial_pawl_depth + pawl_extra
+
+
 def flat_pattern(index: int) -> tuple[Face, list[Face], Sketch, Vector]:
     """Retourne la plaque, le cliquet déplié, son empreinte et l'origine du cadran."""
-    extra = (len(c.dials) - 1 - index) * c.cardboard_thickness
-    _, sheet = dial_sheet(index * c.dial_tab_step, index * c.dial_slot_step, extra)
+    _, sheet = dial_sheet(*dial_args(index))
     flat, _ = unfold(sheet.sheet_local, sheet_parameters=sheet.sheet_parameters)
     plate, *pawl = sorted(flat.faces(), key=lambda f: -f.area)
 
@@ -39,8 +57,7 @@ def flat_pattern(index: int) -> tuple[Face, list[Face], Sketch, Vector]:
         and abs(e.radius - c.rivet_diam / 2) < AREA_TOLERANCE
         and e.length > c.rivet_diam
     )
-    pawl_start, slot_length = pawl_angles(index * c.dial_slot_step)
-    pocket = pawl_pocket(pawl_start, slot_length, c.dial_pawl_depth + extra)
+    pocket = pawl_pocket(*pawl_of(index))
     return plate, pawl, pocket, rivet.arc_center
 
 
@@ -61,9 +78,7 @@ def test_pocket_is_covered_by_pawl(index: int) -> None:
     footprint = pocket.face().moved(Location(origin))
     covered = sum((footprint & f).area for f in pawl)
     # Seules les dents, taillées dans le bout du cliquet, ne recouvrent pas le vide
-    extra = (len(c.dials) - 1 - index) * c.cardboard_thickness
-    start, end = pawl_angles(index * c.dial_slot_step)
-    teeth = pawl_teeth(start, end, c.dial_pawl_depth + extra)
+    teeth = pawl_teeth(*pawl_of(index))
     teeth_area = teeth.area if teeth is not None else 0
     assert footprint.area - covered < teeth_area + AREA_TOLERANCE
 
@@ -71,11 +86,9 @@ def test_pocket_is_covered_by_pawl(index: int) -> None:
 @pytest.mark.parametrize("index", range(len(c.dials)))
 def test_pawl_tip_has_teeth(index: int) -> None:
     """Le bout rabattu du cliquet de chaque cadran est denté de bord à bord."""
-    extra = (len(c.dials) - 1 - index) * c.cardboard_thickness
-    start, end = pawl_angles(index * c.dial_slot_step)
-    depth = c.dial_pawl_depth + extra
+    start, end, depth = pawl_of(index)
     points = pawl_teeth_points(start, end, depth)
-    part = dial(index * c.dial_tab_step, index * c.dial_slot_step, extra)
+    part = dial(*dial_args(index))
     # Le bout rabattu est la face la plus avancée : la tôle y est à `depth + 2 e + r`
     tip_y = -(depth + 2 * c.cardboard_thickness + c.bend_radius)
     tip_lengths = sorted(
@@ -97,9 +110,7 @@ def test_pawl_tip_has_teeth(index: int) -> None:
 @pytest.mark.parametrize("index", range(len(c.dials)))
 def test_pawl_teeth_fit_into_the_cover_disc_teeth(index: int) -> None:
     """Les sommets des dents du bout sont entre deux crans du disque, les creux dessus."""
-    extra = (len(c.dials) - 1 - index) * c.cardboard_thickness
-    start, end = pawl_angles(index * c.dial_slot_step)
-    depth = c.dial_pawl_depth + extra
+    start, end, depth = pawl_of(index)
     mid, _, hinge = pawl_hinge(start, end)
     _, reach = pawl_span(depth)
     radius = hinge - reach
@@ -134,8 +145,7 @@ def test_dial_corner_right_of_the_disc_is_rounded() -> None:
 
 def front_arcs(index: int, radius: float) -> list[Edge]:
     """Retourne les arcs de la face arrière du cadran n° `index`, du rayon `radius`."""
-    extra = (len(c.dials) - 1 - index) * c.cardboard_thickness
-    part = dial(index * c.dial_tab_step, index * c.dial_slot_step, extra)
+    part = dial(*dial_args(index))
     return [
         e
         for e in part.edges()
@@ -149,7 +159,7 @@ def test_outer_corners_of_the_flat_edge_are_rounded() -> None:
     """Les coins du bord plat, au départ de l'onglet et au bout de l'arc, sont arrondis."""
     radius = c.fillet
     index = len(c.dials) // 2
-    inner = u.dial_radius - c.dial_tab_height
+    inner = u.tab_base_radius
     # Le centre d'un arrondi est à `radius` sous le bord plat, à `rayon - radius` du rivet
     left = -sqrt((inner - radius) ** 2 - radius**2), -radius
     right = sqrt((u.dial_radius - radius) ** 2 - radius**2), -radius
@@ -185,8 +195,7 @@ def test_corner_next_to_the_pawl_is_rounded(index: int) -> None:
 @pytest.mark.parametrize("index", range(len(c.dials)))
 def test_corner_left_of_the_disc_is_sharp(index: int) -> None:
     """Le coin à gauche du disque, où le bord plat le rejoint, n'est pas arrondi."""
-    extra = (len(c.dials) - 1 - index) * c.cardboard_thickness
-    part = dial(index * c.dial_tab_step, index * c.dial_slot_step, extra)
+    part = dial(*dial_args(index))
     corner = Vector(-u.disc_radius, 0, 0)
     near = [v for v in part.vertices() if hypot(v.X - corner.X, v.Z) < TOLERANCE]
     assert near

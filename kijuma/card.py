@@ -34,6 +34,7 @@ def card_notch() -> list[tuple[float, float]]:
     sont les tangentes du trou, et non des droites qui partent de son centre.
     """
     depth, half, radius = c.card_bottom_depth, c.card_notch_width / 2, c.rivet_diam / 2
+
     # La tangente du côté droit touche le trou à l'angle du coin, élargi de l'écart acos
     angle = atan2(-depth, half) + acos(radius / hypot(half, depth))
     touch = radius * cos(angle), radius * sin(angle)
@@ -62,6 +63,7 @@ def card_outline() -> Face:
                 corner_left,
                 touch_left,
             )
+
             # Le trou du rivet est contourné par le haut, entre les deux tangentes
             ThreePointArc(touch_left, (0, c.rivet_diam / 2), touch_right)
             Polyline(
@@ -72,6 +74,7 @@ def card_outline() -> Face:
                 arc @ 0,
             )
         make_face()
+
         # Les excroissances sont petites : leurs deux angles ont un arrondi léger
         ear_points = [point for ear in ears for point in ear]
         corners = [corner_left, corner_right, (left_ear[0], -depth), (right_ear[0], -depth)]
@@ -105,32 +108,8 @@ def tick_angles() -> list[float]:
 def tick_ends(angle: float) -> tuple[tuple[float, float], ...]:
     """Retourne les bouts, intérieur puis extérieur, du trait radial à `angle` degrés."""
     # Les traits rayonnent depuis le rivet, centre de l'arc
-    center = 0, 0
     outer = u.disc_radius
-    radius = outer - c.card_tick_length, outer
-    return tuple(
-        (center[0] + r * cos(radians(angle)), center[1] + r * sin(radians(angle)))
-        for r in radius
-    )
-
-
-def dial_moves() -> list[tuple[int, float]]:
-    """
-    Retourne les déplacements successifs des cadrans : (nombre de cadrans, angle en °).
-
-    Les cadrans bougent par groupes, chacun d'autant de traits que de participants de sa
-    dernière mention : d'abord le 1er cadran seul, puis les 2 premiers, et ainsi de suite
-    jusqu'à tous les cadrans. Les cadrans arrière bougent donc le plus, et le 1er finit sur
-    le trait du maximum.
-    """
-    votes, step = c.animated_votes, tick_step()
-    return [(i + 1, votes[i] * step) for i in range(len(votes))]
-
-
-def dial_angles() -> list[float]:
-    """Retourne l'angle final de chaque cadran, de l'arrière à l'avant, en °."""
-    moves = dial_moves()
-    return [sum(angle for count, angle in moves if i < count) for i in range(len(moves))]
+    return tuple(u.polar_point(r, angle) for r in (outer - c.card_tick_length, outer))
 
 
 def long_angles() -> list[float]:
@@ -179,6 +158,7 @@ def long_tick_ends(angle: float) -> list[tuple[tuple[float, float], ...]]:
         # on ne l'interrompt pas, pour éviter une coupure de moins de 2 fois le jeu
         and span[1] - span[0] >= 2 * c.card_digit_gap
     ]
+
     # On retire de [inner, outer] chaque intervalle occupé par un chiffre, en descendant
     pieces, top = [], outer
     for low, high in sorted(spans, key=lambda s: -s[1]):
@@ -187,10 +167,7 @@ def long_tick_ends(angle: float) -> list[tuple[tuple[float, float], ...]]:
         top = min(top, low)
     if top - inner > c.line_width:
         pieces.append((inner, top))
-    return [
-        tuple((r * cos(radians(angle)), r * sin(radians(angle))) for r in piece)
-        for piece in pieces
-    ]
+    return [tuple(u.polar_point(r, angle) for r in piece) for piece in pieces]
 
 
 def tick_segments() -> list[tuple[tuple[float, float], ...]]:
@@ -230,18 +207,15 @@ def digit_groups() -> list[list[Wire]]:
     count, step = PARTICIPANTS_AMOUNT, digit_step()
     numbered = [(count - i, angle) for i, angle in enumerate(tick_angles())]
     shown = [(number, angle) for number, angle in numbered if number % step == 0]
+
     # Le nombre pair suivant le maximal serait un pas plus loin que le trait du maximal
     if count % step:
         shown.insert(0, (count, numbered[0][1] - tick_step()))
     groups = []
     for number, angle in shown:
-        place = Location((radius * cos(radians(angle)), radius * sin(radians(angle))))
-        groups.append(
-            [
-                stroke.moved(place)
-                for stroke in text_strokes(str(number), c.card_digit_size)
-            ],
-        )
+        place = Location(u.polar_point(radius, angle))
+        strokes = text_strokes(str(number), c.card_digit_size)
+        groups.append([stroke.moved(place) for stroke in strokes])
     return groups
 
 
@@ -270,14 +244,7 @@ def card_location() -> Location:
 
 def card() -> Compound:
     """Construit la jauge : le papier et sa graduation sur la face avant."""
-    # Le plan XZ a sa normale vers -Y, vers l'avant : le papier va de y = -épaisseur à 0
-    with BuildPart() as paper_builder:
-        with BuildSketch(Plane.XZ.offset(c.paper_thickness)):
-            insert(card_outline())
-        extrude(amount=-c.paper_thickness)
-    paper = paper_builder.part
-    paper.label = c.paper[0]
-    paper.color = Color(*c.paper[1])
+    paper = u.paper_sheet(card_outline())
 
     # Chaque trait est un petit rectangle, de la largeur de la gravure, et chaque chiffre
     # est tracé d'un trait épaissi à cette largeur
@@ -295,8 +262,6 @@ def card() -> Compound:
     ]
     faces += [stroke_face(stroke) for stroke in card_digits()]
     ticks = u.engrave(faces, Plane.XZ.offset(c.paper_thickness), c.paper_thickness / 10)
-    ticks.label = c.engraving[0]
-    ticks.color = Color(*c.engraving[1])
 
     group = Compound(label=c.card_group_label, children=[paper, ticks])
     group.locate(card_location())

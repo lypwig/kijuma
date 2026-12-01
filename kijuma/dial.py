@@ -15,8 +15,8 @@ from .text import stroke_face
 
 def pawl_angles(slot_extra: float) -> tuple[float, float]:
     """Retourne les angles du début et de la fin de la fenêtre du cliquet."""
-    slot_length = 180 + slot_extra + c.dial_slot_step
-    return slot_length - c.dial_slot_step, slot_length
+    start = 180 + slot_extra
+    return start, start + c.dial_slot_step
 
 
 def pawl_hinge(start: float, end: float) -> tuple[float, float, float]:
@@ -29,7 +29,7 @@ def pawl_window(start: float, end: float) -> Sketch:
     """Construit le bout de la fente, dont le bord extérieur est une corde et non un arc."""
     outer, inner = u.slot_radii
     points = [
-        (r * cos(radians(a)), r * sin(radians(a)))
+        u.polar_point(r, a)
         for r, a in ((inner, start), (outer, start), (outer, end), (inner, end))
     ]
     with BuildSketch() as sketch:
@@ -66,9 +66,10 @@ def pawl_pocket(pawl_start: float, end: float, depth: float) -> Sketch:
     # disque : sans ce vide, le développé se superposerait à lui-même. Le bout rabattu est
     # taillé selon les côtés radiaux du secteur, l'empreinte suit donc le même trapèze.
     mid, half, hinge = pawl_hinge(pawl_start, end)
-    slope = sin(half) / cos(half)  # demi-largeur du secteur par unité de rayon
+    slope = tan(half)  # demi-largeur du secteur par unité de rayon
     width = u.disc_radius * sin(half) - c.dial_pawl_gap  # le pli est retiré à chaque bout
     length, reach = pawl_span(depth)
+
     # Le bout rabattu rétrécit dès que le secteur devient plus étroit que le cliquet
     bend = max(0, length - reach + c.dial_pawl_gap / slope)
     tip = min(width, (hinge - reach) * slope)  # demi-largeur au bout du cliquet
@@ -116,6 +117,7 @@ def pawl_teeth_points(start: float, end: float, depth: float) -> list[tuple[floa
     radius = hinge - reach
     width = 2 * radius * tan(half)
     tooth = c.teeth_depth
+
     # Les dents s'emboîtent dans celles du disque denté, dont les sommets sont sur les
     # crans : les sommets du bout sont entre deux crans, et ses creux sur les crans. Une
     # dent est à l'abscisse `distance * tan(angle - direction médiane)`, la distance étant
@@ -173,10 +175,7 @@ def pawl_clip(start: float, end: float) -> Sketch:
     # Les côtés du secteur sont radiaux : les bouts rabattus de deux cliquets voisins,
     # qui convergent vers le centre, se touchent ainsi sur toute leur longueur.
     size = c.dial_diam
-    points = [(0, 0)] + [
-        (size * cos(radians(a)), size * sin(radians(a)))
-        for a in (start, (start + end) / 2, end)
-    ]
+    points = [(0, 0)] + [u.polar_point(size, a) for a in (start, (start + end) / 2, end)]
     with BuildSketch(mode=Mode.PRIVATE) as sketch:
         Rectangle(4 * size, 4 * size)
         Polygon(*points, align=None, mode=Mode.SUBTRACT)
@@ -205,9 +204,10 @@ def rounded_corners(
     slot = [p for a in slot_ends for p in u.polar_vertices(vertices, a, u.slot_radii)]
     slot += u.polar_vertices(vertices, 180, (u.disc_radius,))
     center = [p for p in vertices if hypot(p.X, p.Y) < u.disc_radius + 1]
-    tab_radii = u.dial_radius, u.dial_radius - c.dial_tab_height
+    tab_radii = u.dial_radius, u.tab_base_radius
     tab_end = u.polar_vertices(vertices, tab_angle - 180, tab_radii)
     corners = [p for p in center if p not in slot] + tab_end
+
     # Les coins extérieurs du bord plat : le départ de l'onglet, à gauche, et le bout de
     # l'arc extérieur, à droite. Le premier est déjà arrondi sur le cadran sans onglet.
     outer = u.polar_vertices(vertices, 180, (tab_radii[1],))
@@ -235,9 +235,11 @@ def pawl_corner_cut(sketch: BuildSketch, pawl_start: float) -> Face:
         if abs(hypot(v.X, v.Y) - inner) < u.TOLERANCE / 10
         and 0 < pawl_start - angle(v) < u.notch_step
     )
+
     # Le long de l'arc de la fente, vers l'extérieur de la fenêtre
     a = atan2(corner.Y, corner.X)
     along_arc = Vector(sin(a), -cos(a))
+
     # Le premier bord droit du cliquet est à suivre depuis le coin, jusqu'à ce qu'un bord
     # soit assez long pour que l'arrondi s'y arrête
     lines = [e for e in sketch.edges() if e.geom_type == GeomType.LINE]
@@ -251,6 +253,7 @@ def pawl_corner_cut(sketch: BuildSketch, pawl_start: float) -> Face:
         gap = (near - here).length
         if reach == 0 and gap > u.TOLERANCE:
             break
+
         # Avance jusqu'au bout du bord, sauf s'il porte déjà l'arrondi
         angle_between = acos(max(-1, min(1, along_arc.dot(direction))))
         tangent = radius / tan(angle_between / 2)
@@ -262,6 +265,7 @@ def pawl_corner_cut(sketch: BuildSketch, pawl_start: float) -> Face:
             here = far
             path.append(far)
     assert along_edge is not None, "le bord du cliquet ne part pas du coin"
+
     # Le coin est reporté sur la droite du bord qui porte l'arrondi
     apex = start + along_edge * (corner - start).dot(along_edge)
     angle_between = acos(along_arc.dot(along_edge))
@@ -270,6 +274,7 @@ def pawl_corner_cut(sketch: BuildSketch, pawl_start: float) -> Face:
     center = apex + bisector * (radius / sin(angle_between / 2))
     first, last = apex + along_arc * tangent, apex + along_edge * tangent
     middle = center - bisector * radius
+
     # Du coin, le long des bords courts, puis l'arrondi, et retour au coin
     path.append(last)
     edges = [Edge.make_line(a, b) for a, b in pairwise(path)]
@@ -307,7 +312,7 @@ def dial_sheet(
         with BuildSheet(Plane.XZ, thickness=thickness, bend_radius=radius) as sheet:
             with BuildSketch() as sketch:
                 Circle(u.disc_radius)
-                Circle(u.dial_radius - c.dial_tab_height, -180, None)
+                Circle(u.tab_base_radius, -180, None)
                 Circle(u.dial_radius, -180 + tab_angle, None)
 
                 with BuildSketch(Rotation(90, 0, 0), mode=Mode.SUBTRACT):
@@ -353,6 +358,18 @@ def dial_sheet(
     return builder.part, sheet
 
 
+def dial_args(rank: int) -> tuple[float, float, float]:
+    """
+    Retourne les paramètres de `dial` et `dial_sheet` du cadran n° `rank`.
+
+    Ce sont le décalage de son onglet et celui de sa fente, en °, puis l'allongement de son
+    cliquet : l'épaisseur des cadrans placés devant lui, de sorte que le second pli des
+    cliquets soit au même niveau.
+    """
+    pawl_extra = (len(c.dials) - 1 - rank) * c.cardboard_thickness
+    return rank * c.dial_tab_step, rank * c.dial_slot_step, pawl_extra
+
+
 def dial(tab_angle: float, slot_extra: float = 0, pawl_extra: float = 0) -> Part:
     """
     Construit le cadran configuré pour l'angle d'onglet donné.
@@ -367,10 +384,17 @@ def dial(tab_angle: float, slot_extra: float = 0, pawl_extra: float = 0) -> Part
     sheet_part, _ = dial_sheet(tab_angle, slot_extra, pawl_extra)
 
     # La tôle est construite côté +Y : on la retourne pour que le cliquet soit à l'avant
-    part = Part(sheet_part.mirror(Plane.XZ))
-    part.label = "Dial"
-    part.color = Color(0, 0.5, 0.5)
-    return part
+    return Part(sheet_part.mirror(Plane.XZ))
+
+
+def tab_start(rank: float) -> float:
+    """
+    Retourne l'angle, en °, où l'onglet du cadran n° `rank` commence dans l'esquisse.
+
+    Le cadran n° 0 commence à 180° (côté gauche, vu de face), et chaque suivant, un pas
+    d'onglet plus loin : un `rank` fractionnaire est une position dans la partie visible.
+    """
+    return 180 + rank * c.dial_tab_step
 
 
 def smiley_placement(rank: int) -> tuple[tuple[float, float], float]:
@@ -381,9 +405,9 @@ def smiley_placement(rank: int) -> tuple[tuple[float, float], float]:
     partir de 180° (côté gauche, vu de face), et tourné pour que sa bouche regarde le
     rivet.
     """
-    angle = 180 + (rank + 0.5) * c.dial_tab_step
-    radius = u.dial_radius - c.dial_tab_height / 2
-    center = radius * cos(radians(angle)), radius * sin(radians(angle))
+    angle = tab_start(rank + 0.5)
+    center = u.polar_point(u.dial_radius - c.dial_tab_height / 2, angle)
+
     # La bouche est vers le bas du smiley : la tourner vers le rivet demande `angle - 90`
     return center, angle - 90
 
@@ -407,10 +431,10 @@ def arc_start(rank: int) -> float:
     C'est le début de l'onglet, ou celui de l'arrondi de son pied, qui quitte le cercle un
     peu avant. Le cadran sans onglet démarre à 180°.
     """
-    start = 180 + rank * c.dial_tab_step
+    start = tab_start(rank)
     if not rank:
         return start
-    radius = u.dial_radius - c.dial_tab_height
+    radius = u.tab_base_radius
     return start - degrees(asin(c.fillet / (radius + c.fillet)))
 
 
@@ -421,16 +445,14 @@ def arc_material(rank: int) -> Face:
     C'est le secteur qui va du départ de l'onglet jusqu'au bout du cadran, sans l'arrondi
     du pied de l'onglet.
     """
-    radius = u.dial_radius - c.dial_tab_height
+    radius = u.tab_base_radius
     start = arc_start(rank)
     with BuildSketch() as sketch:
         Circle(radius + c.line_width, start - 360, None)
+
         # Le pied de l'onglet est un arrondi, tangent au cercle avant le bord de l'onglet
         if rank:
-            angle = radians(start)
-            with Locations(
-                ((radius + c.fillet) * cos(angle), (radius + c.fillet) * sin(angle)),
-            ):
+            with Locations(u.polar_point(radius + c.fillet, start)):
                 Circle(c.fillet, mode=Mode.SUBTRACT)
     return sketch.face()
 
@@ -442,7 +464,8 @@ def arc_outline(rank: int) -> Face:
     Centré sur le rivet, de la base des onglets pour rayon, il suit le contour du cadran,
     de l'arrondi du pied de l'onglet jusqu'au bout du cadran, à 360°.
     """
-    radius = u.dial_radius - c.dial_tab_height
+    radius = u.tab_base_radius
+
     # Les bouts arrondis du trait débordent de la matière : on le rogne sur son contour
     stroke = stroke_face(Wire([Edge.make_circle(radius, start_angle=170, end_angle=360)]))
     return (stroke & arc_material(rank)).face()
@@ -450,7 +473,7 @@ def arc_outline(rank: int) -> Face:
 
 def arc_line(rank: int) -> Wire:
     """Retourne la ligne médiane de l'arc gravé du cadran n° `rank`, dans l'esquisse."""
-    radius = u.dial_radius - c.dial_tab_height
+    radius = u.tab_base_radius
     return Wire([Edge.make_circle(radius, start_angle=arc_start(rank), end_angle=360)])
 
 
@@ -462,12 +485,11 @@ def width_mark_line(rank: int) -> Wire:
     à un pas d'onglet (`dial_tab_step`) du début de l'onglet, après le smiley : il montre
     la largeur de la partie visible de l'onglet.
     """
-    angle = radians(180 + (rank + 1) * c.dial_tab_step)
-    inner = u.dial_radius - c.dial_tab_height
-    outer = u.dial_radius
-    start = inner * cos(angle), inner * sin(angle)
-    end = outer * cos(angle), outer * sin(angle)
-    return Wire([Edge.make_line(start, end)])
+    angle = tab_start(rank + 1)
+    inner = u.tab_base_radius
+    return Wire(
+        [Edge.make_line(u.polar_point(inner, angle), u.polar_point(u.dial_radius, angle))],
+    )
 
 
 def width_mark_outline(rank: int) -> Face:
@@ -498,7 +520,4 @@ def engraving(rank: int) -> Part:
     """
     # Le plan XZ a sa normale vers -Y : la face avant du cadran est à y = -épaisseur
     plane = Plane.XZ.offset(c.cardboard_thickness)
-    part = u.engrave(engraving_outlines(rank), plane, c.cardboard_thickness / 10)
-    part.label = c.engraving[0]
-    part.color = Color(*c.engraving[1])
-    return part
+    return u.engrave(engraving_outlines(rank), plane, c.cardboard_thickness / 10)

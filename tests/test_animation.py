@@ -6,6 +6,7 @@ import pytest
 
 from kijuma import config as c
 from kijuma.animation import (
+    dial_angles,
     dial_tracks,
     end_time,
     fold_duration,
@@ -15,7 +16,6 @@ from kijuma.animation import (
     total_duration,
     unfold_duration,
 )
-from kijuma.card import dial_angles
 
 TOLERANCE = 1e-9
 

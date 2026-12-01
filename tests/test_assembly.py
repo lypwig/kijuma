@@ -9,9 +9,10 @@ from build123d.topology import Shape
 
 from kijuma import config as c
 from kijuma import utils as u
-from kijuma.assembly import merit_profile, rivet
+from kijuma.animation import dial_angles
+from kijuma.assembly import merit_profile
 from kijuma.booklet import booklet
-from kijuma.card import dial_angles
+from kijuma.rivet import rivet
 
 # Seuil sous lequel on ignore le recouvrement : la tige du rivet et son trou ont le même
 # diamètre, leurs cylindres confondus donnent environ 0,03 mm³ de bruit de calcul. Le

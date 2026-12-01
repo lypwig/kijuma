@@ -23,6 +23,7 @@ def mouth(center: tuple[float, float], humor: float, size: float) -> Wire:
     radius = size / 2
     x, y = center
     base = y - MOUTH_Y * radius
+
     # Le milieu d'un sourire est plus bas que les bouts, celui d'une moue plus haut. La
     # flèche se répartit de part et d'autre de `base` : toutes les bouches sont centrées à
     # la même hauteur, quelle que soit leur courbure
