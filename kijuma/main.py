@@ -9,6 +9,11 @@ from .assembly import assembly
 
 show(assembly(), theme=c.viewer_theme)
 
+scrutin = ",".join([str(v) for v in c.animated_votes])
+assert len(c.animated_votes) == len(c.dials), (
+    f"Le scrutin ({scrutin}) est incompatible avec le nombre de cadrans ({len(c.dials)})."
+)
+
 anim = Animation()
 root = f"/{c.assembly_label}"
 dials_path = f"{root}/{c.merit_profile_label}/{c.dials_group_label}"
