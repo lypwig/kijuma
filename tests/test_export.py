@@ -87,18 +87,19 @@ def svg_layers(root: ET.Element) -> dict[str, list[ET.Element]]:
 
 
 def test_svg_has_a_group_per_piece(placements: list[Placement], tmp_path: Path) -> None:
-    """Chaque pièce a son groupe, qui contient ses propres calques."""
+    """Chaque pièce a son groupe, directement à la racine, avec ses propres calques."""
     path = tmp_path / "kijuma.svg"
     export_svg(placements, str(path), SHEET)
     root = ET.parse(path).getroot()  # noqa: S314
-    container = root[0]
-    groups = {g.get("id"): g for g in container}
+    groups = {g.get("id"): g for g in root}
     assert sorted(map(str, groups)) == sorted(p.piece.label for p in placements)
     for label, group in groups.items():
         ids = [layer.get("id") for layer in group]
         assert ids
         assert all(i is not None and i.startswith(f"{label}/") for i in ids)
         assert f"{label}/Decoupe" in ids
+        # Le groupe a l'axe Y vers le haut, comme le groupe qui englobait tout avant
+        assert group.get("transform") == "scale(1,-1)"
 
 
 def test_svg_group_ids_stay_unique_for_copies() -> None:
