@@ -75,6 +75,29 @@ def test_nest_rejects_a_piece_larger_than_the_sheet() -> None:
         nest([square(80)], sheet=(60, 60), step=90)
 
 
+def text_bar(length: float, width: float) -> Piece:
+    """Retourne le patron d'une barre `length` x `width`, avec un texte gravé."""
+    outline = Face.make_rect(length, width).moved(Location((length / 2, width / 2, 0)))
+    text = outline.outer_wire()
+    return Piece("Barre", outline, [outline.outer_wire()], [], [text])
+
+
+def test_nest_turns_a_text_piece_by_a_quarter_turn_only_when_needed() -> None:
+    """Un patron à texte reste à l'endroit, sauf s'il ne tient qu'une fois tourné."""
+    # Il tient à l'endroit : pas de rotation
+    upright = nest([text_bar(40, 20)], sheet=(60, 60), step=45)
+    size = upright[0][0].piece.outline.bounding_box().size
+    assert (round(size.X), round(size.Y)) == (40, 20)
+    # Sa longueur dépasse la largeur de la feuille : il tient tourné de 90°
+    sheets = nest([text_bar(20, 80)], sheet=(100, 60), step=45)
+    assert [len(s) for s in sheets] == [1]
+    box = sheets[0][0].piece.outline.bounding_box()
+    assert (round(box.size.X), round(box.size.Y)) == (80, 20)
+    # Même tourné, il ne tient pas s'il dépasse dans les deux sens
+    with pytest.raises(ValueError, match="ne tient pas"):
+        nest([text_bar(20, 80)], sheet=(60, 60), step=45)
+
+
 def test_nest_puts_the_first_sheet_pieces_on_the_first_sheet_only() -> None:
     """Les patrons de `first_sheet` vont sur la première feuille, et pas sur les autres."""
     pieces = [square(40), square(41), square(42)]

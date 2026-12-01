@@ -28,7 +28,7 @@ proposal_text_content = "Proposition"  # Contenu du texte par défaut à graver 
 # === Export SVG ===
 
 # --- Feuille de carton ---
-export_cardboard_sheet_size = (1000, 700)  # longueur et largeur de la feuille de carton
+export_cardboard_sheet_size = (650, 500)  # longueur et largeur de la feuille de carton
 export_paper_sheet_size = (700, 500)  # longueur et largeur de la feuille de papier
 export_booklets_amount = 1  # nombre d'exemplaires du livret exportés
 export_test_pieces_amount = 1  # nombre de platines de test exportées sur la 1ère feuille
@@ -36,10 +36,10 @@ export_margin = 5  # marge entre les pièces et le bord de la feuille, et autour
 export_gap = 4  # écart minimal entre deux pièces
 
 # --- Lignes du SVG : épaisseur, couleur et type de trait (nom d'un `LineType`) ---
-export_cut_line = 0.5, "red", "CONTINUOUS"  # découpe
-export_fold_line = 0.5, "blue", "ISO_DASH"  # pliage
-export_frame_line = 0.5, "gray", "CONTINUOUS"  # cadre autour des découpes
-export_engrave_line = 0.5, "green", "CONTINUOUS"  # texte gravé
+export_cut_line = 0.001, "red", "CONTINUOUS"  # découpe
+export_fold_line = 0.001, "blue", "ISO_DASH"  # pliage
+export_frame_line = 0.001, "gray", "CONTINUOUS"  # cadre autour des découpes
+export_engrave_line = 0.001, "lime", "CONTINUOUS"  # texte gravé
 
 # === Global ===
 

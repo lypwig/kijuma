@@ -235,10 +235,24 @@ def commit(taken: Grid, piece: Piece, spot: Spot, reach: int) -> Placement:
     return Placement(piece.rotated(spot.angle), position)
 
 
-def find_piece_spot(taken: Grid, piece: Piece, step: float, border: int) -> Spot | None:
-    """Retourne la meilleure place du patron sur la grille `taken`, ou `None`."""
-    # Une pièce avec du texte garde son orientation, pour qu'il reste lisible
-    angles = [0.0] if piece.engravings else np.arange(0, 360, step)
+def find_piece_spot(
+    taken: Grid,
+    piece: Piece,
+    step: float,
+    border: int,
+    *,
+    turn_text: bool = False,
+) -> Spot | None:
+    """
+    Retourne la meilleure place du patron sur la grille `taken`, ou `None`.
+
+    Une pièce avec du texte garde son orientation, pour qu'il reste lisible : avec
+    `turn_text`, elle peut aussi être tournée d'un quart de tour.
+    """
+    if not piece.engravings:
+        angles = np.arange(0, 360, step)
+    else:
+        angles = [0.0, 90.0, 180.0, 270.0] if turn_text else [0.0]
 
     # Quel que soit son angle, le patron tient dans un carré de côté sa diagonale
     size = piece.outline.bounding_box().size
@@ -262,7 +276,8 @@ def nest(  # noqa: PLR0913, PLR0917
     nouvelle feuille est ouverte quand il ne tient sur aucune autre. L'espace est une
     grille de pixels : les patrons sont épaissis de `gap` pour garder cet écart avec leurs
     voisins. Ils ne sont que pivotés, jamais retournés, et ceux qui portent du texte ne
-    sont pas pivotés. Les patrons de `first_sheet` sont rangés d'abord, sur la première
+    sont pas pivotés, sauf d'un quart de tour s'ils ne tiennent pas sur une feuille
+    vide à l'endroit. Les patrons de `first_sheet` sont rangés d'abord, sur la première
     feuille, et nulle part ailleurs. Lève ValueError si un patron ne tient pas même sur une
     feuille vide.
     """
@@ -279,16 +294,36 @@ def nest(  # noqa: PLR0913, PLR0917
     for piece in ordered:
         # Les feuilles déjà ouvertes sont essayées d'abord, puis une feuille vide
         opened = list(zip(grids, sheets, strict=True))
-        for taken, placements in opened[:1] if id(piece) in reserved else opened:  # noqa: B007
-            spot = find_piece_spot(taken, piece, step, border)
-            if spot:
-                break
+        candidates = opened[:1] if id(piece) in reserved else opened
+
+        # Un patron à texte n'est tourné d'un quart de tour qu'après un échec à l'endroit
+        turns = (False, True) if piece.engravings else (False,)
+        found = next(
+            (
+                (taken, placements, spot)
+                for turn_text in turns
+                for taken, placements in candidates
+                if (
+                    spot := find_piece_spot(taken, piece, step, border, turn_text=turn_text)
+                )
+            ),
+            None,
+        )
+        if found:
+            taken, placements, spot = found
         else:
             if opened and id(piece) in reserved:
                 message = f"{piece.label} ne tient pas sur la première feuille"
                 raise ValueError(message)
             taken, placements = np.zeros(shape, dtype=bool), []
-            spot = find_piece_spot(taken, piece, step, border)
+            spot = next(
+                (
+                    s
+                    for t in turns
+                    if (s := find_piece_spot(taken, piece, step, border, turn_text=t))
+                ),
+                None,
+            )
             if spot is None:
                 message = f"{piece.label} ne tient pas sur la feuille {sheet}"
                 raise ValueError(message)
