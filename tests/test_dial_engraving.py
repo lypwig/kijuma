@@ -29,9 +29,15 @@ def polar_of(shape: Solid | Compound) -> tuple[float, float]:
 
 
 def arc_and_smiley(rank: int) -> tuple[Solid, list[Solid]]:
-    """Retourne l'arc, le plus large des solides, et ceux du smiley du cadran n° `rank`."""
-    solids = sorted(engraving(rank).solids(), key=lambda s: s.bounding_box().size.X)
-    return solids[-1], solids[:-1]
+    """Retourne l'arc, dernier solide, et ceux du smiley du cadran n° `rank`."""
+    # Les solides sont dans l'ordre des gravures : smiley, trait de largeur, arc
+    solids = list(engraving(rank).solids())
+    return solids[-1], solids[:-2]
+
+
+def width_mark_solid(rank: int) -> Solid:
+    """Retourne le solide du trait de largeur de l'onglet du cadran n° `rank`."""
+    return list(engraving(rank).solids())[-2]
 
 
 def smiley_solids(rank: int) -> list[Solid]:
@@ -46,10 +52,10 @@ def mouth_and_eyes(rank: int) -> tuple[Solid, list[Solid]]:
 
 
 @pytest.mark.parametrize("rank", range(len(c.dials)))
-def test_engraving_has_a_smiley_and_an_arc(rank: int) -> None:
-    """La gravure est faite d'un smiley, de 2 yeux et d'une bouche, et d'un arc."""
-    assert len(engraving(rank).solids()) == EYES_AND_MOUTH + 1
-    assert len(engraving_outlines(rank)) == EYES_AND_MOUTH + 1
+def test_engraving_has_a_smiley_a_width_mark_and_an_arc(rank: int) -> None:
+    """La gravure est faite d'un smiley, d'un trait de largeur et d'un arc."""
+    assert len(engraving(rank).solids()) == EYES_AND_MOUTH + 2
+    assert len(engraving_outlines(rank)) == EYES_AND_MOUTH + 2
 
 
 @pytest.mark.parametrize("rank", range(len(c.dials)))
@@ -134,7 +140,8 @@ def test_smileys_do_not_cut_into_the_dials_at_rest() -> None:
     """
     Au repos, les smileys, en relief, ne pénètrent aucun cadran ni le présentoir.
 
-    L'arc, à la limite des onglets, est à demi sur le cadran placé devant : il en est exclu.
+    L'arc, à la limite des onglets, est à demi sur le cadran placé devant, et le trait de
+    largeur est sous les onglets des autres cadrans : ils en sont exclus.
     """
     children = {p.label: p for p in merit_profile().children}
     parts = [
@@ -143,10 +150,10 @@ def test_smileys_do_not_cut_into_the_dials_at_rest() -> None:
     ]
     for group in children[c.dials_group_label].children:
         # Les solides du smiley, placés comme la gravure du cadran
-        placed = group.children[1].solids()
-        arc = max(placed, key=lambda s: s.bounding_box().size.X)
+        # (dans l'ordre des gravures : smiley, trait de largeur, arc)
+        smiley = list(group.children[1].solids())[:-2]
         for part in parts:
-            common = part.intersect(Compound([s for s in placed if s is not arc]))
+            common = part.intersect(Compound(smiley))
             volume = sum(s.volume for s in common.solids()) if common else 0
             assert volume < VOLUME_TOLERANCE
 
@@ -157,3 +164,22 @@ def test_engraving_has_its_label_and_color() -> None:
     assert part.label == c.engraving[0]
     assert part.color is not None
     assert tuple(part.color) == tuple(Color(*c.engraving[1]))
+
+
+@pytest.mark.parametrize("rank", range(len(c.dials)))
+def test_width_mark_is_a_radial_stroke_on_the_tab_at_one_tab_step(rank: int) -> None:
+    """Le trait va vers le rivet, sur l'onglet, à un pas d'onglet de son début."""
+    mark = width_mark_solid(rank)
+    points = [(v.X, v.Z) for v in mark.vertices()]
+    base = u.dial_radius - c.dial_tab_height
+    radii = [hypot(x, z) for x, z in points]
+    # Sur l'onglet, entre l'arc gravé et le bord du cadran
+    assert base < min(radii)
+    assert max(radii) < u.dial_radius
+    # Radial : tous ses points sont sur le même angle, à l'épaisseur du trait près
+    expected = 180 + (rank + 1) * c.dial_tab_step
+    for (x, z), radius in zip(points, radii, strict=True):
+        angle = degrees(atan2(z, x)) % 360
+        assert abs(angle - expected) <= degrees(c.line_width / radius)
+    # Il est du même côté du smiley que la suite de l'onglet
+    assert expected > tab_angle(rank)

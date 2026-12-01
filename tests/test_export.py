@@ -294,19 +294,19 @@ def test_flat_placement_brings_the_sketch_onto_the_flat_pattern() -> None:
 
 @pytest.mark.parametrize("rank", range(len(c.dials)))
 def test_dial_pattern_has_its_engraving(rank: int) -> None:
-    """Le patron d'un cadran a son smiley sur l'onglet, et l'arc de la base des onglets."""
+    """Le patron d'un cadran a son smiley et son trait de largeur sur l'onglet, et l'arc."""
     _, sheet = dial_sheet(rank * c.dial_tab_step, rank * c.dial_slot_step)
     piece = flat_piece("Cadran", sheet, engraving_marks(rank))
-    assert len(piece.engravings) == EYES_AND_MOUTH + 1
+    assert len(piece.engravings) == EYES_AND_MOUTH + 2
     hole = next(w for w in piece.cuts if abs(w.length - pi * c.rivet_diam) < TOLERANCE)
     center = hole.edges()[0].arc_center
     # Une rotation autour du rivet garde les distances
-    *smiley, arc = (
+    *smiley, mark, arc = (
         [hypot(v.X - center.X, v.Y - center.Y) for v in wire.vertices()]
         for wire in piece.engravings
     )
     base = u.dial_radius - c.dial_tab_height
-    for radii in smiley:  # le smiley est sur l'onglet
+    for radii in [*smiley, mark]:  # le smiley et le trait de largeur sont sur l'onglet
         assert base < min(radii)
         assert max(radii) < u.dial_radius
     mean = sum(arc) / len(arc)
@@ -328,7 +328,7 @@ def test_cardboard_engravings_have_the_dials_and_the_cover() -> None:
     """Le carton grave le smiley et l'arc des 5 cadrans, et les smileys de la couverture."""
     counts = {p.label: len(p.engravings) for p in flat_pieces()}
     for label, _ in c.dials:
-        assert counts[label] == EYES_AND_MOUTH + 1
+        assert counts[label] == EYES_AND_MOUTH + 2
     assert counts[c.booklet_cover_group_label] == EYES_AND_MOUTH * len(c.dials)
     # Le texte de la tranche est gravé sur le présentoir
     assert counts[c.base_group_label] > 0

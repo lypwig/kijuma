@@ -454,23 +454,45 @@ def arc_line(rank: int) -> Wire:
     return Wire([Edge.make_circle(radius, start_angle=arc_start(rank), end_angle=360)])
 
 
+def width_mark_line(rank: int) -> Wire:
+    """
+    Retourne la ligne du trait de largeur de l'onglet du cadran n° `rank`, dans l'esquisse.
+
+    Ce trait va vers le rivet, sur l'onglet, entre le bord du cadran et l'arc gravé. Il est
+    à un pas d'onglet (`dial_tab_step`) du début de l'onglet, après le smiley : il montre
+    la largeur de la partie visible de l'onglet.
+    """
+    angle = radians(180 + (rank + 1) * c.dial_tab_step)
+    inner = u.dial_radius - c.dial_tab_height
+    outer = u.dial_radius
+    start = inner * cos(angle), inner * sin(angle)
+    end = outer * cos(angle), outer * sin(angle)
+    return Wire([Edge.make_line(start, end)])
+
+
+def width_mark_outline(rank: int) -> Face:
+    """Retourne le trait de largeur de l'onglet du cadran n° `rank`, épaissi."""
+    return stroke_face(width_mark_line(rank))
+
+
 def engraving_marks(rank: int) -> list[Face | Wire]:
     """
-    Retourne les traits de gravure du patron du cadran n° `rank` : son smiley, puis l'arc.
+    Retourne les traits de gravure du patron du cadran n° `rank`.
 
-    L'arc y est une ligne seule, que l'épaisseur du trait ne dédouble pas.
+    Son smiley, le trait de largeur de l'onglet, puis l'arc. Ce sont tous des lignes seules,
+    que l'épaisseur du trait ne dédouble pas.
     """
-    return [*smiley_lines(rank), arc_line(rank)]
+    return [*smiley_lines(rank), width_mark_line(rank), arc_line(rank)]
 
 
 def engraving_outlines(rank: int) -> list[Face]:
-    """Retourne les faces gravées sur le cadran n° `rank` : son smiley, puis l'arc."""
-    return [*smiley_outlines(rank), arc_outline(rank)]
+    """Retourne les faces gravées sur le cadran n° `rank` : smiley, trait, arc."""
+    return [*smiley_outlines(rank), width_mark_outline(rank), arc_outline(rank)]
 
 
 def engraving(rank: int) -> Part:
     """
-    Construit la gravure de la face avant du cadran n° `rank` : son smiley et l'arc.
+    Construit la gravure de la face avant du cadran n° `rank` : smiley, trait et arc.
 
     Comme le cadran, elle est dans son repère local.
     """
