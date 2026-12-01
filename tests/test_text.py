@@ -39,11 +39,19 @@ def test_long_straight_segments_stay_straight() -> None:
     assert stem.geom_type == GeomType.LINE
 
 
+@pytest.mark.parametrize("size", [5, 3.8, 3.5, 3])
 @pytest.mark.parametrize("digit", "0123456789")
-def test_every_digit_can_be_thickened_at_card_size(digit: str) -> None:
-    """Les chiffres s'épaississent, dont le « 6 » qui se touche, le « 8 » qui se croise."""
-    for stroke in text_strokes(digit, 5):
-        assert stroke_face(stroke).is_valid
+def test_every_digit_can_be_thickened_at_card_size(digit: str, size: float) -> None:
+    """
+    Les chiffres s'épaississent, dont le « 6 » qui se touche, le « 8 » qui se croise.
+
+    Le ventre du « 5 », une longue courbe presque fermée, fait échouer le décalage de
+    OpenCascade en dessous de 4 : le trait est alors coupé en morceaux, puis refusionné.
+    """
+    for stroke in text_strokes(digit, size):
+        face = stroke_face(stroke)
+        assert face.is_valid
+        assert len(face.faces()) == 1
 
 
 def test_self_crossing_stroke_is_cut_at_the_crossing() -> None:

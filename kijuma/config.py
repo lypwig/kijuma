@@ -22,7 +22,7 @@ base_cover_angle = 180  # angle du pli du battant
 base_support_angle = 180  # angle du pli de la jambe
 
 # --- Scrutin ---
-animated_votes = (5, 5, 5, 5)  # participants par mention, de la 1ère à la dernière
+animated_votes = (5, 5, 5, 5, 5)  # participants par mention, de la 1ère à la dernière
 proposal_text_content = "Proposition"  # Contenu du texte par défaut à graver sur le libellé
 
 # === Export SVG ===
@@ -153,7 +153,7 @@ proposal_text_size = 12  # taille du texte de la proposition
 # === Jauge ===
 
 card_tick_length = 1.5  # longueur des petits traits
-card_digit_size = 4  # hauteur des chiffres
+card_digit_size = 3.5  # hauteur des chiffres
 card_digit_gap = 1.5  # distance entre le bout intérieur des traits et les chiffres
 card_digit_step_from = 21  # nombre de participants dès lequel un chiffre sur 2 est gravé
 card_ear_length = 3  # avancée des excroissances, de part et d'autre de la jauge
