@@ -255,11 +255,22 @@ def group_ids(pieces: list[Piece]) -> list[str]:
     return ids
 
 
-def group_layers(path: str, groups: list[str]) -> None:
-    """Regroupe dans le SVG `path` les calques `groupe/type` de chaque pièce par groupe."""
+def finish_svg(path: str, groups: list[str], sheet: tuple[float, float]) -> None:
+    """
+    Regroupe les calques `groupe/type` du SVG `path` par pièce, et lui donne la feuille.
+
+    Le document a la taille de la feuille (longueur, largeur), son coin en bas à gauche en
+    (0, 0), comme les placements.
+    """
     ET.register_namespace("", SVG_NAMESPACE)
     tree = ET.parse(path)  # noqa: S314
-    container = tree.getroot()[0]
+    root = tree.getroot()
+    length, width = sheet
+    root.set("width", f"{length:g}mm")
+    root.set("height", f"{width:g}mm")
+    root.set("viewBox", f"0 {-width:g} {length:g} {width:g}")
+
+    container = root[0]
     wrappers = {group: ET.Element("g", {"id": group}) for group in groups}
     for layer in list(container):
         group = (layer.get("id") or "").rpartition("/")[0]
@@ -272,9 +283,9 @@ def group_layers(path: str, groups: list[str]) -> None:
     tree.write(path, encoding="utf-8", xml_declaration=True)
 
 
-def export_svg(placements: list[Placement], path: str) -> None:
+def export_svg(placements: list[Placement], path: str, sheet: tuple[float, float]) -> None:
     """
-    Écrit le SVG : un cadre autour des découpes, et un groupe par pièce.
+    Écrit le SVG de la feuille `sheet` (longueur, largeur) : un groupe par pièce.
 
     Le groupe d'une pièce, qui porte son label, contient ses calques Decoupe, Pliage et
     Gravure, nommés `label/calque`.
@@ -286,26 +297,16 @@ def export_svg(placements: list[Placement], path: str) -> None:
         ("Pliage", c.export_fold_line),
         ("Gravure", c.export_engrave_line),
     )
-    svg = ExportSVG(unit=Unit.MM, margin=c.export_margin)
-    add_layer(svg, "Cadre", c.export_frame_line)
+    svg = ExportSVG(unit=Unit.MM, margin=0)
     for group in groups:
         for kind, line in kinds:
             add_layer(svg, f"{group}/{kind}", line)
-
-    # Le cadre entoure la boîte englobante des découpes, avec la marge
-    box = Compound([piece.outline for piece in moved]).bounding_box()
-    margin = c.export_margin
-    frame = Rectangle(box.size.X + 2 * margin, box.size.Y + 2 * margin, align=Align.MIN)
-    svg.add_shape(
-        frame.wire().moved(Location((box.min.X - margin, box.min.Y - margin, 0))),
-        "Cadre",
-    )
     for group, piece in zip(groups, moved, strict=True):
         svg.add_shape(piece.cuts, f"{group}/Decoupe")
         svg.add_shape(piece.folds, f"{group}/Pliage")
         svg.add_shape(piece.engravings, f"{group}/Gravure")
     svg.write(path)
-    group_layers(path, groups)
+    finish_svg(path, groups, sheet)
 
 
 def paper_piece(outline: Face, label: str, engravings: list[Wire] | None = None) -> Piece:
@@ -422,12 +423,16 @@ def sheet_path(path: Path, index: int, count: int) -> Path:
     return path if count == 1 else path.with_stem(f"{path.stem}-{index + 1}")
 
 
-def write_sheets(sheets: list[list[Placement]], path: Path) -> list[Path]:
+def write_sheets(
+    sheets: list[list[Placement]],
+    path: Path,
+    size: tuple[float, float],
+) -> list[Path]:
     """Écrit un SVG par feuille, numérotés si plusieurs, et retourne les chemins."""
     paths = [sheet_path(path, i, len(sheets)) for i in range(len(sheets))]
     for sheet_file, placements in zip(paths, sheets, strict=True):
         logger.info("Écriture de %s", sheet_file)
-        export_svg(placements, str(sheet_file))
+        export_svg(placements, str(sheet_file), size)
     return paths
 
 
@@ -448,7 +453,7 @@ def export_cardboard(
         sheet=size,
         first_sheet=calibration_pieces(test_pieces),
     )
-    paths = write_sheets(sheets, path)
+    paths = write_sheets(sheets, path, size)
     for placements in sheets:
         used = max(p.placed().outline.bounding_box().max.X for p in placements)
         area = sum(p.piece.outline.area for p in placements)
@@ -473,13 +478,10 @@ def export_paper(  # noqa: PLR0913, PLR0917
 
     Les platines de test sont sur la première feuille seulement.
     """
+    size = size or c.export_paper_sheet_size
     pieces = paper_pieces(proposals, cards, booklets)
-    sheets = nest(
-        pieces,
-        sheet=size or c.export_paper_sheet_size,
-        first_sheet=calibration_pieces(test_pieces),
-    )
-    return write_sheets(sheets, path)
+    sheets = nest(pieces, sheet=size, first_sheet=calibration_pieces(test_pieces))
+    return write_sheets(sheets, path, size)
 
 
 def main(argv: list[str] | None = None) -> None:

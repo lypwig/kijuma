@@ -89,10 +89,10 @@ def svg_layers(root: ET.Element) -> dict[str, list[ET.Element]]:
 def test_svg_has_a_group_per_piece(placements: list[Placement], tmp_path: Path) -> None:
     """Chaque pièce a son groupe, qui contient ses propres calques."""
     path = tmp_path / "kijuma.svg"
-    export_svg(placements, str(path))
+    export_svg(placements, str(path), SHEET)
     root = ET.parse(path).getroot()  # noqa: S314
     container = root[0]
-    groups = {g.get("id"): g for g in container if g.get("id") != "Cadre"}
+    groups = {g.get("id"): g for g in container}
     assert sorted(map(str, groups)) == sorted(p.piece.label for p in placements)
     for label, group in groups.items():
         ids = [layer.get("id") for layer in group]
@@ -108,14 +108,24 @@ def test_svg_group_ids_stay_unique_for_copies() -> None:
 
 
 def test_svg_has_cuts_and_folds(placements: list[Placement], tmp_path: Path) -> None:
-    """Le SVG a un calque de découpe, un de pliage, et un cadre."""
+    """Le SVG a un calque de découpe et un de pliage, et pas de cadre."""
     path = tmp_path / "kijuma.svg"
-    export_svg(placements, str(path))
+    export_svg(placements, str(path), SHEET)
     root = ET.parse(path).getroot()  # noqa: S314
     layers = svg_layers(root)
-    assert set(layers) >= {"Cadre", "Decoupe", "Pliage"}
+    assert "Cadre" not in layers
     assert layers["Decoupe"]
     assert layers["Pliage"]
+
+
+def test_svg_has_the_size_of_the_sheet(placements: list[Placement], tmp_path: Path) -> None:
+    """Le document SVG a la taille de la feuille, et son origine en bas à gauche."""
+    path = tmp_path / "kijuma.svg"
+    export_svg(placements, str(path), (650, 500))
+    root = ET.parse(path).getroot()  # noqa: S314
+    assert root.get("width") == "650mm"
+    assert root.get("height") == "500mm"
+    assert root.get("viewBox") == "0 -500 650 500"
 
 
 def test_pawl_sides_are_cut() -> None:
@@ -265,6 +275,10 @@ def test_main_paper_size_option_overrides_the_sheet(tmp_path: Path) -> None:
     small = len(list(tmp_path.iterdir()))
     main([str(tmp_path / "grande"), "--paper", "--cards", "5,8"])
     assert small > len(list((tmp_path / "grande").iterdir()))
+
+    # Chaque document SVG a la taille demandée
+    first = ET.parse(min(tmp_path.glob("papier-*.svg"))).getroot()  # noqa: S314
+    assert (first.get("width"), first.get("height")) == ("160mm", "80mm")
 
 
 def test_main_size_option_rejects_a_bad_size(tmp_path: Path) -> None:
