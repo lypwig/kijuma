@@ -24,6 +24,7 @@ from kijuma.export import (
     flat_piece,
     flat_pieces,
     flat_placement,
+    group_ids,
     main,
     paper_pieces,
     parse_participants,
@@ -36,12 +37,13 @@ from kijuma.nest import EXPORT_RESOLUTION, Piece, Placement, nest
 EYES_AND_MOUTH = 3
 TOLERANCE = 1e-3  # mm
 ROTATION_STEP = 90  # pas grossier, pour que le test reste rapide
+SHEET = (1000, 700)  # feuille assez grande pour tout ranger, quelle que soit la config
 
 
 @pytest.fixture(scope="module")
 def placements() -> list[Placement]:
     """Les patrons du présentoir et des cadrans, rangés sur l'unique feuille nécessaire."""
-    (sheet,) = nest(flat_pieces(), step=ROTATION_STEP)
+    (sheet,) = nest(flat_pieces(), sheet=SHEET, step=ROTATION_STEP)
     return sheet
 
 
@@ -66,7 +68,7 @@ def test_pieces_stay_apart(placements: list[Placement]) -> None:
 
 def test_pieces_stay_within_margins(placements: list[Placement]) -> None:
     """Les patrons restent dans la feuille, à distance de son bord."""
-    length, width = c.export_cardboard_sheet_size
+    length, width = SHEET
     margin = c.export_margin - EXPORT_RESOLUTION
     for outline in placed_outlines(placements):
         box = outline.bounding_box()
@@ -74,12 +76,43 @@ def test_pieces_stay_within_margins(placements: list[Placement]) -> None:
         assert margin <= box.min.Y <= box.max.Y <= width - margin
 
 
+def svg_layers(root: ET.Element) -> dict[str, list[ET.Element]]:
+    """Retourne les tracés de chaque type de calque, toutes pièces confondues."""
+    layers: dict[str, list[ET.Element]] = {}
+    for group in root.iter("{http://www.w3.org/2000/svg}g"):
+        kind = (group.get("id") or "").rpartition("/")[2]
+        # Les groupes de pièces n'ont que des calques, les calques que des tracés
+        layers.setdefault(kind, []).extend(c for c in group if not c.tag.endswith("}g"))
+    return layers
+
+
+def test_svg_has_a_group_per_piece(placements: list[Placement], tmp_path: Path) -> None:
+    """Chaque pièce a son groupe, qui contient ses propres calques."""
+    path = tmp_path / "kijuma.svg"
+    export_svg(placements, str(path))
+    root = ET.parse(path).getroot()  # noqa: S314
+    container = root[0]
+    groups = {g.get("id"): g for g in container if g.get("id") != "Cadre"}
+    assert sorted(map(str, groups)) == sorted(p.piece.label for p in placements)
+    for label, group in groups.items():
+        ids = [layer.get("id") for layer in group]
+        assert ids
+        assert all(i is not None and i.startswith(f"{label}/") for i in ids)
+        assert f"{label}/Decoupe" in ids
+
+
+def test_svg_group_ids_stay_unique_for_copies() -> None:
+    """Deux pièces de même label ont des groupes distincts."""
+    pieces = [flat_piece("A", dial_sheet(0)[1])] * 2 + [flat_piece("B", dial_sheet(0)[1])]
+    assert group_ids(pieces) == ["A", "A 2", "B"]
+
+
 def test_svg_has_cuts_and_folds(placements: list[Placement], tmp_path: Path) -> None:
     """Le SVG a un calque de découpe, un de pliage, et un cadre."""
     path = tmp_path / "kijuma.svg"
     export_svg(placements, str(path))
     root = ET.parse(path).getroot()  # noqa: S314
-    layers = {g.get("id"): list(g) for g in root.iter("{http://www.w3.org/2000/svg}g")}
+    layers = svg_layers(root)
     assert set(layers) >= {"Cadre", "Decoupe", "Pliage"}
     assert layers["Decoupe"]
     assert layers["Pliage"]
@@ -106,7 +139,7 @@ def test_paper_svg_has_cuts_and_text(tmp_path: Path) -> None:
     path = tmp_path / "papier.svg"
     main([str(tmp_path), "--paper"])
     root = ET.parse(path).getroot()  # noqa: S314
-    layers = {g.get("id"): list(g) for g in root.iter("{http://www.w3.org/2000/svg}g")}
+    layers = svg_layers(root)
     assert len(layers["Decoupe"]) == cut_count([*paper_pieces(), *calibration_pieces()])
     assert layers["Gravure"]
 
@@ -143,7 +176,7 @@ def test_main_proposals_option_overrides_the_default_label(tmp_path: Path) -> No
     """Avec `--proposals`, le SVG a un contour de découpe de plus par proposition."""
     main([str(tmp_path), "--paper", "--proposals", "A,B,C"])
     root = ET.parse(tmp_path / PAPER_FILE).getroot()  # noqa: S314
-    layers = {g.get("id"): list(g) for g in root.iter("{http://www.w3.org/2000/svg}g")}
+    layers = svg_layers(root)
     assert len(layers["Decoupe"]) == cut_count(
         [*paper_pieces(["A", "B", "C"]), *calibration_pieces()],
     )
@@ -180,7 +213,7 @@ def test_main_cards_option_adds_cards(tmp_path: Path) -> None:
     """Avec `--cards`, le SVG a un contour de découpe par jauge demandée."""
     main([str(tmp_path), "--paper", "--cards", "5,8-9"])
     root = ET.parse(tmp_path / PAPER_FILE).getroot()  # noqa: S314
-    layers = {g.get("id"): list(g) for g in root.iter("{http://www.w3.org/2000/svg}g")}
+    layers = svg_layers(root)
     assert len(layers["Decoupe"]) == cut_count(
         [*paper_pieces(cards=[5, 8, 9]), *calibration_pieces()],
     )
@@ -371,7 +404,7 @@ def test_main_booklets_option_sets_the_number_of_copies(tmp_path: Path) -> None:
     """Avec `--booklets`, le papier a les pages d'autant d'exemplaires."""
     main([str(tmp_path), "--paper", "--booklets", "2"])
     root = ET.parse(tmp_path / PAPER_FILE).getroot()  # noqa: S314
-    layers = {g.get("id"): list(g) for g in root.iter("{http://www.w3.org/2000/svg}g")}
+    layers = svg_layers(root)
     assert len(layers["Decoupe"]) == cut_count(
         [*paper_pieces(booklets=2), *calibration_pieces()],
     )
@@ -442,11 +475,21 @@ def test_flat_and_paper_pieces_have_no_test_piece() -> None:
 
 def test_main_test_pieces_option_sets_the_number_of_copies(tmp_path: Path) -> None:
     """Avec `--test-pieces`, chaque SVG a autant de platines de test."""
-    main([str(tmp_path), "--test-pieces", "2", "--booklets", "0"])
+    main(
+        [
+            str(tmp_path),
+            "--test-pieces",
+            "2",
+            "--booklets",
+            "0",
+            "--cardboard-size",
+            "1000x700",
+        ],
+    )
     for name, pieces in (
         (CARDBOARD_FILE, [*flat_pieces(0), *calibration_pieces(2)]),
         (PAPER_FILE, [*paper_pieces(booklets=0), *calibration_pieces(2)]),
     ):
         root = ET.parse(tmp_path / name).getroot()  # noqa: S314
-        layers = {g.get("id"): list(g) for g in root.iter("{http://www.w3.org/2000/svg}g")}
+        layers = svg_layers(root)
         assert len(layers["Decoupe"]) == cut_count(pieces)

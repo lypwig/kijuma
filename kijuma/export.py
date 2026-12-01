@@ -2,11 +2,13 @@
 
 import argparse
 import logging
+from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 from math import atan2, degrees, pi
 from pathlib import Path
 from unittest.mock import patch
+from xml.etree import ElementTree as ET
 
 from build123d import *
 from build123d.sheet_utils import FaceMap, UnfoldedFace
@@ -26,6 +28,7 @@ logger = logging.getLogger(__name__)
 
 CARDBOARD_FILE = "carton.svg"
 PAPER_FILE = "papier.svg"
+SVG_NAMESPACE = "http://www.w3.org/2000/svg"
 PARALLEL = 0.999  # cosinus minimal entre deux directions considérées parallèles
 TOLERANCE = 1e-3  # distance en dessous de laquelle deux points sont confondus, en mm
 
@@ -241,14 +244,53 @@ def add_layer(svg: ExportSVG, name: str, line: tuple[float, str, str]) -> None:
     svg.add_layer(name, line_color=color, line_weight=weight, line_type=LineType[kind])
 
 
+def group_ids(pieces: list[Piece]) -> list[str]:
+    """Retourne l'identifiant du groupe de chaque patron : son label, rendu unique."""
+    seen: Counter[str] = Counter()
+    ids = []
+    for piece in pieces:
+        seen[piece.label] += 1
+        count = seen[piece.label]
+        ids.append(piece.label if count == 1 else f"{piece.label} {count}")
+    return ids
+
+
+def group_layers(path: str, groups: list[str]) -> None:
+    """Regroupe dans le SVG `path` les calques `groupe/type` de chaque pièce par groupe."""
+    ET.register_namespace("", SVG_NAMESPACE)
+    tree = ET.parse(path)  # noqa: S314
+    container = tree.getroot()[0]
+    wrappers = {group: ET.Element("g", {"id": group}) for group in groups}
+    for layer in list(container):
+        group = (layer.get("id") or "").rpartition("/")[0]
+        if group in wrappers:
+            container.remove(layer)
+            if wrappers[group] not in list(container):
+                container.append(wrappers[group])
+            wrappers[group].append(layer)
+    ET.indent(tree, "  ")
+    tree.write(path, encoding="utf-8", xml_declaration=True)
+
+
 def export_svg(placements: list[Placement], path: str) -> None:
-    """Écrit le SVG : la découpe, les pliages, et un cadre autour des découpes."""
+    """
+    Écrit le SVG : un cadre autour des découpes, et un groupe par pièce.
+
+    Le groupe d'une pièce, qui porte son label, contient ses calques Decoupe, Pliage et
+    Gravure, nommés `label/calque`.
+    """
+    moved = [p.placed() for p in placements]
+    groups = group_ids(moved)
+    kinds = (
+        ("Decoupe", c.export_cut_line),
+        ("Pliage", c.export_fold_line),
+        ("Gravure", c.export_engrave_line),
+    )
     svg = ExportSVG(unit=Unit.MM, margin=c.export_margin)
     add_layer(svg, "Cadre", c.export_frame_line)
-    add_layer(svg, "Decoupe", c.export_cut_line)
-    add_layer(svg, "Pliage", c.export_fold_line)
-    add_layer(svg, "Gravure", c.export_engrave_line)
-    moved = [p.placed() for p in placements]
+    for group in groups:
+        for kind, line in kinds:
+            add_layer(svg, f"{group}/{kind}", line)
 
     # Le cadre entoure la boîte englobante des découpes, avec la marge
     box = Compound([piece.outline for piece in moved]).bounding_box()
@@ -258,11 +300,12 @@ def export_svg(placements: list[Placement], path: str) -> None:
         frame.wire().moved(Location((box.min.X - margin, box.min.Y - margin, 0))),
         "Cadre",
     )
-    for piece in moved:
-        svg.add_shape(piece.cuts, "Decoupe")
-        svg.add_shape(piece.folds, "Pliage")
-        svg.add_shape(piece.engravings, "Gravure")
+    for group, piece in zip(groups, moved, strict=True):
+        svg.add_shape(piece.cuts, f"{group}/Decoupe")
+        svg.add_shape(piece.folds, f"{group}/Pliage")
+        svg.add_shape(piece.engravings, f"{group}/Gravure")
     svg.write(path)
+    group_layers(path, groups)
 
 
 def paper_piece(outline: Face, label: str, engravings: list[Wire] | None = None) -> Piece:
