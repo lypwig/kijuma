@@ -13,6 +13,7 @@ from build123d import *
 
 from . import config as c
 from . import utils as u
+from .dial import cover_disc_diam
 
 base_view_angle = len(c.dials) * c.dial_tab_step
 MIN_BEND_ANGLE = 0.01  # angle minimal d'un pli, en °, car un pli de 0° est refusé
@@ -351,7 +352,7 @@ def shape_wrap(sheet: BuildSheet) -> None:
 
 def shape_cover(sheet: BuildSheet) -> None:
     """Ajoute au battant le disque centré sur le rivet, denté et percé du trou du rivet."""
-    radius = c.base_cover_disc_diam / 2
+    radius = cover_disc_diam() / 2
     # Le plan moyen du battant, replié à `bend_radius * 2` de la face avant du panneau avant
     # (y = 0), puis déplié
     mid = Plane.XZ.offset(u.cover_offset - c.cardboard_thickness / 2)
@@ -495,7 +496,7 @@ def cover_teeth_points() -> list[tuple[float, float]]:
 
 def cover_teeth_outline() -> list[tuple[float, float]]:
     """Retourne le contour de la matière à retirer de l'arc du disque, pour les dents."""
-    radius = c.base_cover_disc_diam / 2
+    radius = cover_disc_diam() / 2
     points = cover_teeth_points()
 
     def polar(r: float, angle: float) -> tuple[float, float]:

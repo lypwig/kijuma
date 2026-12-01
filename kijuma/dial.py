@@ -1,5 +1,6 @@
 """Construit le cadran servant à afficher le profil de mérite."""
 
+from functools import cache
 from itertools import pairwise
 from math import acos, asin, atan2, ceil, cos, degrees, floor, hypot, radians, sin, tan
 
@@ -89,6 +90,21 @@ def pawl_pocket(pawl_start: float, end: float, depth: float) -> Sketch:
     with BuildSketch() as sketch:
         Polygon(*points, align=None)
     return sketch.sketch_local
+
+
+@cache
+def cover_disc_diam() -> float:
+    """
+    Retourne le diamètre du disque denté du battant, aux dents épousant celles des cliquets.
+
+    Les sommets des dents du cliquet, au plus près du centre, tombent dans les creux du
+    disque, et les sommets du disque dans les creux du cliquet, plus profonds d'une dent :
+    le rayon du disque est donc celui du bout du cliquet, plus une profondeur de dent.
+    """
+    start, end = pawl_angles(0)
+    _, _, hinge = pawl_hinge(start, end)
+    _, reach = pawl_span(c.dial_pawl_depth)
+    return 2 * (hinge - reach + c.teeth_depth)
 
 
 def pawl_teeth_points(start: float, end: float, depth: float) -> list[tuple[float, float]]:

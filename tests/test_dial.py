@@ -9,6 +9,7 @@ from build123d import *
 from kijuma import config as c
 from kijuma import utils as u
 from kijuma.dial import (
+    cover_disc_diam,
     dial,
     dial_sheet,
     pawl_angles,
@@ -189,3 +190,16 @@ def test_corner_left_of_the_disc_is_sharp(index: int) -> None:
     corner = Vector(-u.disc_radius, 0, 0)
     near = [v for v in part.vertices() if hypot(v.X - corner.X, v.Z) < TOLERANCE]
     assert near
+
+
+def test_cover_disc_teeth_fit_the_pawl_teeth() -> None:
+    """Le disque denté du battant a pour rayon celui du bout des cliquets, plus une dent."""
+    start, end = pawl_angles(0)
+    _, _, hinge = pawl_hinge(start, end)
+    _, reach = pawl_span(c.dial_pawl_depth)
+    tip = hinge - reach  # les sommets des dents du cliquet, au plus près du rivet
+    assert cover_disc_diam() / 2 == pytest.approx(tip + c.teeth_depth)
+    # Les creux du disque reçoivent les sommets du cliquet, et inversement
+    assert cover_disc_diam() / 2 - c.teeth_depth == pytest.approx(tip)
+    # Le calcul est de l'ordre de la valeur réglée à la main avant lui, 71 mm
+    assert cover_disc_diam() == pytest.approx(71, abs=0.1)

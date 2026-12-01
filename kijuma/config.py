@@ -97,7 +97,6 @@ base_support_length = 150  # longueur horizontale de la jambe, depuis le panneau
 base_support_tilt = 20  # inclinaison de la jambe
 
 # --- Battant (replié sur la face avant, côté droit) ---
-base_cover_disc_diam = 71  # diamètre du disque denté
 teeth_count = 120  # nombre de crans sur 180° (disque denté et cadrans)
 teeth_depth = 0.54  # profondeur des dents (disque denté et cadrans)
 

@@ -20,6 +20,7 @@ from kijuma.base import (
     wrap_tab_out,
     wrap_wall_length,
 )
+from kijuma.dial import cover_disc_diam
 
 TOLERANCE = 0.01  # mm ou degrés
 FLAT_NORMAL = 0.99  # composante minimale de la normale d'une face orientée selon X
@@ -145,7 +146,7 @@ def test_cover_is_folded_over_front_face(body: Solid) -> None:
     ]
     assert len(covers) == 1, "face extérieure du battant introuvable"
     box = covers[0].bounding_box()
-    disc = c.base_cover_disc_diam / 2
+    disc = cover_disc_diam() / 2
     # Le pli du battant est enfoncé dans le présentoir, pour laisser passer le rabat
     assert pytest.approx(c.base_size / 2 - u.cover_inset, abs=TOLERANCE) == box.max.X
     assert pytest.approx(-c.base_size / 2, abs=TOLERANCE) == box.min.Z
@@ -173,7 +174,7 @@ def test_cover_unfolds_to_its_angle(open_cover: Solid) -> None:
     # du pli est à `bend_radius` devant la face avant, et le disque déborde du rivet de
     # son rayon
     rivet_y = -(c.bend_radius + c.base_size / 2 - u.cover_inset)
-    disc = c.base_cover_disc_diam / 2
+    disc = cover_disc_diam() / 2
     assert pytest.approx(rivet_y - disc, abs=TOLERANCE) == open_cover.bounding_box().min.Y
     holes = [
         e
@@ -490,7 +491,7 @@ def test_cover_left_side_goes_down_at_45_degrees(body: Solid) -> None:
         and pytest.approx(outer_y, abs=TOLERANCE) == e.center().Y
         and abs(e.end_point().X - e.start_point().X) > TOLERANCE
         and abs(e.end_point().Z - e.start_point().Z) > TOLERANCE
-        and e.length > c.base_cover_disc_diam / 4  # hors des côtés des dents
+        and e.length > cover_disc_diam() / 4  # hors des côtés des dents
         # Descendante vers la droite : le chanfrein du rabat, derrière, monte vers la droite
         and (e.end_point().X - e.start_point().X) * (e.end_point().Z - e.start_point().Z)
         < 0
@@ -501,7 +502,7 @@ def test_cover_left_side_goes_down_at_45_degrees(body: Solid) -> None:
     assert pytest.approx(-1, abs=TOLERANCE) == rise / run
     # La droite passe par le point le plus bas du disque, à la verticale du rivet
     point = slanted[0].start_point()
-    assert pytest.approx(-c.base_cover_disc_diam / 2, abs=TOLERANCE) == point.X + point.Z
+    assert pytest.approx(-cover_disc_diam() / 2, abs=TOLERANCE) == point.X + point.Z
 
 
 def test_cover_has_one_rounded_corner(body: Solid) -> None:
@@ -578,7 +579,7 @@ def test_support_angle_is_configurable(
 def test_cover_disc_arc_has_teeth(body: Solid) -> None:
     """L'arc du disque est denté au pas exact, avec des dents entières."""
     outer_y = -u.cover_offset  # face avant du battant
-    radius, step = c.base_cover_disc_diam / 2, radians(u.notch_step)
+    radius, step = cover_disc_diam() / 2, radians(u.notch_step)
     # Un côté de dent relie un sommet, sur le cercle, au creux à mi-pas, plus profond
     deep = radius - c.teeth_depth
     side = hypot(radius - deep * cos(step / 2), deep * sin(step / 2))
