@@ -73,3 +73,22 @@ def test_nest_rejects_a_piece_larger_than_the_sheet() -> None:
     """Un patron qui ne tient pas même seul sur une feuille est une erreur."""
     with pytest.raises(ValueError, match="ne tient pas"):
         nest([square(80)], sheet=(60, 60), step=90)
+
+
+def test_nest_puts_the_first_sheet_pieces_on_the_first_sheet_only() -> None:
+    """Les patrons de `first_sheet` vont sur la première feuille, et pas sur les autres."""
+    pieces = [square(40), square(41), square(42)]
+    sheets = nest(pieces, sheet=(60, 60), step=90, first_sheet=[square(5)])
+    assert [len(s) for s in sheets] == [2, 1, 1]
+    assert square(5).label in [p.piece.label for p in sheets[0]]
+
+
+def test_nest_opens_a_sheet_for_the_first_sheet_pieces_alone() -> None:
+    """Sans autre patron, ceux de `first_sheet` ouvrent la première feuille."""
+    assert [len(s) for s in nest([], sheet=(60, 60), first_sheet=[square(5)])] == [1]
+
+
+def test_nest_rejects_first_sheet_pieces_that_do_not_fit_on_it() -> None:
+    """Un patron de `first_sheet` qui ne tient pas sur la première feuille : erreur."""
+    with pytest.raises(ValueError, match="première feuille"):
+        nest([], sheet=(60, 60), step=90, first_sheet=[square(40), square(40)])

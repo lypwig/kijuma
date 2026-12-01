@@ -15,7 +15,10 @@ from kijuma import utils as u
 from kijuma.booklet import bend_length, leaf, spine_width
 from kijuma.dial import dial_sheet, engraving_marks
 from kijuma.export import (
+    CARDBOARD_FILE,
     PAPER_FILE,
+    calibration_piece,
+    calibration_pieces,
     cover_piece,
     export_svg,
     flat_piece,
@@ -104,7 +107,7 @@ def test_paper_svg_has_cuts_and_text(tmp_path: Path) -> None:
     main([str(tmp_path), "--paper"])
     root = ET.parse(path).getroot()  # noqa: S314
     layers = {g.get("id"): list(g) for g in root.iter("{http://www.w3.org/2000/svg}g")}
-    assert len(layers["Decoupe"]) == cut_count(paper_pieces())
+    assert len(layers["Decoupe"]) == cut_count([*paper_pieces(), *calibration_pieces()])
     assert layers["Gravure"]
 
 
@@ -141,7 +144,9 @@ def test_main_proposals_option_overrides_the_default_label(tmp_path: Path) -> No
     main([str(tmp_path), "--paper", "--proposals", "A,B,C"])
     root = ET.parse(tmp_path / PAPER_FILE).getroot()  # noqa: S314
     layers = {g.get("id"): list(g) for g in root.iter("{http://www.w3.org/2000/svg}g")}
-    assert len(layers["Decoupe"]) == cut_count(paper_pieces(["A", "B", "C"]))
+    assert len(layers["Decoupe"]) == cut_count(
+        [*paper_pieces(["A", "B", "C"]), *calibration_pieces()],
+    )
 
 
 def test_parse_participants_like_a_print_range() -> None:
@@ -176,7 +181,9 @@ def test_main_cards_option_adds_cards(tmp_path: Path) -> None:
     main([str(tmp_path), "--paper", "--cards", "5,8-9"])
     root = ET.parse(tmp_path / PAPER_FILE).getroot()  # noqa: S314
     layers = {g.get("id"): list(g) for g in root.iter("{http://www.w3.org/2000/svg}g")}
-    assert len(layers["Decoupe"]) == cut_count(paper_pieces(cards=[5, 8, 9]))
+    assert len(layers["Decoupe"]) == cut_count(
+        [*paper_pieces(cards=[5, 8, 9]), *calibration_pieces()],
+    )
 
 
 def test_main_cards_option_rejects_a_bad_range(tmp_path: Path) -> None:
@@ -311,8 +318,9 @@ def test_dial_pattern_has_its_engraving(rank: int) -> None:
 
 def test_engravings_are_single_lines() -> None:
     """Les gravures du carton sont des lignes ouvertes, pas des contours de traits épais."""
-    # Le texte de la tranche est exempté : ses « o » sont des traits fermés
-    for piece in flat_pieces()[1:]:
+    # Le texte de la tranche et les chiffres de la platine de test ont des traits fermés
+    exempt = {c.base_group_label, c.test_piece_label}
+    for piece in (p for p in flat_pieces() if p.label not in exempt):
         assert not any(wire.is_closed for wire in piece.engravings)
 
 
@@ -361,7 +369,9 @@ def test_main_booklets_option_sets_the_number_of_copies(tmp_path: Path) -> None:
     main([str(tmp_path), "--paper", "--booklets", "2"])
     root = ET.parse(tmp_path / PAPER_FILE).getroot()  # noqa: S314
     layers = {g.get("id"): list(g) for g in root.iter("{http://www.w3.org/2000/svg}g")}
-    assert len(layers["Decoupe"]) == cut_count(paper_pieces(booklets=2))
+    assert len(layers["Decoupe"]) == cut_count(
+        [*paper_pieces(booklets=2), *calibration_pieces()],
+    )
 
 
 def test_main_booklets_option_rejects_a_negative_number(tmp_path: Path) -> None:
@@ -380,3 +390,60 @@ def test_edge_text_is_engraved_inside_the_wall_of_the_base() -> None:
     for wire in piece.engravings:
         for vertex in wire.vertices():
             assert piece.outline.is_inside(vertex.center(), tolerance=1e-3)
+
+
+def test_calibration_piece_is_a_folded_strip_with_a_zigzag_and_digits() -> None:
+    """La platine de test mesure 20x50, pliée au milieu, avec un zigzag et 10 chiffres."""
+    width, length = c.test_piece_size
+    piece = calibration_piece()
+    box = piece.outline.bounding_box()
+    assert pytest.approx((width, length)) == (box.size.X, box.size.Y)
+    (fold,) = piece.folds
+    assert fold.length == pytest.approx(length)
+    assert pytest.approx(width / 2) == fold.center().X
+    zigzag, *digits = piece.engravings
+    # Le zigzag est d'un côté du pli, les chiffres de l'autre, tous sur la platine
+    assert width / 2 > zigzag.bounding_box().max.X
+    digits_box = Compound(digits).bounding_box()
+    assert width / 2 < digits_box.min.X
+    assert length / 2 < digits_box.size.Y
+    for wire in piece.engravings:
+        inner = wire.bounding_box()
+        assert inner.min.X >= box.min.X
+        assert inner.max.X <= box.max.X
+        assert inner.min.Y >= box.min.Y
+        assert inner.max.Y <= box.max.Y
+
+
+def test_calibration_pieces_follow_their_amount() -> None:
+    """Il y a `export_test_pieces_amount` platines, ou le nombre demandé, numérotées."""
+    assert len(calibration_pieces()) == c.export_test_pieces_amount
+    labels = [p.label for p in calibration_pieces(3)]
+    assert len(set(labels)) == 3  # noqa: PLR2004
+    assert not calibration_pieces(0)
+
+
+def test_calibration_piece_has_rounded_corners() -> None:
+    """Les coins de la platine sont arrondis du rayon `fillet`."""
+    outline = calibration_piece().outline
+    width, length = c.test_piece_size
+    assert outline.area < width * length - (4 - pi) * c.fillet**2 + TOLERANCE
+    assert not any(v.X in (0, width) and v.Y in (0, length) for v in outline.vertices())
+
+
+def test_flat_and_paper_pieces_have_no_test_piece() -> None:
+    """Les platines de test ne sont pas dans les patrons : elles vont sur la 1re feuille."""
+    for pieces in (flat_pieces(), paper_pieces()):
+        assert not labelled(pieces, c.test_piece_label)
+
+
+def test_main_test_pieces_option_sets_the_number_of_copies(tmp_path: Path) -> None:
+    """Avec `--test-pieces`, chaque SVG a autant de platines de test."""
+    main([str(tmp_path), "--test-pieces", "2", "--booklets", "0"])
+    for name, pieces in (
+        (CARDBOARD_FILE, [*flat_pieces(0), *calibration_pieces(2)]),
+        (PAPER_FILE, [*paper_pieces(booklets=0), *calibration_pieces(2)]),
+    ):
+        root = ET.parse(tmp_path / name).getroot()  # noqa: S314
+        layers = {g.get("id"): list(g) for g in root.iter("{http://www.w3.org/2000/svg}g")}
+        assert len(layers["Decoupe"]) == cut_count(pieces)

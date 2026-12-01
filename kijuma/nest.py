@@ -1,7 +1,7 @@
 """Range des patrons à plat sur une feuille, en minimisant la longueur utilisée."""
 
 import logging
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from itertools import pairwise
 from math import ceil, hypot
@@ -224,12 +224,30 @@ def find_spot(
     return min((s for s in spots if s), key=lambda s: s.key, default=None)
 
 
-def nest(
+def commit(taken: Grid, piece: Piece, spot: Spot, reach: int) -> Placement:
+    """Réserve la place du patron sur la grille `taken`, et retourne son placement."""
+    stamp(taken, dilate(spot.grid, reach), spot.row - reach, spot.column - reach)
+    position = spot.column * EXPORT_RESOLUTION, spot.row * EXPORT_RESOLUTION
+    return Placement(piece.rotated(spot.angle), position)
+
+
+def find_piece_spot(taken: Grid, piece: Piece, step: float, border: int) -> Spot | None:
+    """Retourne la meilleure place du patron sur la grille `taken`, ou `None`."""
+    # Une pièce avec du texte garde son orientation, pour qu'il reste lisible
+    angles = [0.0] if piece.engravings else np.arange(0, 360, step)
+    # Quel que soit son angle, le patron tient dans un carré de côté sa diagonale
+    size = piece.outline.bounding_box().size
+    span = ceil(hypot(size.X, size.Y) / EXPORT_RESOLUTION) + 1
+    return find_spot(taken, piece, angles, span, border)
+
+
+def nest(  # noqa: PLR0913, PLR0917
     pieces: list[Piece],
     sheet: tuple[float, float] = c.export_cardboard_sheet_size,
     gap: float = c.export_gap,
     margin: float = c.export_margin,
     step: float = EXPORT_ROTATION_STEP,
+    first_sheet: Sequence[Piece] = (),
 ) -> list[list[Placement]]:
     """
     Range les patrons sur des feuilles, en minimisant la longueur utilisée de chacune.
@@ -239,7 +257,9 @@ def nest(
     nouvelle feuille est ouverte quand il ne tient sur aucune autre. L'espace est une
     grille de pixels : les patrons sont épaissis de `gap` pour garder cet écart avec leurs
     voisins. Ils ne sont que pivotés, jamais retournés, et ceux qui portent du texte ne
-    sont pas pivotés. Lève ValueError si un patron ne tient pas même sur une feuille vide.
+    sont pas pivotés. Les patrons de `first_sheet` sont rangés d'abord, sur la première
+    feuille, et nulle part ailleurs. Lève ValueError si un patron ne tient pas même sur une
+    feuille vide.
     """
     resolution = EXPORT_RESOLUTION
     shape = ceil(sheet[1] / resolution), ceil(sheet[0] / resolution)
@@ -247,20 +267,22 @@ def nest(
     grids: list[Grid] = []  # la grille occupée de chaque feuille
     sheets: list[list[Placement]] = []
     logger.info("Rangement de %d pièces, rotations de %g°", len(pieces), step)
-    for piece in sorted(pieces, key=lambda p: -p.outline.area):
-        # Une pièce avec du texte garde son orientation, pour qu'il reste lisible
-        angles = [0.0] if piece.engravings else np.arange(0, 360, step)
-        # Quel que soit son angle, le patron tient dans un carré de côté sa diagonale
-        size = piece.outline.bounding_box().size
-        span = ceil(hypot(size.X, size.Y) / resolution) + 1
+    # Les patrons de la première feuille y sont réservés avant tous les autres
+    reserved = {id(piece) for piece in first_sheet}
+    ordered = [*first_sheet, *sorted(pieces, key=lambda p: -p.outline.area)]
+    for piece in ordered:
         # Les feuilles déjà ouvertes sont essayées d'abord, puis une feuille vide
-        for taken, placements in zip(grids, sheets, strict=True):  # noqa: B007
-            spot = find_spot(taken, piece, angles, span, border)
+        opened = list(zip(grids, sheets, strict=True))
+        for taken, placements in opened[:1] if id(piece) in reserved else opened:  # noqa: B007
+            spot = find_piece_spot(taken, piece, step, border)
             if spot:
                 break
         else:
+            if opened and id(piece) in reserved:
+                message = f"{piece.label} ne tient pas sur la première feuille"
+                raise ValueError(message)
             taken, placements = np.zeros(shape, dtype=bool), []
-            spot = find_spot(taken, piece, angles, span, border)
+            spot = find_piece_spot(taken, piece, step, border)
             if spot is None:
                 message = f"{piece.label} ne tient pas sur la feuille {sheet}"
                 raise ValueError(message)
@@ -268,7 +290,5 @@ def nest(
             sheets.append(placements)
         number = 1 + next(i for i, s in enumerate(sheets) if s is placements)
         logger.info("Rangement de %s : %.0f°, feuille %d", piece.label, spot.angle, number)
-        stamp(taken, dilate(spot.grid, reach), spot.row - reach, spot.column - reach)
-        position = spot.column * resolution, spot.row * resolution
-        placements.append(Placement(piece.rotated(spot.angle), position))
+        placements.append(commit(taken, piece, spot, reach))
     return sheets

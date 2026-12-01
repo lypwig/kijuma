@@ -20,6 +20,7 @@ from .card import card_digits, card_outline, card_ticks
 from .dial import dial_sheet, engraving_marks
 from .label import label_outline, label_text
 from .nest import Piece, Placement, nest
+from .text import text_strokes
 
 logger = logging.getLogger(__name__)
 
@@ -160,11 +161,55 @@ def cover_piece() -> Piece:
     )
 
 
+def zigzag(x: float, length: float) -> Wire:
+    """Retourne le zigzag, centré sur la verticale `x`, sur la longueur de la platine."""
+    margin, step = c.test_piece_margin, c.test_piece_zigzag_step
+    amplitude = c.test_piece_zigzag_amplitude
+    count = round((length - 2 * margin) / step)
+    points = [
+        (x + amplitude * (-1) ** i, margin + i * (length - 2 * margin) / count)
+        for i in range(count + 1)
+    ]
+    return Wire.make_polygon([Vector(px, py) for px, py in points], close=False)
+
+
+def calibration_digits(x: float, length: float) -> list[Wire]:
+    """Retourne les chiffres de 0 à 9, de bas en haut, centrés sur la verticale `x`."""
+    size, margin = c.card_digit_size, c.test_piece_margin
+    pitch = (length - 2 * margin - size) / 9
+    return [
+        stroke.moved(Location((x, margin + size / 2 + digit * pitch, 0)))
+        for digit in range(10)
+        for stroke in text_strokes(str(digit), size)
+    ]
+
+
+def calibration_piece() -> Piece:
+    """
+    Retourne la platine de test des paramètres de découpe.
+
+    Un rectangle aux coins arrondis, plié sur sa longueur, au milieu. Une moitié porte un
+    zigzag gravé, l'autre les chiffres de 0 à 9, de la taille de ceux de la jauge.
+    """
+    width, length = c.test_piece_size
+    rect = Face.make_rect(width, length).moved(Location((width / 2, length / 2, 0)))
+    outline = rect.fillet_2d(c.fillet, rect.vertices())
+    fold = Edge.make_line((width / 2, 0, 0), (width / 2, length, 0))
+    engravings = [zigzag(width / 4, length), *calibration_digits(3 * width / 4, length)]
+    return Piece(c.test_piece_label, outline, [outline.outer_wire()], [fold], engravings)
+
+
 def copies(piece: Piece, amount: int) -> list[Piece]:
     """Retourne `amount` exemplaires de la pièce, numérotés s'il y en a plusieurs."""
     if amount == 1:
         return [piece]
     return [replace(piece, label=f"{piece.label} {n}") for n in range(1, amount + 1)]
+
+
+def calibration_pieces(amount: int | None = None) -> list[Piece]:
+    """Retourne `amount` platines de test, sinon `export_test_pieces_amount`."""
+    amount = c.export_test_pieces_amount if amount is None else amount
+    return copies(calibration_piece(), amount) if amount else []
 
 
 def flat_pieces(booklets: int | None = None) -> list[Piece]:
@@ -342,10 +387,19 @@ def export_cardboard(
     path: Path,
     size: tuple[float, float] | None = None,
     booklets: int | None = None,
+    test_pieces: int | None = None,
 ) -> list[Path]:
-    """Range les patrons du présentoir, des cadrans et du livret sur du carton."""
+    """
+    Range les patrons du présentoir, des cadrans et du livret sur du carton.
+
+    Les platines de test sont sur la première feuille seulement.
+    """
     size = size or c.export_cardboard_sheet_size
-    sheets = nest(flat_pieces(booklets), sheet=size)
+    sheets = nest(
+        flat_pieces(booklets),
+        sheet=size,
+        first_sheet=calibration_pieces(test_pieces),
+    )
     paths = write_sheets(sheets, path)
     for placements in sheets:
         used = max(p.placed().outline.bounding_box().max.X for p in placements)
@@ -358,16 +412,25 @@ def export_cardboard(
     return paths
 
 
-def export_paper(
+def export_paper(  # noqa: PLR0913, PLR0917
     path: Path,
     proposals: list[str] | None = None,
     cards: list[int] | None = None,
     size: tuple[float, float] | None = None,
     booklets: int | None = None,
+    test_pieces: int | None = None,
 ) -> list[Path]:
-    """Range les libellés, jauges et pages sur des feuilles de papier, et les écrit."""
+    """
+    Range les libellés, jauges et pages sur des feuilles de papier, et les écrit.
+
+    Les platines de test sont sur la première feuille seulement.
+    """
     pieces = paper_pieces(proposals, cards, booklets)
-    sheets = nest(pieces, sheet=size or c.export_paper_sheet_size)
+    sheets = nest(
+        pieces,
+        sheet=size or c.export_paper_sheet_size,
+        first_sheet=calibration_pieces(test_pieces),
+    )
     return write_sheets(sheets, path)
 
 
@@ -404,6 +467,15 @@ def main(argv: list[str] | None = None) -> None:
         help="nombre d'exemplaires du livret : N couvertures en carton et N jeux de pages "
         "en papier, 0 pour aucun (remplace `export_booklets_amount`)",
     )
+    parser.add_argument(
+        "--test-pieces",
+        type=int,
+        default=None,
+        metavar="N",
+        help="nombre de platines de test des paramètres de découpe, sur la première "
+        "feuille de carton et de papier, 0 pour aucune "
+        "(remplace `export_test_pieces_amount`)",
+    )
     for name, key in (("cardboard", "carton"), ("paper", "papier")):
         parser.add_argument(
             f"--{name}-size",
@@ -424,14 +496,28 @@ def main(argv: list[str] | None = None) -> None:
         parser.error(str(error))
     if args.booklets is not None and args.booklets < 0:
         parser.error("--booklets : le nombre d'exemplaires ne peut pas être négatif")
+    if args.test_pieces is not None and args.test_pieces < 0:
+        parser.error("--test-pieces : le nombre d'exemplaires ne peut pas être négatif")
 
     setup_logging()
     args.folder.mkdir(parents=True, exist_ok=True)
     if not args.paper:
-        export_cardboard(args.folder / CARDBOARD_FILE, cardboard_size, args.booklets)
+        export_cardboard(
+            args.folder / CARDBOARD_FILE,
+            cardboard_size,
+            args.booklets,
+            args.test_pieces,
+        )
     if not args.cardboard:
         proposals = parse_proposals(args.proposals)
-        export_paper(args.folder / PAPER_FILE, proposals, cards, paper_size, args.booklets)
+        export_paper(
+            args.folder / PAPER_FILE,
+            proposals,
+            cards,
+            paper_size,
+            args.booklets,
+            args.test_pieces,
+        )
 
 
 if __name__ == "__main__":

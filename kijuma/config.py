@@ -31,6 +31,7 @@ proposal_text_content = "Proposition"  # Contenu du texte par défaut à graver 
 export_cardboard_sheet_size = (1000, 700)  # longueur et largeur de la feuille de carton
 export_paper_sheet_size = (700, 500)  # longueur et largeur de la feuille de papier
 export_booklets_amount = 1  # nombre d'exemplaires du livret exportés
+export_test_pieces_amount = 1  # nombre de platines de test exportées sur la 1ère feuille
 export_margin = 5  # marge entre les pièces et le bord de la feuille, et autour du cadre
 export_gap = 4  # écart minimal entre deux pièces
 
@@ -168,3 +169,11 @@ card_notch_width = 10  # largeur de l'encoche en bas de la jauge
 rivet_diam = 5  # diamètre de la tige du rivet, et des trous qui la reçoivent
 rivet_head = 8, 1  # diamètre et épaisseur de la tête du rivet
 rivet_length = 10  # espace entre les 2 têtes du rivet
+
+# === Platine de test (pour vérifier les paramètres de découpe) ===
+
+test_piece_label = "Platine de test"  # label de la platine
+test_piece_size = (20, 50)  # largeur et longueur de la platine, pliée sur sa longueur
+test_piece_margin = 2  # marge entre les gravures et le bord de la platine
+test_piece_zigzag_step = 4  # longueur d'un côté du zigzag, mesurée sur la longueur
+test_piece_zigzag_amplitude = 3  # écart du zigzag de part et d'autre de son axe
