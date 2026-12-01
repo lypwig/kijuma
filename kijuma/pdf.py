@@ -91,11 +91,12 @@ def page_content(sheet: Sheet) -> bytes:
         commands += piece_commands(placement.placed())
 
     # La ligne verticale où le rangement s'arrête
-    (x0, y0), (x1, y1) = end_line(sheet.placements, width)
-    commands += [
-        stroke_style(c.export_end_line),
-        f"{number(x0)} {number(y0)} m {number(x1)} {number(y1)} l S",
-    ]
+    if ends := end_line(sheet.placements, sheet.size):
+        (x0, y0), (x1, y1) = ends
+        commands += [
+            stroke_style(c.export_end_line),
+            f"{number(x0)} {number(y0)} m {number(x1)} {number(y1)} l S",
+        ]
 
     # Le nom est dans la marge de la feuille, là où il ne gêne aucun patron
     red, green, blue = (channel / 255 for channel in ImageColor.getrgb(LABEL_COLOR)[:3])

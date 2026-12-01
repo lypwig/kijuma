@@ -38,6 +38,7 @@ export_paper_sheet_size = (700, 500)  # longueur et largeur de la feuille de pap
 # --- Marges ---
 export_margin = 5  # marge entre les pièces et le bord de la feuille
 export_gap = 4  # écart minimal entre deux pièces
+export_end_line_min_free = 5  # % de feuille libre à partir duquel tracer la ligne de fin
 
 # --- export PDF ---
 export_pdf_line_width = 0.5  # épaisseur de tous les traits du PDF, en mm

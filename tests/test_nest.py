@@ -4,7 +4,8 @@ import numpy as np
 import pytest
 from build123d import Face, Location
 
-from kijuma.nest import Piece, Spectrum, convolve, fast_length, nest
+from kijuma import config as c
+from kijuma.nest import Piece, Placement, Spectrum, convolve, end_line, fast_length, nest
 
 
 def is_smooth(n: int) -> bool:
@@ -73,6 +74,31 @@ def test_nest_rejects_a_piece_larger_than_the_sheet() -> None:
     """Un patron qui ne tient pas même seul sur une feuille est une erreur."""
     with pytest.raises(ValueError, match="ne tient pas"):
         nest([square(80)], sheet=(60, 60), step=90)
+
+
+def placed_square(size: float) -> Placement:
+    """Retourne le carré de côté `size`, rangé dans l'angle (0, 0) de la feuille."""
+    return Placement(square(size), (0, 0))
+
+
+def test_end_line_is_a_gap_after_the_last_piece_within_the_margins() -> None:
+    """La ligne de fin est à `export_gap` des pièces, de marge à marge sur la largeur."""
+    ends = end_line([placed_square(10)], (100, 50))
+    assert ends == (
+        (10 + c.export_gap, c.export_margin),
+        (10 + c.export_gap, 50 - c.export_margin),
+    )
+
+
+def test_end_line_is_dropped_when_little_sheet_is_left() -> None:
+    """Sans la part de feuille libre minimale, il n'y a pas de ligne de fin."""
+    length = 100
+    free = c.export_end_line_min_free / 100 * length
+    # Juste assez libre : la ligne est là
+    enough = length - free - c.export_gap
+    assert end_line([placed_square(enough)], (length, 50))
+    # Un peu moins : elle disparaît
+    assert end_line([placed_square(enough + 1)], (length, 50)) is None
 
 
 def text_bar(length: float, width: float) -> Piece:

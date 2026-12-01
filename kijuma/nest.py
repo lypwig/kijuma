@@ -71,14 +71,21 @@ def used_length(placements: Iterable[Placement]) -> float:
     return max((p.placed().outline.bounding_box().max.X for p in placements), default=0)
 
 
-def end_line(placements: Iterable[Placement], width: float) -> tuple[Point, Point]:
+def end_line(
+    placements: Iterable[Placement],
+    size: tuple[float, float],
+) -> tuple[Point, Point] | None:
     """
-    Retourne les bouts de la ligne verticale où s'arrête le rangement, en mm.
+    Retourne les bouts de la ligne verticale où s'arrête le rangement, en mm, ou `None`.
 
     Elle est à `export_gap` du dernier patron, comme les patrons entre eux, et va d'une
-    marge `export_margin` du bas à une marge du haut de la feuille de largeur `width`.
+    marge `export_margin` du bas à une marge du haut de la feuille de taille `size`. Elle
+    n'est pas tracée s'il reste moins de `export_end_line_min_free` % de la longueur.
     """
+    length, width = size
     x = used_length(placements) + c.export_gap
+    if length - x < length * c.export_end_line_min_free / 100:
+        return None
     return (x, c.export_margin), (x, width - c.export_margin)
 
 

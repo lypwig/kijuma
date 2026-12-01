@@ -110,6 +110,12 @@ def test_pdf_has_a_line_where_the_placement_ends() -> None:
     assert f"{x} {number(c.export_margin)} m {x} {number(40 - c.export_margin)} l S" in text
 
 
+def test_pdf_has_no_end_line_when_the_sheet_is_nearly_full() -> None:
+    """Quand il reste trop peu de feuille, la ligne de fin n'est pas tracée."""
+    text = build_pdf([square_sheet("a", (14.5, 40))]).decode("cp1252")
+    assert stroke_style(c.export_end_line) not in text
+
+
 def test_pdf_label_has_the_configured_size(monkeypatch: pytest.MonkeyPatch) -> None:
     """Le nom de la feuille est écrit à la taille de la config, en points."""
     monkeypatch.setattr(c, "export_pdf_label_size", 12)

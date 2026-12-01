@@ -125,6 +125,18 @@ def test_svg_has_a_line_where_the_placement_ends(
     assert layer.get("stroke") == f"rgb({red},{green},{blue})"
 
 
+def test_svg_has_no_end_line_when_the_sheet_is_nearly_full(
+    placements: list[Placement],
+    tmp_path: Path,
+) -> None:
+    """Quand il reste trop peu de feuille après les pièces, il n'y a pas de groupe `Fin`."""
+    path = tmp_path / "kijuma.svg"
+    length = used_length(placements) + c.export_gap + 1
+    export_svg(placements, str(path), (length, SHEET[1]))
+    root = ET.parse(path).getroot()  # noqa: S314
+    assert "Fin" not in [g.get("id") for g in root]
+
+
 def test_svg_group_ids_stay_unique_for_copies() -> None:
     """Deux pièces de même label ont des groupes distincts."""
     pieces = [flat_piece("A", dial_sheet(0)[1])] * 2 + [flat_piece("B", dial_sheet(0)[1])]
