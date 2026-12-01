@@ -4,7 +4,7 @@ from build123d import *
 
 from . import config as c
 from . import utils as u
-from .base import base
+from .base import base, edge_engraving
 from .booklet import booklet
 from .card import card
 from .dial import dial, engraving
@@ -51,7 +51,14 @@ def merit_profile() -> Compound:
     base_part.label = c.base_group_label
     return Compound(
         label=c.merit_profile_label,
-        children=[base_part, screw_part, dials_group, card(), proposal()],
+        children=[
+            base_part,
+            edge_engraving(base_part),
+            screw_part,
+            dials_group,
+            card(),
+            proposal(),
+        ],
     )
 
 

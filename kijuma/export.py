@@ -2,7 +2,7 @@
 
 import argparse
 import logging
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 from math import atan2, degrees, pi
 from pathlib import Path
@@ -14,7 +14,7 @@ from build123d.topology.shape_core import Shape
 
 from . import card as card_module
 from . import config as c
-from .base import base_sheet
+from .base import base_sheet, edge_strokes
 from .booklet import bend_length, flat_cover, flat_face, leaf, spine_width
 from .card import card_digits, card_outline, card_ticks
 from .dial import dial_sheet, engraving_marks
@@ -83,6 +83,23 @@ def flat_placement(flat: Shape, faces: FaceMap[UnfoldedFace]) -> Location:
     return Location((hole.X, hole.Y, 0), (0, 0, angle))
 
 
+def wall_placement(flat: Shape, faces: FaceMap[UnfoldedFace]) -> Location:
+    """
+    Retourne le déplacement du texte de la tranche, de son plan à son développé.
+
+    Le texte est centré sur la tranche, et lu de bas en haut sur la tôle repliée.
+    """
+    flats = [f for f in flat.faces() if not faces[f].is_bend]
+    back = max(flats, key=lambda f: f.area)
+    # La tranche est la face plane la plus à droite de la tôle repliée
+    wall = max(flats, key=lambda f: faces[f].sheet_face.center().X)
+    box, back_box = wall.bounding_box(), back.bounding_box()
+    # Dépliés, la tranche et le panneau arrière gardent leur bas du même côté
+    upright = abs(box.min.X - back_box.min.X) < abs(box.max.X - back_box.max.X)
+    center = box.center()
+    return Location((center.X, center.Y, 0), (0, 0, 0 if upright else 180))
+
+
 def wire_of(shape: Face | Wire) -> Wire:
     """Retourne le trait à graver : le contour d'une face, ou la ligne elle-même."""
     return shape if isinstance(shape, Wire) else shape.outer_wire()
@@ -92,6 +109,7 @@ def flat_piece(
     label: str,
     sheet: BuildSheet,
     engravings: Sequence[Face | Wire] | None = None,
+    locate: Callable[[Shape, FaceMap[UnfoldedFace]], Location] = flat_placement,
 ) -> Piece:
     """
     Déplie la tôle, et retourne son patron : surface, traits de découpe et pliages.
@@ -107,7 +125,7 @@ def flat_piece(
     outline = parts[0].fuse(*parts[1:]).clean().face()
     box = outline.bounding_box()
     shift = Location((-box.min.X, -box.min.Y, 0))
-    place = shift * flat_placement(flat, faces) if engravings else shift
+    place = shift * locate(flat, faces) if engravings else shift
     return Piece(
         label,
         outline.moved(shift),
@@ -159,7 +177,7 @@ def flat_pieces(booklets: int | None = None) -> list[Piece]:
     amount = c.export_booklets_amount if booklets is None else booklets
     logger.info("Construction de %s", c.base_group_label)
     _, sheet = base_sheet()
-    pieces = [flat_piece(c.base_group_label, sheet)]
+    pieces = [flat_piece(c.base_group_label, sheet, edge_strokes(), wall_placement)]
     for i, (label, _) in enumerate(c.dials):
         extra = (len(c.dials) - 1 - i) * c.cardboard_thickness
         logger.info("Construction de %s", label)

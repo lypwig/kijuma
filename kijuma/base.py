@@ -6,6 +6,7 @@ puis ajoutées à base() : un constructeur imbriqué n'agit sur son parent que s
 créé dans la même fonction que lui.
 """
 
+from datetime import date, datetime
 from math import atan2, ceil, cos, degrees, floor, hypot, radians, sin, sqrt, tan
 from typing import NamedTuple, cast
 
@@ -14,6 +15,7 @@ from build123d import *
 from . import config as c
 from . import utils as u
 from .dial import cover_disc_diam
+from .text import stroke_face, text_strokes
 
 base_view_angle = len(c.dials) * c.dial_tab_step
 MIN_BEND_ANGLE = 0.01  # angle minimal d'un pli, en °, car un pli de 0° est refusé
@@ -733,3 +735,35 @@ def base() -> Part:
     part.label = c.cardboard[0]
     part.color = Color(c.cardboard[1])
     return part
+
+
+def edge_text(today: date | None = None) -> str:
+    """Retourne le texte de la tranche : nom, version, date, description et adresse."""
+    day = (today or datetime.now().astimezone().date()).strftime(c.base_edge_date_format)
+    info = u.project_info()
+    # L'adresse est gravée sans son protocole
+    address = info.homepage.split("://")[-1].rstrip("/")
+    return (
+        f"{info.name.capitalize()} v{info.version} ({day}) - {info.description} - {address}"
+    )
+
+
+def edge_strokes() -> list[Wire]:
+    """Retourne les traits du texte de la tranche, centrés sur l'origine."""
+    return text_strokes(edge_text(), c.base_edge_text_size)
+
+
+def edge_engraving(part: Part) -> Part:
+    """
+    Construit la gravure du texte sur la face extérieure de la tranche de `part`.
+
+    Le texte est centré, et se lit de bas en haut, depuis l'extérieur.
+    """
+    # La tranche est la face plane perpendiculaire à X la plus à droite
+    face = part.faces().filter_by(Plane.YZ).sort_by(Axis.X)[-1]
+    plane = Plane(face.center(), x_dir=(0, 0, 1), z_dir=(1, 0, 0))
+    faces = [stroke_face(stroke) for stroke in edge_strokes()]
+    engraving = u.engrave(faces, plane, c.cardboard_thickness / 10)
+    engraving.label = c.engraving[0]
+    engraving.color = Color(*c.engraving[1])
+    return engraving

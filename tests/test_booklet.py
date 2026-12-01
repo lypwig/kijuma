@@ -336,7 +336,9 @@ def test_booklet_parts_do_not_intersect(
 def test_booklet_is_apart_from_the_base_by_the_distance() -> None:
     """Le livret est à `booklet_distance` du présentoir, pièce la plus large du profil."""
     children = {p.label: p for p in assembly().children}
-    gap = children[c.booklet_group_label].distance_to(children[c.merit_profile_label])
+    # La distance se mesure au carton : le texte de la tranche dépasse en relief
+    profile = {p.label: p for p in children[c.merit_profile_label].children}
+    gap = children[c.booklet_group_label].distance_to(profile[c.base_group_label])
     assert gap == pytest.approx(c.booklet_distance, abs=TOLERANCE)
 
 

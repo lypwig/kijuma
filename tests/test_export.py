@@ -311,7 +311,8 @@ def test_dial_pattern_has_its_engraving(rank: int) -> None:
 
 def test_engravings_are_single_lines() -> None:
     """Les gravures du carton sont des lignes ouvertes, pas des contours de traits épais."""
-    for piece in flat_pieces():
+    # Le texte de la tranche est exempté : ses « o » sont des traits fermés
+    for piece in flat_pieces()[1:]:
         assert not any(wire.is_closed for wire in piece.engravings)
 
 
@@ -321,7 +322,8 @@ def test_cardboard_engravings_have_the_dials_and_the_cover() -> None:
     for label, _ in c.dials:
         assert counts[label] == EYES_AND_MOUTH + 1
     assert counts[c.booklet_cover_group_label] == EYES_AND_MOUTH * len(c.dials)
-    assert counts[c.base_group_label] == 0
+    # Le texte de la tranche est gravé sur le présentoir
+    assert counts[c.base_group_label] > 0
 
 
 def labelled(pieces: list[Piece], prefix: str) -> list[str]:
@@ -366,3 +368,15 @@ def test_main_booklets_option_rejects_a_negative_number(tmp_path: Path) -> None:
     """Un nombre d'exemplaires négatif est refusé."""
     with pytest.raises(SystemExit):
         main([str(tmp_path), "--booklets", "-1"])
+
+
+def test_edge_text_is_engraved_inside_the_wall_of_the_base() -> None:
+    """Le texte de la tranche est gravé sur son patron, dans le sens de sa longueur."""
+    piece = flat_pieces()[0]
+    assert piece.engravings
+    box = Compound(piece.engravings).bounding_box()
+    assert box.size.X > box.size.Y
+    # La tranche est la seule partie du patron assez étroite pour contenir le texte
+    for wire in piece.engravings:
+        for vertex in wire.vertices():
+            assert piece.outline.is_inside(vertex.center(), tolerance=1e-3)

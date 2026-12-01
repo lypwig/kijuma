@@ -86,6 +86,10 @@ proposal_group_label = "Proposition"  # label du groupe des propositions
 base_size = 210  # largeur et hauteur du présentoir
 base_view_width = 10  # largeur de la fenêtre en arc de cercle
 
+# --- Texte gravé sur la tranche ---
+base_edge_text_size = 2  # taille du texte de la tranche, qui doit tenir dans sa longueur
+base_edge_date_format = "%d/%m/%y"  # format de la date de l'export dans le texte
+
 # --- Tenons (fixation traversant le carton via une fenêtre) ---
 base_right_strip_width = 20  # largeur de la base du tenon horizontal à droite
 base_left_strip_width = 20  # largeur du tenon à 45° à gauche

@@ -1,8 +1,11 @@
 """Valeurs dérivées et fonctions utilitaires."""
 
+import tomllib
 from collections.abc import Iterable as Itr
+from functools import cache
 from math import cos, hypot, radians, sin
-from typing import cast
+from pathlib import Path
+from typing import NamedTuple, cast
 
 from build123d import *
 from build123d.topology.shape_core import Shape
@@ -121,3 +124,26 @@ def engrave(faces: Itr[Face], plane: Plane, height: float) -> Part:
         Solid.extrude(face.moved(Location(plane)), plane.z_dir * height) for face in faces
     ]
     return Part(Compound(solids))
+
+
+class ProjectInfo(NamedTuple):
+    """Les informations du projet, lues dans son `pyproject.toml`."""
+
+    name: str
+    version: str
+    description: str
+    homepage: str
+
+
+@cache
+def project_info() -> ProjectInfo:
+    """Retourne le nom, la version, la description et la page d'accueil du projet."""
+    path = Path(__file__).parent.parent / "pyproject.toml"
+    with path.open("rb") as file:
+        data = tomllib.load(file)["project"]
+    return ProjectInfo(
+        data["name"],
+        data["version"],
+        data["description"],
+        data["urls"]["Homepage"],
+    )

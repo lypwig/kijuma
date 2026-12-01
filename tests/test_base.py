@@ -1,7 +1,10 @@
 """Vérifie la forme du présentoir : jambe, battant, rabat, tenons et dents."""
 
 import math
+import tomllib
+from datetime import date
 from math import atan2, cos, degrees, hypot, pi, radians, sin, sqrt, tan
+from pathlib import Path
 
 import pytest
 from build123d import *
@@ -11,6 +14,8 @@ from kijuma import utils as u
 from kijuma.base import (
     base,
     cover_teeth_points,
+    edge_engraving,
+    edge_text,
     strips,
     view_radii,
     window_bottom,
@@ -673,3 +678,37 @@ def test_wrap_tab_follows_the_cut_and_reaches_the_back_panel(body: Solid) -> Non
     back_face = (len(c.dials) + 2) * c.cardboard_thickness
     assert max(f.bounding_box().max.Y for f in walls) == pytest.approx(back_face)
     assert min(f.bounding_box().min.Y for f in walls) < 0
+
+
+def test_project_info_is_read_from_the_pyproject() -> None:
+    """Le nom, la version, la description et la page d'accueil viennent du pyproject."""
+    with Path("pyproject.toml").open("rb") as file:
+        data = tomllib.load(file)["project"]
+    assert u.project_info() == (
+        data["name"],
+        data["version"],
+        data["description"],
+        data["urls"]["Homepage"],
+    )
+
+
+def test_edge_text_gathers_the_project_values_and_the_date() -> None:
+    """Le texte de la tranche suit le format : nom, version, date, description, adresse."""
+    version = u.project_info().version
+    expected = f"Kijuma v{version} (01/12/26) - Kit de jugement majoritaire - "
+    assert edge_text(date(2026, 12, 1)) == expected + "codeberg.org/lipwig/kijuma"
+
+
+def test_edge_engraving_is_on_the_outer_face_of_the_edge() -> None:
+    """Le texte est en relief sur la face extérieure de la tranche, et tient dessus."""
+    part = base()
+    face = part.faces().filter_by(Plane.YZ).sort_by(Axis.X)[-1]
+    wall = face.bounding_box()
+    box = edge_engraving(part).bounding_box()
+    assert abs(box.min.X - wall.max.X) < TOLERANCE
+    assert box.max.X > wall.max.X
+    # La tranche est large de l'épaisseur du présentoir, et longue de sa demi-hauteur
+    assert wall.min.Y - TOLERANCE <= box.min.Y
+    assert box.max.Y <= wall.max.Y + TOLERANCE
+    assert wall.min.Z - TOLERANCE <= box.min.Z
+    assert box.max.Z <= wall.max.Z + TOLERANCE
