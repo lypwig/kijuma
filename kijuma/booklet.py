@@ -395,8 +395,8 @@ def smileys() -> Part:
     # Le plan XZ a sa normale vers -Y : la gravure ressort de la face avant, vers l'avant
     front = u.base_back - stack_thickness()
     part = u.engrave(faces, Plane.XZ.offset(-front), c.cardboard_thickness / 10)
-    part.label = c.booklet_smileys[0]
-    part.color = Color(*c.booklet_smileys[1])
+    part.label = c.engraving[0]
+    part.color = Color(*c.engraving[1])
     return part
 
 

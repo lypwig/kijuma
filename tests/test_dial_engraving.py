@@ -121,7 +121,7 @@ def test_smileys_follow_their_dial_and_rest_on_its_front_face() -> None:
     for dial_group in group.children:
         dial_part, engraved = dial_group.children
         assert dial_part.label == c.dial_cardboard_label
-        assert engraved.label == c.dial_engraving[0]
+        assert engraved.label == c.engraving[0]
         # Le cadran n° i est à la profondeur du pivot n° (nombre de cadrans - i)
         rank = [label for label, _ in c.dials].index(dial_group.label)
         face = (len(c.dials) - rank) * c.cardboard_thickness
@@ -154,6 +154,6 @@ def test_smileys_do_not_cut_into_the_dials_at_rest() -> None:
 def test_engraving_has_its_label_and_color() -> None:
     """La gravure a le label et la couleur configurés."""
     part = engraving(0)
-    assert part.label == c.dial_engraving[0]
+    assert part.label == c.engraving[0]
     assert part.color is not None
-    assert tuple(part.color) == tuple(Color(*c.dial_engraving[1]))
+    assert tuple(part.color) == tuple(Color(*c.engraving[1]))

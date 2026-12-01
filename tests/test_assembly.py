@@ -10,6 +10,7 @@ from build123d.topology import Shape
 from kijuma import config as c
 from kijuma import utils as u
 from kijuma.assembly import merit_profile, rivet
+from kijuma.booklet import booklet
 from kijuma.card import dial_angles
 
 # Seuil sous lequel on ignore le recouvrement : la tige du rivet et son trou ont le même
@@ -116,3 +117,19 @@ def test_rivet_heads_rest_on_the_card_and_on_the_back_panel(parts: list[Shape]) 
     squeeze = max(0, STACK - c.rivet_length)
     expected = back - squeeze
     assert rivet_box.max.Y - head_thickness == pytest.approx(expected, abs=2 * u.min_gap)
+
+
+def leaf_labels(shape: Shape) -> list[str]:
+    """Retourne les labels des pièces, feuilles de l'arborescence de `shape`."""
+    children = getattr(shape, "children", [])
+    if not children:
+        return [shape.label]
+    return [label for child in children for label in leaf_labels(child)]
+
+
+def test_every_engraving_is_labelled_the_same() -> None:
+    """Les gravures des cadrans, de la jauge, du libellé et du livret se nomment pareil."""
+    labels = [*leaf_labels(merit_profile()), *leaf_labels(booklet())]
+    # Les 5 cadrans, la jauge, le libellé, et la couverture du livret
+    assert labels.count(c.engraving[0]) == len(c.dials) + 3
+    assert not {"Graduations", "Smileys", "Texte"} & set(labels)

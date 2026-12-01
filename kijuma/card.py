@@ -271,8 +271,8 @@ def card() -> Compound:
     ]
     faces += [stroke_face(stroke) for stroke in card_digits()]
     ticks = u.engrave(faces, Plane.XZ.offset(c.paper_thickness), c.paper_thickness / 10)
-    ticks.label = c.card_ticks[0]
-    ticks.color = Color(*c.card_ticks[1])
+    ticks.label = c.engraving[0]
+    ticks.color = Color(*c.engraving[1])
 
     group = Compound(label=c.card_group_label, children=[paper, ticks])
     group.locate(card_location())

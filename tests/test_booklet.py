@@ -50,7 +50,7 @@ def pages() -> list[Shape]:
 @pytest.fixture(scope="module")
 def engraving() -> Shape:
     """Retourne les smileys gravés sur la couverture avant."""
-    return next(p for p in cover_group().children if p.label == c.booklet_smileys[0])
+    return next(p for p in cover_group().children if p.label == c.engraving[0])
 
 
 @pytest.fixture(scope="module")
@@ -397,7 +397,7 @@ def test_pages_are_in_their_own_group() -> None:
     ]
     assert [p.label for p in children[0].children] == [
         c.booklet_cover[0],
-        c.booklet_smileys[0],
+        c.engraving[0],
     ]
     assert len(children[1].children) == len(c.dials)
 

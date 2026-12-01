@@ -69,8 +69,8 @@ def proposal() -> Compound:
     # la gravure, bouts arrondis
     faces = [stroke_face(stroke) for stroke in label_text()]
     text = u.engrave(faces, Plane.XZ.offset(c.paper_thickness), c.paper_thickness / 10)
-    text.label = c.proposal_text[0]
-    text.color = Color(*c.proposal_text[1])
+    text.label = c.engraving[0]
+    text.color = Color(*c.engraving[1])
 
     group = Compound(label=c.proposal_group_label, children=[paper, text])
     group.locate(label_location())

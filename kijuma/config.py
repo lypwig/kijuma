@@ -43,7 +43,6 @@ cardboard_color = (0.7, 0.7, 0.7)  # couleur (r, g, b) par défaut du carton
 # --- Cadrans ---
 dials_group_label = "Cadrans"  # label du groupe contenant les cadrans
 dial_cardboard_label = "Carton"  # label du carton des cadrans, de la couleur de chacun
-dial_engraving = "Gravure", (0.15, 0.15, 0.15)  # label et couleur de la gravure
 dials = (  # label et couleur de chaque cadran, de l'arrière à l'avant
     ("Excellent", (0.0, 0.4, 0.1)),
     ("Bien", (0.5, 0.8, 0.3)),
@@ -55,18 +54,15 @@ dials = (  # label et couleur de chaque cadran, de l'arrière à l'avant
 # --- Proposition ---
 proposal_group_label = "Proposition"
 proposal_sheet = "Papier", (0.96, 0.94, 0.86)  # texte et couleur (blanc cassé) du libellé
-proposal_text = "Texte", (0.15, 0.15, 0.15)  # contenu du texte du libellé et sa couleur
 
 # --- Jauge ---
 card_group_label = "Jauge"  # label du groupe de la jauge
 card = "Papier", (0.96, 0.94, 0.86)  # label et couleur du papier de la jauge
-card_ticks = "Graduations", (0.15, 0.15, 0.15)  # label et couleur des traits gravés
 
 # --- Livret ---
 booklet_group_label = "Livret"  # label du groupe du livret
 booklet_cover_group_label = "Couverture"  # label du groupe de la couverture
 booklet_cover = "Carton", cardboard_color  # label et couleur du carton de la couverture
-booklet_smileys = "Smileys", (0.15, 0.15, 0.15)  # label et couleur des smileys gravés
 booklet_pages_group_label = "Feuillets"  # label du groupe des feuillets du livret
 booklet_rivet = "Rivet", (0.3, 0.3, 0.3)  # label et couleur du rivet du livret
 
@@ -76,6 +72,7 @@ merit_profile_label = "Profil de mérite"  # label du groupe du présentoir, des
 base_group_label = "Présentoir"  # label du groupe du présentoir
 base = "Carton", cardboard_color  # label et couleur du carton du présentoir
 rivet = "Rivet", (0.3, 0.3, 0.3)  # label et couleur du rivet
+engraving = "Gravure", (0.15, 0.15, 0.15)  # label et couleur de toutes les gravures
 
 # === Présentoir ===
 

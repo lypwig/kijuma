@@ -461,6 +461,6 @@ def engraving(rank: int) -> Part:
     # Le plan XZ a sa normale vers -Y : la face avant du cadran est à y = -épaisseur
     plane = Plane.XZ.offset(c.cardboard_thickness)
     part = u.engrave(engraving_outlines(rank), plane, c.cardboard_thickness / 10)
-    part.label = c.dial_engraving[0]
-    part.color = Color(*c.dial_engraving[1])
+    part.label = c.engraving[0]
+    part.color = Color(*c.engraving[1])
     return part
