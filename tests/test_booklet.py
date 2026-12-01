@@ -538,27 +538,16 @@ def test_smiley_mouths_are_aligned_vertically(engraving: Shape) -> None:
     assert heights == pytest.approx([heights[0]] * len(heights), abs=TOLERANCE)
 
 
-def test_smiley_eyes_are_round_and_symmetric(engraving: Shape) -> None:
-    """Les deux yeux sont de petits ronds, à la même hauteur, de part et d'autre."""
+def test_smiley_eyes_are_vertical_strokes_and_symmetric(engraving: Shape) -> None:
+    """Les deux yeux sont de petits traits verticaux, à la même hauteur, symétriques."""
     for rank in range(len(c.dials)):
         solids = smiley_solids(engraving, rank)
-        eyes = sorted(solids, key=lambda s: s.bounding_box().size.X)[:2]
+        eyes = sorted(solids, key=lambda s: s.volume)[:2]
         left, right = sorted(eyes, key=lambda s: s.center().X)
         assert pytest.approx(right.center().Z, abs=TOLERANCE) == left.center().Z
         for eye in eyes:
-            assert (
-                pytest.approx(
-                    2 * c.line_width,
-                    abs=TOLERANCE,
-                )
-                == eye.bounding_box().size.X
-            )
-            assert (
-                pytest.approx(
-                    2 * c.line_width,
-                    abs=TOLERANCE,
-                )
-                == eye.bounding_box().size.Z
-            )
+            box = eye.bounding_box()
+            assert pytest.approx(c.line_width, abs=TOLERANCE) == box.size.X
+            assert 2 * c.line_width < box.size.Z
         middle = (left.center().X + right.center().X) / 2
         assert middle == pytest.approx(Compound(solids).bounding_box().center().X, abs=0.01)

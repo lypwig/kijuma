@@ -138,7 +138,7 @@ def cover_piece() -> Piece:
         outline.moved(shift),
         [wire.moved(shift) for wire in (outline.outer_wire(), *outline.inner_wires())],
         [fold.moved(shift) for fold in folds],
-        [face.outer_wire().moved(shift) for face in smileys],
+        [wire.moved(shift) for wire in smileys],
     )
 
 

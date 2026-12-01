@@ -8,7 +8,7 @@ from build123d import *
 from . import config as c
 from . import utils as u
 from .rivet import rivet
-from .smiley import mood, smiley_faces
+from .smiley import mood, smiley_faces, smiley_lines
 
 EPSILON = 1e-3  # mm, pour reconnaître un sommet de l'esquisse
 
@@ -315,17 +315,36 @@ def cover() -> Part:
     return part
 
 
-def smiley_outlines() -> list[Face]:
-    """Retourne les faces des smileys de la couverture avant, dans le plan (X, Z)."""
+def smiley_centers() -> list[tuple[float, float]]:
+    """Retourne les centres des smileys de la couverture avant, dans le plan (X, Z)."""
     count = len(c.dials)
     width = notch_width() / count
     start = center_x() + c.booklet_size / 2 - notch_width()
     top = center_z() + c.booklet_size / 2 - c.booklet_notch_height - c.booklet_smiley_gap
-    faces = []
-    for rank in range(count):
-        center = start + (rank + 0.5) * width, top - c.booklet_smiley_size / 2
-        faces += smiley_faces(center, mood(rank, count), c.booklet_smiley_size)
-    return faces
+    return [
+        (start + (rank + 0.5) * width, top - c.booklet_smiley_size / 2)
+        for rank in range(count)
+    ]
+
+
+def smiley_outlines() -> list[Face]:
+    """Retourne les faces des smileys de la couverture avant, dans le plan (X, Z)."""
+    count = len(c.dials)
+    return [
+        face
+        for rank, center in enumerate(smiley_centers())
+        for face in smiley_faces(center, mood(rank, count), c.booklet_smiley_size)
+    ]
+
+
+def smiley_wires() -> list[Wire]:
+    """Retourne les lignes des smileys de la couverture avant, dans le plan (X, Z)."""
+    count = len(c.dials)
+    return [
+        line
+        for rank, center in enumerate(smiley_centers())
+        for line in smiley_lines(center, mood(rank, count), c.booklet_smiley_size)
+    ]
 
 
 def flat_face(part: Part) -> Face:
@@ -340,7 +359,7 @@ def bend_length() -> float:
     return pi / 2 * (c.bend_radius + c.cardboard_thickness / 2)
 
 
-def flat_cover() -> tuple[Face, list[Face]]:
+def flat_cover() -> tuple[Face, list[Wire]]:
     """
     Déplie la couverture en une bande : retourne son contour et ses smileys à plat.
 
@@ -366,7 +385,7 @@ def flat_cover() -> tuple[Face, list[Face]]:
     outline = faces[0]
     for face in faces[1:]:
         outline = outline.fuse(face).clean().face()
-    smileys = [face.moved(shift).mirror(Plane.XZ).moved(down) for face in smiley_outlines()]
+    smileys = [line.moved(shift).mirror(Plane.XZ).moved(down) for line in smiley_wires()]
     return outline, smileys
 
 

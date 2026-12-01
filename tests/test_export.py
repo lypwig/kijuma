@@ -305,6 +305,12 @@ def test_dial_pattern_has_its_engraving(rank: int) -> None:
     assert sum(1 for e in piece.engravings[-1].edges()) == 1
 
 
+def test_engravings_are_single_lines() -> None:
+    """Les gravures du carton sont des lignes ouvertes, pas des contours de traits épais."""
+    for piece in flat_pieces():
+        assert not any(wire.is_closed for wire in piece.engravings)
+
+
 def test_cardboard_engravings_have_the_dials_and_the_cover() -> None:
     """Le carton grave le smiley et l'arc des 5 cadrans, et les smileys de la couverture."""
     counts = {p.label: len(p.engravings) for p in flat_pieces()}

@@ -40,8 +40,8 @@ def smiley_solids(rank: int) -> list[Solid]:
 
 
 def mouth_and_eyes(rank: int) -> tuple[Solid, list[Solid]]:
-    """Retourne la bouche, le plus large des solides du smiley, et ses yeux."""
-    solids = sorted(smiley_solids(rank), key=lambda s: s.bounding_box().size.X)
+    """Retourne la bouche, le plus gros des solides du smiley, et ses yeux."""
+    solids = sorted(smiley_solids(rank), key=lambda s: s.volume)
     return solids[-1], solids[:-1]
 
 

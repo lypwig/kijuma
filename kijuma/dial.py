@@ -8,6 +8,7 @@ from build123d import *
 from . import config as c
 from . import utils as u
 from .smiley import mood, smiley_faces
+from .smiley import smiley_lines as smiley_lines_at
 from .text import stroke_face
 
 
@@ -356,9 +357,9 @@ def dial(tab_angle: float, slot_extra: float = 0, pawl_extra: float = 0) -> Part
     return part
 
 
-def smiley_outlines(rank: int) -> list[Face]:
+def smiley_placement(rank: int) -> tuple[tuple[float, float], float]:
     """
-    Retourne les faces du smiley de l'onglet du cadran n° `rank`, dans l'esquisse.
+    Retourne le centre et l'angle du smiley du cadran n° `rank`, dans l'esquisse.
 
     Il est centré sur la partie visible de l'onglet, qui s'étend sur un pas angulaire à
     partir de 180° (côté gauche, vu de face), et tourné pour que sa bouche regarde le
@@ -368,7 +369,19 @@ def smiley_outlines(rank: int) -> list[Face]:
     radius = u.dial_radius - c.dial_tab_height / 2
     center = radius * cos(radians(angle)), radius * sin(radians(angle))
     # La bouche est vers le bas du smiley : la tourner vers le rivet demande `angle - 90`
-    return smiley_faces(center, mood(rank, len(c.dials)), c.dial_smiley_size, angle - 90)
+    return center, angle - 90
+
+
+def smiley_lines(rank: int) -> list[Wire]:
+    """Retourne les lignes du smiley du cadran n° `rank` : ses yeux, puis sa bouche."""
+    center, angle = smiley_placement(rank)
+    return smiley_lines_at(center, mood(rank, len(c.dials)), c.dial_smiley_size, angle)
+
+
+def smiley_outlines(rank: int) -> list[Face]:
+    """Retourne les faces du smiley du cadran n° `rank`, dans l'esquisse."""
+    center, angle = smiley_placement(rank)
+    return smiley_faces(center, mood(rank, len(c.dials)), c.dial_smiley_size, angle)
 
 
 def arc_start(rank: int) -> float:
@@ -431,7 +444,7 @@ def engraving_marks(rank: int) -> list[Face | Wire]:
 
     L'arc y est une ligne seule, que l'épaisseur du trait ne dédouble pas.
     """
-    return [*smiley_outlines(rank), arc_line(rank)]
+    return [*smiley_lines(rank), arc_line(rank)]
 
 
 def engraving_outlines(rank: int) -> list[Face]:
