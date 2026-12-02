@@ -2,11 +2,13 @@
 
 import runpy
 import sys
+import threading
 import time
 import traceback
 from pathlib import Path
 
 PACKAGE = Path(__file__).parent
+REFRESH_STEP = 500  # délai entre deux vérifications de `refresh`, en ms
 
 
 def run_module(module: str, protected: set[str]) -> None:
@@ -26,8 +28,17 @@ def run_module(module: str, protected: set[str]) -> None:
     print(f"-> {time.perf_counter() - start:.2f}s")
 
 
-def watch_module(module: str, root: Path = PACKAGE) -> None:
-    """Exécute le module, puis de nouveau dès qu'un fichier Python de `root` change."""
+def watch_module(
+    module: str,
+    refresh: threading.Event | None = None,
+    root: Path = PACKAGE,
+) -> None:
+    """
+    Exécute le module, puis de nouveau dès qu'un fichier Python de `root` change.
+
+    Il l'est aussi dès que `refresh` est levé, par exemple quand le navigateur se
+    reconnecte : il a alors perdu le modèle.
+    """
     # Imports lourds ou de développement : faits ici, une seule fois, et pas à l'import
     import build123d  # noqa: F401, PLC0415
     import ocp_viewer  # noqa: F401, PLC0415
@@ -35,5 +46,14 @@ def watch_module(module: str, root: Path = PACKAGE) -> None:
 
     protected = set(sys.modules)
     run_module(module, protected)
-    for _ in watch(root, watch_filter=PythonFilter()):
-        run_module(module, protected)
+    # Sans modification, `watch` rend la main régulièrement : de quoi voir `refresh`
+    for changes in watch(
+        root,
+        watch_filter=PythonFilter(),
+        rust_timeout=REFRESH_STEP,
+        yield_on_timeout=True,
+    ):
+        if changes or (refresh and refresh.is_set()):
+            if refresh:
+                refresh.clear()
+            run_module(module, protected)

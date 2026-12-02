@@ -1,15 +1,20 @@
 """Ligne de commande `kijuma` : afficher le modèle (`show`) et exporter les patrons."""
 
 import argparse
+import os
 import socket
 import subprocess
 import sys
+import threading
 import time
+import webbrowser
 from collections.abc import Sequence
 
 VIEWER_HOST = "127.0.0.1"
 VIEWER_PORT = 3939  # port par défaut d'OCP Viewer
 VIEWER_TIMEOUT = 20  # temps laissé au viewer pour démarrer, en secondes
+BROWSER_TIMEOUT = 30  # temps laissé au navigateur pour se connecter, en secondes
+BROWSER_REGISTERED = "Browser as viewer client registered"  # ce que dit le viewer
 MODULE = "kijuma.main"  # module qui construit le modèle et l'envoie au viewer
 
 
@@ -22,7 +27,28 @@ def port_open(port: int, host: str = VIEWER_HOST) -> bool:
         return False
 
 
-def start_viewer(port: int = VIEWER_PORT) -> subprocess.Popen[bytes] | None:
+class Viewer:
+    """Un OCP Viewer lancé par `kijuma`, dont on sait quand un navigateur s'y connecte."""
+
+    def __init__(self, process: subprocess.Popen[str]) -> None:
+        """Suit le `process` du viewer, dont la sortie est reprise en tâche de fond."""
+        self.process = process
+        self.browser = threading.Event()  # levé à chaque connexion d'un navigateur
+        threading.Thread(target=self.relay, daemon=True).start()
+
+    def relay(self) -> None:
+        """Affiche la sortie du viewer, et note les connexions du navigateur."""
+        for line in self.process.stdout or ():
+            print(line, end="")
+            if BROWSER_REGISTERED in line:
+                self.browser.set()
+
+    def terminate(self) -> None:
+        """Arrête le viewer."""
+        self.process.terminate()
+
+
+def start_viewer(port: int = VIEWER_PORT) -> Viewer | None:
     """
     Lance OCP Viewer et attend qu'il écoute, ou retourne `None` s'il tourne déjà.
 
@@ -31,11 +57,18 @@ def start_viewer(port: int = VIEWER_PORT) -> subprocess.Popen[bytes] | None:
     if port_open(port):
         return None
     command = [sys.executable, "-m", "ocp_viewer", "--port", str(port)]
-    viewer = subprocess.Popen(command)  # noqa: S603
+    process = subprocess.Popen(  # noqa: S603
+        command,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        env={**os.environ, "PYTHONUNBUFFERED": "1"},  # pour voir la sortie au fil de l'eau
+    )
+    viewer = Viewer(process)
     deadline = time.monotonic() + VIEWER_TIMEOUT
     while not port_open(port):
-        if viewer.poll() is not None:
-            msg = f"le viewer s'est arrêté (code {viewer.returncode})"
+        if process.poll() is not None:
+            msg = f"le viewer s'est arrêté (code {process.returncode})"
             raise RuntimeError(msg)
         if time.monotonic() > deadline:
             viewer.terminate()
@@ -56,10 +89,18 @@ def show(port: int = VIEWER_PORT) -> None:
     from .watcher import watch_module  # noqa: PLC0415
 
     viewer = start_viewer(port)
-    print(f"Viewer sur http://{VIEWER_HOST}:{port}/viewer")
+    url = f"http://{VIEWER_HOST}:{port}/viewer"
+    print(f"Viewer sur {url}")
     ocp_viewer.set_port(port)
     try:
-        watch_module(MODULE)
+        if viewer:
+            # Le modèle n'est envoyé qu'une fois un navigateur connecté : sinon il serait
+            # perdu, et il faudrait enregistrer un fichier pour le voir
+            webbrowser.open(url)
+            print("En attente du navigateur...")
+            viewer.browser.wait(BROWSER_TIMEOUT)
+            viewer.browser.clear()
+        watch_module(MODULE, viewer.browser if viewer else None)
     except KeyboardInterrupt:
         pass
     finally:

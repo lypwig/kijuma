@@ -2,6 +2,8 @@
 
 import socket
 import subprocess
+import sys
+import threading
 from collections.abc import Generator
 from contextlib import closing, contextmanager
 
@@ -94,39 +96,91 @@ def test_export_help_is_the_one_of_the_export(capsys: pytest.CaptureFixture[str]
     assert "--pdf" in out
 
 
-def test_show_starts_the_viewer_then_the_watcher(monkeypatch: pytest.MonkeyPatch) -> None:
-    """`kijuma show` lance le viewer, surveille le module, puis arrête le viewer."""
+class FakeViewer:
+    """Un viewer dont le navigateur est déjà connecté."""
+
+    def __init__(self, events: list[str]) -> None:
+        """Garde la liste où noter ce qui arrive au viewer."""
+        self.events = events
+        self.browser = threading.Event()
+        self.browser.set()
+
+    def terminate(self) -> None:
+        """Note que le viewer est arrêté."""
+        self.events.append("terminate")
+
+
+def test_show_waits_for_the_browser_before_the_first_run(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`kijuma show` lance le viewer et le navigateur, puis le module, sans enregistrer."""
     events: list[str] = []
+    viewer = FakeViewer(events)
 
-    class Viewer:
-        def terminate(self) -> None:
-            events.append("terminate")
+    def watch(module: str, refresh: threading.Event | None) -> None:
+        # Le navigateur est connecté, et la connexion déjà prise en compte
+        assert refresh is viewer.browser
+        assert not viewer.browser.is_set()
+        events.append(module)
 
-    monkeypatch.setattr(
-        cli,
-        "start_viewer",
-        lambda port: events.append(f"viewer {port}") or Viewer(),
-    )
-    monkeypatch.setattr("kijuma.watcher.watch_module", events.append)
+    def start(port: int) -> FakeViewer:
+        events.append(f"viewer {port}")
+        return viewer
+
+    monkeypatch.setattr(cli, "start_viewer", start)
+    monkeypatch.setattr(cli.webbrowser, "open", events.append)
+    monkeypatch.setattr("kijuma.watcher.watch_module", watch)
     cli.main(["show", "--port", "4000"])
-    assert events == ["viewer 4000", cli.MODULE, "terminate"]
+    assert events == [
+        "viewer 4000",
+        "http://127.0.0.1:4000/viewer",
+        cli.MODULE,
+        "terminate",
+    ]
+
+
+def test_show_reuses_a_running_viewer_without_waiting(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Un viewer déjà lancé n'est ni rouvert ni arrêté, et son navigateur est déjà là."""
+    events: list[str] = []
+    monkeypatch.setattr(cli, "start_viewer", lambda _: None)
+    monkeypatch.setattr(cli.webbrowser, "open", events.append)
+    monkeypatch.setattr(
+        "kijuma.watcher.watch_module",
+        lambda module, refresh: events.append(f"{module} {refresh}"),
+    )
+    cli.main(["show"])
+    assert events == [f"{cli.MODULE} None"]
 
 
 def test_show_stops_the_viewer_on_ctrl_c(monkeypatch: pytest.MonkeyPatch) -> None:
     """Un Ctrl+C pendant la surveillance arrête le viewer proprement."""
-    stopped: list[bool] = []
+    events: list[str] = []
 
-    class Viewer:
-        def terminate(self) -> None:
-            stopped.append(True)
-
-    def interrupt(_: str) -> None:
+    def interrupt(*_: object) -> None:
         raise KeyboardInterrupt
 
-    monkeypatch.setattr(cli, "start_viewer", lambda _: Viewer())
+    monkeypatch.setattr(cli, "start_viewer", lambda _: FakeViewer(events))
+    monkeypatch.setattr(cli.webbrowser, "open", lambda _: True)
     monkeypatch.setattr("kijuma.watcher.watch_module", interrupt)
     cli.main(["show"])
-    assert stopped == [True]
+    assert events == ["terminate"]
+
+
+def test_viewer_relays_its_output_and_notes_the_browser(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """La sortie du viewer est reprise, et la connexion d'un navigateur est signalée."""
+    script = f"print('bonjour'); print({cli.BROWSER_REGISTERED!r})"
+    process = subprocess.Popen(  # noqa: S603
+        [sys.executable, "-c", script],
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    viewer = cli.Viewer(process)
+    assert viewer.browser.wait(timeout=10)
+    assert "bonjour" in capsys.readouterr().out
 
 
 def test_show_rejects_unknown_arguments() -> None:
