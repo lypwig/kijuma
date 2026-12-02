@@ -2,21 +2,85 @@
 
 **Kit de jugement majoritaire**
 
+/!\ Travail en cours : non fonctionnel pour le moment.
+
 Un outil en carton permettant d'effectuer des scrutins au [jugement majoritaire](https://fr.wikipedia.org/wiki/Jugement_majoritaire), pour 3 à 40 participant.es avec 1 à 7 propositions et 5 mentions.
 
 Ce dépôt contient un module Python basé sur [build123d](https://github.com/gumyr/build123d) permetant de dessiner les pièces à découper pour réaliser le kit.
 
-Il est possible de le paramétrer (taille, nombre de mentions, etc.) en modifiant les valeurs dans un fichier de config, ainsi que de visualiser le modèle 3D pour observer les changements.
+Le projet est paramétrable via un fichier de config (`kijuma/config.py`) afin de customiser le kit si nécessaire (taille, nombre de mentions, etc.). Voir commentaires dans ce fichier pour plus de détails.
+
+Un viewer (basé sur [OCP Viewer](https://github.com/bernhard-42/ocp_viewer)) permet de visualiser le modèle 3D afin d'observer les changements avant découpe (voir plus bas).
+
+## Fabrication
+
+### Matériaux nécessaires
+
+- feuille carton ~1mm ;
+- feuille papier ~300g ;
+- rivets M5 (vis chicago, rivets plastique ou attaches parisiennes).
+
+Valeurs recommandées. Si nécessaire, changez l'épaisseur des matériaux et la taille des trous du rivet dans le fichier de config.
+
+### Découpe
+
+Une machine de découpe laser est nécessaire : raprochez-vous de votre fablab préféré.
+
+Réglages machine suggérés (testés sur Trotec 500) :
+
+Carton :
+
+- gravure : puissance 40%, vitesse 50%, offset 10mm
+- découpe : puissance 70%, vitesse 5%, offset 0mm
+
+Papier :
+
+- gravure : puissance 35%, vitesse 70%, offset 10mm
+- découpe : puissance 100%, vitesse 15%, offset 0mm
+
+Ces paramètres varient souvent d'une machine à l'autre : faites des tests avant de lancer la découpe.
+
+## Installation
+
+Via git et uv :
+
+    git clone https://codeberg.org/lipwig/kijuma.git
+    cd kijuma
+    uv sync
+
+Si vous utilisez Nix, `nix-shell` activera un environnement contenant les dépendances systèmes nécessaires.
+
+Ensuite activez l'environnement Python : `source .venv/bin/activate`.
+
+Puis vérifiez l'installation avec `kijuma --help`.
 
 ## Usage
 
-Une commande permet d'exporter en SVG pour la découpe :
+### Visualisation
 
-    uv run python -m kijuma.export [dossier]
+Il est recommandé de visualiser le modèle 3D après avoir changé les valeurs du fichier de config (et pour le développement). Une seule commande lance le viewer et le met à jour dès qu'un fichier du module Python (dont `config.py`) est sauvegardé :
 
-Le dossier de sortie (`export` par défaut) reçoit alors `carton.svg` et `papier.svg`. Si les pièces ne tiennent pas sur une feuille, elles seront placées sur plusieurs, et chacune a son fichier numéroté (`carton-1.svg`, `carton-2.svg`, etc.).
+    kijuma show
 
-### Options CLI
+L'interface web du viewer apparaît sur `http://127.0.0.1:3939/viewer` par défaut (si un viewer tourne déjà sur ce port, il est réutilisé).
+
+Si vous voyez le logo OCP, attendez quelques secondes le temps de la génération du modèle.
+
+Si vous ne voyez rien, vous devez peut-être accepter l'exécution de canvas sur la page (bouton à gauche de la barre d'url) et actualiser la page.
+
+Options CLI (`kijuma show --help`) :
+
+- `--port` port du viewer (défaut : 3939)
+
+### Export
+
+Pour exporter les fichiers SVG pour la découpe du papier et carton :
+
+    kijuma export [dossier]
+
+Les fichiers svg pour sont alors générés dans le dossier de sortie (`./export` par défaut). Il est possible de paramétrer les dimentions des feuilles utilisées via la CLI (voir plus bas).
+
+Options CLI (`kijuma export --help`) :
 
 - `--proposals TEXTE` : noms des propositions, séparés par des virgules, un libellé chacune (`config.proposal_text_content` par défaut)
 - `--cards PLAGE` : nombres de participants, une jauge chacun, séparés par des virgules ou en plage avec un tiret, comme "5,10-12,25" (`config.participants_amount` par défaut)
@@ -25,27 +89,14 @@ Le dossier de sortie (`export` par défaut) reçoit alors `carton.svg` et `papie
 - `--cardboard` : n'exporter que le carton
 - `--paper` : n'exporter que le papier
 
-Tapez `uv run python -m kijuma.export --help` pour voir la liste complète des options disponibles.
-
 ## Développement
-
-### Viewer
-
-Basé sur [OCP Viewer](https://github.com/bernhard-42/ocp_viewer), il permet de visualiser le modèle en 3D (utile pour le développement et lorsqu'on change les valeurs du fichier de config). Une seule commande lance le viewer et met à jour la vue dès qu'un fichier du module Python est sauvegardé :
-
-    nix-shell --run "uv run kijuma show"
-
-Il apparaît sur `http://127.0.0.1:3939/viewer` (option `--port` pour en changer). Si vous voyez le logo OCP puis le modèle, c'est bon. Si vous ne voyez rien, vous devez peut-être accepter l'exécution de canvas sur la page (bouton à gauche de la barre d'url). Si un viewer tourne déjà sur ce port, il est réutilisé. `Ctrl+C` arrête le tout.
 
 ### Analyse statique
 
-Dans un autre terminal, lancez un shell nix :
+Lancez [ruff](https://docs.astral.sh/ruff/) et [ty](https://docs.astral.sh/ty/) :
 
-    nix-shell
-
-De là vous pouvez lancer le linter et la vérification du typage :
-
-    uv run ruff check && uv run ty check
+    uv run ruff check
+    uv run ty check
 
 ### Execution des tests
 
@@ -55,6 +106,6 @@ Ils permettent de vérifier la non-intersection des pièces, la non superpositio
 
 ## Paternité
 
-Auteur: Nathanaël Jourdane
+Auteur : Nathanaël Jourdane
 
-Licence: [MIT](https://mit-license.org/)
+Licence : [MIT](https://mit-license.org/)
