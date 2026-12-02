@@ -31,17 +31,11 @@ Tapez `uv run python -m kijuma.export --help` pour voir la liste complète des o
 
 ### Viewer
 
-Basé sous [OCP Viewer](https://github.com/bernhard-42/ocp_viewer)), il permet de visualiser le modèle en 3D (utile pour le développement et lorsqu'on change les valeurs du fichier de config) :
+Basé sur [OCP Viewer](https://github.com/bernhard-42/ocp_viewer), il permet de visualiser le modèle en 3D (utile pour le développement et lorsqu'on change les valeurs du fichier de config). Une seule commande lance le viewer et met à jour la vue dès qu'un fichier du module Python est sauvegardé :
 
-    nix-shell --run viewer
+    nix-shell --run "uv run kijuma show"
 
-Il devrait apparaitre sur `http://127.0.0.1:3939/viewer`. Si vous voyez le logo OCP, il ne vous reste plus qu'à lancer le watcher (voir plus bas). Si vous ne voyez rien, vous devez peut-être acceptez l'execution de canvas sur la page (bouton à gauche de la barre d'url).
-
-### Watcher
-
-Par commodité, un script permet de relancer l'appel au viewer dès qu'un fichier du module Python est sauvegardé. Dans un autre terminal :
-
-    nix-shell --run watcher
+Il apparaît sur `http://127.0.0.1:3939/viewer` (option `--port` pour en changer). Si vous voyez le logo OCP puis le modèle, c'est bon. Si vous ne voyez rien, vous devez peut-être accepter l'exécution de canvas sur la page (bouton à gauche de la barre d'url). Si un viewer tourne déjà sur ce port, il est réutilisé. `Ctrl+C` arrête le tout.
 
 ### Analyse statique
 

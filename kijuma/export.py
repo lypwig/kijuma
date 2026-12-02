@@ -510,9 +510,9 @@ def export_paper(  # noqa: PLR0913, PLR0917
     return write_sheets(sheets, path, size)
 
 
-def main(argv: list[str] | None = None) -> None:
+def main(argv: list[str] | None = None, prog: str | None = None) -> None:
     """Écrit les SVG du carton et du papier, dans le dossier donné en paramètre."""
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(prog=prog, description=__doc__)
     parser.add_argument(
         "folder",
         nargs="?",
