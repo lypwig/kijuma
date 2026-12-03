@@ -93,6 +93,7 @@ proposal_group_label = "Proposition"  # label du groupe des propositions
 
 # --- Panneaux ---
 base_size = 210  # largeur et hauteur du présentoir
+base_top_arc_margin = 25  # écart entre le rayon des cadrans et l'arc du haut du présentoir
 
 # --- Texte gravé au dos du panneau arrière ---
 base_back_text_size = 2  # taille du texte du dos, qui doit tenir dans la largeur du panneau

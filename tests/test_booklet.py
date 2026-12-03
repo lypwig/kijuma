@@ -125,8 +125,8 @@ def test_booklet_has_a_single_cover_around_the_pages(
     """Le livret a une couverture en carton d'un seul morceau, et une page par cadran."""
     assert len(cover.solids()) == 1
     assert len(pages) == len(c.dials)
-    thicknesses = [round(p.bounding_box().size.Y, 3) for p in pages]
-    assert thicknesses == [u.PAPER_THICKNESS] * len(c.dials)
+    thicknesses = [p.bounding_box().size.Y for p in pages]
+    assert thicknesses == pytest.approx([u.PAPER_THICKNESS] * len(c.dials), abs=TOLERANCE)
     assert pytest.approx(stack_thickness(), abs=TOLERANCE) == cover.bounding_box().size.Y
 
 

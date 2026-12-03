@@ -16,6 +16,7 @@ from kijuma.base import (
     back_text,
     base,
     strips,
+    top_arc_radius,
     wrap_chamfer,
     wrap_lines,
     wrap_slits,
@@ -581,3 +582,41 @@ def test_back_text_reads_from_behind_and_marks_are_mirrored() -> None:
         pytest.approx(-first.center().X, abs=TOLERANCE)
         == marks[0].bounding_box().center().X
     )
+
+
+def back_face(body: Solid) -> Face:
+    """Retourne la face arrière du panneau arrière, la plus grande vers l'arrière."""
+    faces = [
+        f
+        for f in body.faces()
+        if f.geom_type == GeomType.PLANE
+        and f.normal_at().Y > FLAT_NORMAL
+        and pytest.approx(u.base_back, abs=TOLERANCE) == f.center().Y
+    ]
+    return max(faces, key=lambda f: f.area)
+
+
+def test_top_corners_follow_an_arc_around_the_rivet(body: Solid) -> None:
+    """Les coins hauts du panneau arrière suivent un arc centré sur le rivet."""
+    radius, half = top_arc_radius(), c.base_size / 2
+    assert radius == pytest.approx(u.dial_radius + c.base_top_arc_margin)
+    face = back_face(body)
+    arcs = [
+        e
+        for e in face.edges()
+        if e.geom_type == GeomType.CIRCLE and e.radius > c.base_size / 2
+    ]
+    assert len(arcs) == 2  # noqa: PLR2004 - un par coin haut
+    for arc in arcs:
+        assert arc.radius == pytest.approx(radius, abs=TOLERANCE)
+        assert pytest.approx((0, 0), abs=TOLERANCE) == (arc.arc_center.X, arc.arc_center.Z)
+    # Aucun point du haut du panneau n'est hors du cercle, et le bord haut est droit entre
+    # les arcs : ils le quittent là où le cercle coupe la hauteur du panneau
+    top = [v for v in face.vertices() if v.Z > 0]
+    assert all(hypot(v.X, v.Z) <= radius + TOLERANCE for v in top)
+    # Les congés écartent chaque jonction de l'arc d'au plus 2 `fillet` du coin vif
+    reach = sqrt(radius**2 - half**2)
+    sides = [v for v in top if pytest.approx(half, abs=TOLERANCE) == v.Z]
+    assert reach - 2 * c.fillet <= max(v.X for v in sides) <= reach + TOLERANCE
+    uprights = [v for v in top if abs(v.X) == pytest.approx(half, abs=TOLERANCE)]
+    assert reach - 2 * c.fillet <= max(v.Z for v in uprights) <= reach + TOLERANCE

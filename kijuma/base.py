@@ -448,6 +448,30 @@ def cut_strip_window(
         Rectangle(*window, rotation=angle, mode=Mode.SUBTRACT)
 
 
+def top_arc_radius() -> float:
+    """Retourne le rayon de l'arc de cercle du haut du présentoir, centré sur le rivet."""
+    return u.dial_radius + c.base_top_arc_margin
+
+
+def round_back_top(sheet: BuildSheet) -> None:
+    """Arrondit les coins hauts du panneau arrière, sur un arc centré sur le rivet."""
+    half = c.base_size / 2
+
+    # Ce qui dépasse du cercle, dans la moitié haute du panneau, et au-delà de ses bords
+    with BuildSketch(mode=Mode.PRIVATE) as corners:
+        with Locations((0, half)):
+            Rectangle(4 * half, 2 * half)
+        Circle(top_arc_radius(), mode=Mode.SUBTRACT)
+    u.sketch_on(sheet, Plane((0, 0, back_panel_z(sheet))), corners.sketch, Mode.SUBTRACT)
+
+    # Congés des quatre jonctions entre l'arc et les bords droits du panneau
+    reach, z = sqrt(top_arc_radius() ** 2 - half**2), back_panel_z(sheet)
+    for x, y in ((reach, half), (half, reach)):
+        for side in (-1, 1):
+            vertex = sheet.vertices().sort_by_distance((side * x, y, z))[0]
+            fillet([vertex], c.fillet)
+
+
 def base_sheet() -> tuple[Part, BuildSheet]:
     """
     Construit la tôle du présentoir.
@@ -478,6 +502,7 @@ def base_sheet() -> tuple[Part, BuildSheet]:
                 SlotCurve(wrap_slot_arc(), c.base_wrap_slot_width)
             with Locations(Plane(sheet.flats().sort_by(Axis.Z)[0])):
                 Circle(c.rivet_diam / 2, mode=Mode.SUBTRACT)
+            round_back_top(sheet)
 
             for center, angle, depth, width in strips():
                 along = cos(radians(angle)), sin(radians(angle))
