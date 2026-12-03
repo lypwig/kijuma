@@ -4,6 +4,7 @@ from build123d import *
 
 from . import config as c
 from . import utils as u
+from .base import wrap_slits
 from .text import text_strokes
 
 
@@ -38,13 +39,39 @@ def label_location() -> Location:
     return Location((0, 0, -c.base_size / 2 + c.base_wrap_slot_v_height))
 
 
+def is_vertical(edge: Edge) -> bool:
+    """Retourne si l'arête est un segment vertical, dans le repère de l'esquisse."""
+    return abs(edge.start_point().X - edge.end_point().X) < u.TOLERANCE
+
+
+def label_slits() -> list[Wire]:
+    """
+    Retourne les traits qui épousent les fentes verticales du rabat, centrés sur l'origine.
+
+    Ce sont les fentes elles-mêmes (trait vertical et congés), ramenées dans le repère du
+    libellé : gravées sur le papier, elles montrent où il se tient. Les prolongements
+    horizontaux sont laissés de côté : ils ne sont que dans les découpes du rabat.
+    """
+    shift = Location((0, -label_location().position.Z, 0))
+    wires = []
+    for slit in wrap_slits():
+        edges = [e for e in slit.edges() if e.geom_type != GeomType.LINE or is_vertical(e)]
+        wires.append(Wire(edges).moved(shift))
+    return wires
+
+
+def label_engraving(text: str | None = None) -> list[Wire]:
+    """Retourne tous les traits gravés sur le libellé : son texte et les fentes."""
+    return [*label_text(text), *label_slits()]
+
+
 def proposal() -> Compound:
-    """Construit le libellé : le papier et son texte sur la face avant."""
+    """Construit le libellé : le papier, son texte et les traits des fentes, devant."""
     paper = u.paper_sheet(label_outline())
 
-    # Le texte est lu depuis l'avant, tracé d'un trait, sans épaisseur
-    text = u.engrave(label_text(), Plane.XZ.offset(u.PAPER_THICKNESS))
+    # Les traits sont lus depuis l'avant, tracés d'un seul trait, sans épaisseur
+    lines = u.engrave(label_engraving(), Plane.XZ.offset(u.PAPER_THICKNESS))
 
-    group = Compound(label=c.proposal_group_label, children=[paper, text])
+    group = Compound(label=c.proposal_group_label, children=[paper, lines])
     group.locate(label_location())
     return group

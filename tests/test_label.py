@@ -6,7 +6,15 @@ from build123d import *
 from kijuma import config as c
 from kijuma import utils as u
 from kijuma.base import base
-from kijuma.label import label_outline, label_text, proposal
+from kijuma.label import (
+    label_engraving,
+    label_outline,
+    label_slits,
+    label_text,
+    proposal,
+)
+
+TOLERANCE = 1e-6  # écart toléré sur les positions, en mm
 
 
 def paper_part() -> Solid:
@@ -57,3 +65,28 @@ def test_label_stays_on_wrap(paper: Solid) -> None:
     box = paper.bounding_box()
     assert c.base_size / 2 - c.base_wrap_length <= box.min.X
     assert c.base_size / 2 >= box.max.X
+
+
+def test_label_engraves_the_slits_of_the_wrap() -> None:
+    """Les fentes verticales et leurs congés sont gravés sur le libellé."""
+    slits = label_slits()
+    assert len(slits) == 2  # noqa: PLR2004 - gauche et droite
+    for slit, side in zip(slits, (-1, 1), strict=True):
+        box = slit.bounding_box()
+        # Le trait vertical est à la moitié de l'écart, et les congés rentrent de `fillet`
+        edge = side * c.base_wrap_slot_spacing / 2
+        assert (box.max.X if side < 0 else box.min.X) == pytest.approx(
+            edge - side * c.fillet,
+            abs=TOLERANCE,
+        )
+        assert pytest.approx(0, abs=TOLERANCE) == box.center().Y
+        assert pytest.approx(c.proposal_size[1], abs=TOLERANCE) == box.size.Y
+        assert len(slit.edges().filter_by(GeomType.CIRCLE)) == 2  # noqa: PLR2004
+    # Ils tiennent sur le papier
+    outline = label_outline().bounding_box()
+    assert Compound(slits).bounding_box().size.X < outline.size.X
+
+
+def test_label_proposal_holds_text_and_slit_lines() -> None:
+    """Le libellé a un seul jeu de traits gravés : le texte et les fentes."""
+    assert len(label_engraving()) == len(label_text()) + len(label_slits())

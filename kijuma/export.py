@@ -22,7 +22,7 @@ from .base import back_marks, base_sheet, wrap_slits
 from .booklet import bend_length, flat_cover, flat_face, leaf, spine_width
 from .card import card_digits, card_outline, card_ticks
 from .dial import dial_angle, dial_sheet, engraving_marks
-from .label import label_outline, label_text
+from .label import label_engraving, label_outline
 from .nest import Piece, Placement, Sheet, end_line, nest, used_length
 from .pdf import write_pdf
 from .text import text_strokes
@@ -477,7 +477,7 @@ def paper_pieces(
         paper_piece(
             label_outline(),
             f"{c.proposal_group_label} {text}",
-            list(label_text(text)),
+            label_engraving(text),
         )
         for text in texts
     ]
