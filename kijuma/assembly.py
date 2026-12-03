@@ -4,7 +4,7 @@ from build123d import *
 
 from . import config as c
 from . import utils as u
-from .base import base, edge_engraving, wrap_lines
+from .base import back_engraving, base, wrap_lines
 from .booklet import booklet
 from .card import card
 from .dial import dial, dial_angle, engraving
@@ -27,7 +27,7 @@ def merit_profile() -> Compound:
     for i, (_, color) in enumerate(c.dials):
         dial_part = u.painted(dial(dial_angle(i)), (c.paper[0], color))
 
-        # Rivet : pivot du cadran, sous la tête : jauge, rabat, panneau, cadrans
+        # Rivet : pivot du cadran, sous la tête : jauge, rabat (le panneau avant), cadrans
         depth = u.rivet_seat + c.cardboard_thickness + i * u.dial_thickness
         axis = Axis((0, 0, -depth), (0, 0, 1))
         RevoluteJoint(f"pivot {i + 1}", screw_part, axis=axis)
@@ -58,7 +58,7 @@ def merit_profile() -> Compound:
         label=c.merit_profile_label,
         children=[
             base_part,
-            edge_engraving(base_part),
+            back_engraving(),
             wrap_lines(),
             screw_part,
             dials_group,

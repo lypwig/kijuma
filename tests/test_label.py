@@ -14,9 +14,8 @@ def paper_part() -> Solid:
 
 
 @pytest.fixture
-def paper(monkeypatch: pytest.MonkeyPatch) -> Solid:
-    """Le papier du libellé, avec le rabat replié."""
-    monkeypatch.setattr(c, "base_wrap_angle", 180)
+def paper() -> Solid:
+    """Le papier du libellé, à sa place sur l'assemblage."""
     return paper_part()
 
 
@@ -52,18 +51,8 @@ def test_label_rests_against_wrap(paper: Solid) -> None:
     assert not paper.intersect(base())
 
 
-@pytest.mark.parametrize("angle", [0, 45, 90, 135])
-def test_label_follows_open_wrap(monkeypatch: pytest.MonkeyPatch, angle: float) -> None:
-    """Le libellé suit le rabat ouvert, contre lui, sans traverser le présentoir."""
-    monkeypatch.setattr(c, "base_wrap_angle", angle)
-    paper = paper_part()
-    assert not paper.intersect(base())
-    # Contre le rabat, sans espace
-    assert pytest.approx(0, abs=1e-6) == paper.distance_to(base())
-
-
 def test_label_stays_on_wrap(paper: Solid) -> None:
-    """Le libellé ne déborde du rabat ni côté tranche ni côté bout."""
+    """Le libellé ne déborde du rabat ni côté droit ni côté bout."""
     box = paper.bounding_box()
     assert c.base_size / 2 - c.base_wrap_length <= box.min.X
     assert c.base_size / 2 >= box.max.X

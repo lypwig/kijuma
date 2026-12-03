@@ -20,31 +20,26 @@ dial_thickness = c.paper_thickness  # épaisseur d'un cadran, qui est en papier
 disc_radius = c.dial_disc_diam / 2  # rayon du disque central
 dial_radius = c.dial_diam / 2  # rayon extérieur du cadran
 tab_base_radius = dial_radius - c.dial_tab_height  # rayon de la base des onglets
-slot_radii = (
-    disc_radius,
-    disc_radius - c.dial_slot_width,
-)  # rayons de la fente, ext. et int.
 
 # Distance du tenon de droite au rivet, le long du bord de la découpe : centrée entre le
 # disque central et le cadran
 base_right_strip_pos = (c.dial_disc_diam + c.dial_diam) / 4
 
-# Demi-largeur du présentoir, et distance de son bas à l'axe des cadrans : l'épaisseur du
-# pli est comprise
+# Distance du bas du présentoir à l'axe des cadrans, l'épaisseur du pli comprise : c'est
+# aussi son étendue à gauche, jusqu'au pli de la jambe
 base_half_width = c.base_size / 2 + c.cardboard_thickness + c.bend_radius
+# Bord droit du présentoir, à droite de l'axe des cadrans
+base_right = c.base_size / 2
 # Dos du présentoir : la face arrière du panneau arrière, les deux panneaux étant écartés
 # des cadrans (un carton chacun), et le panneau avant étant à y = 0
 base_back = len(c.dials) * dial_thickness + 2 * c.cardboard_thickness
-# Face avant du panneau arrière, où viennent en butée le rabat et les tenons
+# Face avant du panneau arrière, où viennent en butée les tenons
 back_front = base_back - c.cardboard_thickness
 
 # La course des cadrans est centrée vers le haut : elle laisse la même marge, à gauche et à
 # droite, sur les 180° du demi-cercle
 travel_margin = (180 - c.dial_travel) / 2  # marge de chaque côté de la course, en °
 rest_angle = 180 - travel_margin  # angle du 0 de la jauge et de repos des cadrans, en °
-base_slot_angle = (
-    rest_angle + len(c.dials) * c.dial_slot_step
-)  # angle du bout de la fente du présentoir
 cut_slope = tan(radians(travel_margin))  # pente des bords de la découpe en V du présentoir
 
 
@@ -58,22 +53,18 @@ def cut_height(x: float) -> float:
     return abs(x) * cut_slope
 
 
-# Jeu symbolique entre deux faces de tôle qui ne doivent pas se toucher, comme le rabat et
-# le panneau avant : un contact exact, ou un bord dans le plan d'une autre face, fait
-# échouer l'épaississement de la tôle
+# Jeu symbolique entre deux faces de tôle qui ne doivent pas se toucher : un contact exact,
+# ou un bord dans le plan d'une autre face, fait échouer l'épaississement de la tôle
 min_gap = 0.001
-
-# Distance de la face avant du panneau avant à la face arrière du rabat, une fois replié
-wrap_offset = min_gap
 
 # Abaissement du bord libre du tenon de droite sous le bord de la découpe, que le bord plat
 # des cadrans longe en fin de course : le pli du tenon, de l'épaisseur du carton et du rayon
 # de pliage, reste sous ce bord
 base_right_strip_drop = c.cardboard_thickness + c.bend_radius + min_gap
 
-# Distance de la face avant du panneau avant à celle de la jauge, où la tête du rivet se
-# pose (le jeu symbolique du rabat est ignoré : la tête mord de 0,001 mm dans la jauge)
-rivet_seat = c.cardboard_thickness + c.paper_thickness
+# Distance de la face avant du panneau avant (le rabat) à celle de la jauge, où la tête du
+# rivet se pose
+rivet_seat = c.paper_thickness
 
 
 def notch_half(strip_width: float) -> float:

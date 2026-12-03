@@ -20,10 +20,11 @@ from kijuma.rivet import rivet
 # et le bord du disque, contre l'arrondi du disque du présentoir (0,02 mm³).
 VOLUME_TOLERANCE = 0.1  # mm³
 
-# Épaisseur empilée entre les 2 têtes du rivet : jauge, rabat, panneaux, cadrans et
-# plis. Le rivet standard, plus court, serre l'empilement : sa tête arrière mord dans le
-# carton de la différence, ce qui est voulu et n'est pas compté comme un recouvrement.
-STACK = 3 * c.cardboard_thickness + (len(c.dials) + 1) * c.paper_thickness
+# Épaisseur empilée entre les 2 têtes du rivet : jauge, panneaux (le rabat est le panneau
+# avant), cadrans et plis. Le rivet standard, plus court, serre l'empilement : sa tête
+# arrière mord dans le carton de la différence, ce qui est voulu et n'est pas compté comme
+# un recouvrement.
+STACK = 2 * c.cardboard_thickness + (len(c.dials) + 1) * c.paper_thickness
 
 
 def head_squeeze() -> float:
@@ -130,8 +131,8 @@ def leaf_labels(shape: Shape) -> list[str]:
 
 
 def test_every_engraving_is_labelled_the_same() -> None:
-    """Toutes les gravures, de la tranche au livret, portent le même nom."""
+    """Toutes les gravures, du dos au livret, portent le même nom."""
     labels = [*leaf_labels(merit_profile()), *leaf_labels(booklet())]
-    # Les cadrans, la tranche, la jauge, le libellé, et la couverture du livret
+    # Les cadrans, le dos, la jauge, le libellé, et la couverture du livret
     assert labels.count(c.engraving[0]) == len(c.dials) + 4
     assert not {"Graduations", "Smileys", "Texte"} & set(labels)

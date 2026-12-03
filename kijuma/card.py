@@ -6,7 +6,6 @@ from build123d import *
 
 from . import config as c
 from . import utils as u
-from .base import wrap_fold
 from .text import text_strokes
 
 PARTICIPANTS_AMOUNT = sum(c.animated_votes)  # nombre de participants sur la jauge
@@ -233,13 +232,10 @@ def card_location() -> Location:
     """
     Retourne la place de la jauge sur l'assemblage.
 
-    Elle est plaquée contre la face avant du rabat replié, et le trou de son centre est
-    centré sur le rivet : son arc épouse ainsi celui du disque des cadrans. Elle suit le
-    rabat quand celui-ci est ouvert.
+    Elle est plaquée contre la face avant du rabat, qui est à y = 0, et le trou de son
+    centre est centré sur le rivet : son arc épouse ainsi celui du disque des cadrans.
     """
-    wrap_front = u.wrap_offset + c.cardboard_thickness
-    folded = Location((0, -wrap_front, 0))
-    return wrap_fold() * folded
+    return Location()
 
 
 def card() -> Compound:

@@ -43,12 +43,6 @@ def notch_edges(shape: Face | Solid) -> list[Edge]:
     ]
 
 
-@pytest.fixture
-def folded(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Écrit un rabat replié dans la configuration."""
-    monkeypatch.setattr(c, "base_wrap_angle", 180)
-
-
 def test_card_is_a_half_disc_of_the_dials_disc_with_a_straight_bottom() -> None:
     """La jauge est un demi-disque du rayon du disque des cadrans, au bas droit."""
     outline = card_outline()
@@ -118,7 +112,6 @@ def test_card_center_is_cut_for_the_rivet_stem() -> None:
     assert pytest.approx(c.rivet_diam / 2) == notch[0].radius
 
 
-@pytest.mark.usefixtures("folded")
 def test_card_notch_is_centered_on_the_rivet() -> None:
     """Une fois en place, le centre de l'arc de la jauge est sur l'axe du rivet."""
     notch = notch_edges(card_paper())
@@ -128,7 +121,6 @@ def test_card_notch_is_centered_on_the_rivet() -> None:
         assert pytest.approx(0, abs=1e-6) == edge.arc_center.Z
 
 
-@pytest.mark.usefixtures("folded")
 def test_card_rests_against_wrap_without_crossing_it() -> None:
     """La jauge est plaquée contre la face avant du rabat, et le libellé devant elle."""
     part, wrap = card_paper(), base()
@@ -136,15 +128,6 @@ def test_card_rests_against_wrap_without_crossing_it() -> None:
     assert not part.intersect(wrap)
     paper = max(proposal().solids(), key=lambda s: s.volume)
     assert not paper.intersect(part)
-
-
-@pytest.mark.parametrize("angle", [0, 90])
-def test_card_follows_open_wrap(monkeypatch: pytest.MonkeyPatch, angle: float) -> None:
-    """La jauge suit le rabat ouvert, sans traverser le présentoir."""
-    monkeypatch.setattr(c, "base_wrap_angle", angle)
-    part = card_paper()
-    assert not part.intersect(base())
-    assert part.distance_to(base()) < c.paper_thickness
 
 
 ANGLE_TOLERANCE = 1e-6  # °

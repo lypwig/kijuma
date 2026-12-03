@@ -20,7 +20,7 @@ def stack_thickness() -> float:
 
 def center_x() -> float:
     """Retourne l'abscisse du centre du livret, `booklet_distance` après le présentoir."""
-    return u.base_half_width + c.booklet_distance + c.booklet_size / 2
+    return u.base_right + c.booklet_distance + c.booklet_size / 2
 
 
 def center_z() -> float:

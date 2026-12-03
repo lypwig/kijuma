@@ -5,9 +5,9 @@ import logging
 from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import replace
-from math import atan2, degrees, pi
+from math import atan2, cos, degrees, hypot, pi, sin
 from pathlib import Path
-from typing import cast
+from typing import NamedTuple
 from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
@@ -17,7 +17,8 @@ from build123d.topology.shape_core import Shape
 
 from . import card as card_module
 from . import config as c
-from .base import base_sheet, edge_strokes, wrap_plane, wrap_slits
+from . import utils as u
+from .base import back_marks, base_sheet, wrap_slits
 from .booklet import bend_length, flat_cover, flat_face, leaf, spine_width
 from .card import card_digits, card_outline, card_ticks
 from .dial import dial_angle, dial_sheet, engraving_marks
@@ -34,6 +35,7 @@ PDF_FILE = "apercu.pdf"
 END_GROUP = "Fin"  # groupe SVG de la ligne où s'arrête le rangement
 SVG_NAMESPACE = "http://www.w3.org/2000/svg"
 PARALLEL = 0.999  # cosinus minimal entre deux directions considérées parallèles
+FIT_TOLERANCE = 0.05  # écart de rayon toléré entre un sommet de la tôle et du développé
 TOLERANCE = 1e-3  # distance en dessous de laquelle deux points sont confondus, en mm
 
 
@@ -91,54 +93,70 @@ def flat_placement(flat: Shape, faces: FaceMap[UnfoldedFace]) -> Location:
     return Location((hole.X, hole.Y, 0), (0, 0, angle))
 
 
-def wall_placement(flat: Shape, faces: FaceMap[UnfoldedFace]) -> Location:
+class Panel(NamedTuple):
+    """Tracés d'un panneau de la tôle : le panneau, ses gravures et ses fentes."""
+
+    face: Callable[[Face], bool]  # reconnaît la face de la tôle repliée du panneau
+    engravings: Sequence[Wire]  # lignes à graver, dans le repère de la tôle
+    slits: Sequence[Wire]  # fentes sans épaisseur, de simples traits de découpe
+
+
+def centroid(points: list[tuple[float, float]]) -> tuple[float, float]:
+    """Retourne le centre de gravité des points."""
+    return sum(x for x, _ in points) / len(points), sum(y for _, y in points) / len(points)
+
+
+def panel_fit(sheet_face: Face, flat_face: Face) -> Callable[[Wire], Wire]:
     """
-    Retourne le déplacement du texte de la tranche, de son plan à son développé.
+    Retourne le placement sur le patron des tracés d'un panneau, donnés dans la tôle.
 
-    Le texte est centré sur la tranche, et lu de bas en haut sur la tôle repliée.
+    Le développé d'un panneau est déplacé, et retourné si sa face de référence regarde vers
+    l'arrière. On cherche le déplacement qui fait coïncider au mieux ses sommets avec ceux
+    du panneau de la tôle repliée, avec et sans retournement.
     """
-    flats = [f for f in flat.faces() if not faces[f].is_bend]
-    back = max(flats, key=lambda f: f.area)
-
-    # La tranche est la face plane la plus à droite de la tôle repliée
-    wall = max(flats, key=lambda f: faces[f].sheet_face.center().X)
-    box, back_box = wall.bounding_box(), back.bounding_box()
-
-    # Dépliés, la tranche et le panneau arrière gardent leur bas du même côté
-    upright = abs(box.min.X - back_box.min.X) < abs(box.max.X - back_box.max.X)
-    center = box.center()
-    return Location((center.X, center.Y, 0), (0, 0, 0 if upright else 180))
-
-
-def wrap_placement(flat: Shape, faces: FaceMap[UnfoldedFace]) -> Location:
-    """
-    Retourne le déplacement de l'esquisse du rabat à son développé.
-
-    Comme `flat_placement`, on le déduit du rivet et du centre de la face du rabat, avant
-    et après dépliage.
-    """
-    plane = wrap_plane()
-
-    def local(point: Vector) -> Vector:
-        return cast("Vector", plane.to_local_coords(point))
-
-    # La face de la tôle est celle du rabat, à une demi-épaisseur de son plan moyen
-    half = c.cardboard_thickness / 2
-    face = next(
-        f
-        for f in flat.faces()
-        if not faces[f].is_bend
-        and abs(local(faces[f].sheet_face.center()).Z - half) < TOLERANCE
-        and any(abs(w.length - pi * c.rivet_diam) < TOLERANCE for w in f.inner_wires())
+    source = [(v.X, v.Y) for v in sheet_face.vertices()]
+    target = [(v.X, v.Y) for v in flat_face.vertices()]
+    mid_target = (
+        sum(x for x, _ in target) / len(target),
+        sum(y for _, y in target) / len(target),
     )
-    hole = next(
-        w for w in face.inner_wires() if abs(w.length - pi * c.rivet_diam) < TOLERANCE
+    best: tuple[float, int, float, tuple[float, float]] | None = None
+    for flip in (1, -1):
+        points = [(x, flip * y) for x, y in source]
+        mid = (
+            sum(x for x, _ in points) / len(points),
+            sum(y for _, y in points) / len(points),
+        )
+        polar = [(x - mid[0], y - mid[1]) for x, y in points]
+
+        # Le sommet le plus loin du centre doit tomber sur un sommet du développé
+        anchor = max(polar, key=lambda p: hypot(*p))
+        for x, y in target:
+            tx, ty = x - mid_target[0], y - mid_target[1]
+            if abs(hypot(tx, ty) - hypot(*anchor)) > FIT_TOLERANCE:
+                continue
+            angle = atan2(ty, tx) - atan2(anchor[1], anchor[0])
+            cos_a, sin_a = cos(angle), sin(angle)
+            moved = [
+                (
+                    mid_target[0] + px * cos_a - py * sin_a,
+                    mid_target[1] + px * sin_a + py * cos_a,
+                )
+                for px, py in polar
+            ]
+            error = sum(min(hypot(mx - x, my - y) for x, y in target) for mx, my in moved)
+            if best is None or error < best[0]:
+                best = error, flip, degrees(angle), mid
+    if best is None:
+        message = "Le panneau déplié ne correspond pas à celui de la tôle"
+        raise ValueError(message)
+    _, flip, angle, mid = best
+    place = (
+        Location((mid_target[0], mid_target[1], 0))
+        * Location((0, 0, 0), (0, 0, angle))
+        * Location((-mid[0], -mid[1], 0))
     )
-    origin = hole.edges()[0].arc_center
-    sketch = local(faces[face].sheet_face.center())
-    offset = face.center() - origin
-    angle = degrees(atan2(offset.Y, offset.X) - atan2(sketch.Y, sketch.X))
-    return Location((origin.X, origin.Y, 0), (0, 0, angle))
+    return lambda wire: (wire.mirror(Plane.XZ) if flip < 0 else wire).moved(place)
 
 
 def wire_of(shape: Face | Wire) -> Wire:
@@ -151,14 +169,14 @@ def flat_piece(
     sheet: BuildSheet,
     engravings: Sequence[Face | Wire] | None = None,
     locate: Callable[[Shape, FaceMap[UnfoldedFace]], Location] = flat_placement,
-    slits: Sequence[Wire] | None = None,
+    panels: Sequence[Panel] = (),
 ) -> Piece:
     """
     Déplie la tôle, et retourne son patron : surface, traits de découpe et pliages.
 
     `engravings` sont les faces ou lignes à graver, dans le plan de l'esquisse de la tôle.
-    `slits` sont des fentes sans épaisseur, tracées dans l'esquisse du rabat : de simples
-    traits de découpe.
+    `panels` sont les gravures et les fentes sans épaisseur des panneaux de la tôle, tracées
+    dans son repère : les fentes sont de simples traits de découpe.
     """
     logger.info("Dépliage de %s", label)
     flat, faces = unfold(sheet.sheet_local, sheet_parameters=sheet.sheet_parameters)
@@ -171,13 +189,22 @@ def flat_piece(
     box = outline.bounding_box()
     shift = Location((-box.min.X, -box.min.Y, 0))
     place = shift * locate(flat, faces) if engravings else shift
-    slit_place = shift * wrap_placement(flat, faces) if slits else shift
+    marks: list[tuple[Panel, Callable[[Wire], Wire]]] = []
+    for panel in panels:
+        flat_face = next(
+            f
+            for f in flat.faces()
+            if not faces[f].is_bend and panel.face(faces[f].sheet_face)
+        )
+        marks.append((panel, panel_fit(faces[flat_face].sheet_face, flat_face)))
     return Piece(
         label,
         outline.moved(shift),
-        [cut.moved(shift) for cut in cuts] + [s.moved(slit_place) for s in slits or []],
+        [*(cut.moved(shift) for cut in cuts)]
+        + [fit(w).moved(shift) for panel, fit in marks for w in panel.slits],
         [fold.moved(shift) for fold in folds],
-        [wire_of(shape).moved(place) for shape in engravings or []],
+        [wire_of(shape).moved(place) for shape in engravings or []]
+        + [fit(w).moved(shift) for panel, fit in marks for w in panel.engravings],
     )
 
 
@@ -272,9 +299,14 @@ def flat_pieces(booklets: int | None = None) -> list[Piece]:
         flat_piece(
             c.base_group_label,
             sheet,
-            edge_strokes(),
-            wall_placement,
-            wrap_slits(),
+            panels=[
+                Panel(lambda f: abs(f.center().Z) < u.TOLERANCE, [], wrap_slits()),
+                Panel(
+                    lambda f: abs(f.center().Z + u.base_back) < u.TOLERANCE,
+                    back_marks(),
+                    [],
+                ),
+            ],
         ),
     ]
     logger.info("Construction de %s", c.booklet_cover_group_label)

@@ -17,7 +17,6 @@ animated_end_pause = 2  # toute dernière pause, à la fin de l'animation
 animated_page_angle = 90  # course des feuillets du livret
 
 # --- Plis ---
-base_wrap_angle = 180  # angle total des 2 plis du rabat
 base_support_angle = 180  # angle du pli de la jambe
 
 # --- Scrutin ---
@@ -92,13 +91,13 @@ proposal_group_label = "Proposition"  # label du groupe des propositions
 
 # === Présentoir ===
 
-# --- Panneaux et fenêtre ---
+# --- Panneaux ---
 base_size = 210  # largeur et hauteur du présentoir
-base_view_width = 10  # largeur de la fenêtre en arc de cercle
 
-# --- Texte gravé sur la tranche ---
-base_edge_text_size = 0.9  # taille du texte de la tranche, qui doit tenir dans sa longueur
-base_edge_date_format = "%d/%m/%y"  # format de la date de l'export dans le texte
+# --- Texte gravé au dos du panneau arrière ---
+base_back_text_size = 2  # taille du texte du dos, qui doit tenir dans la largeur du panneau
+base_back_text_height = 15  # hauteur du centre du texte au-dessus du bas du panneau
+base_back_date_format = "%d/%m/%y"  # format de la date de l'export dans le texte
 
 # --- Tenons (fixation traversant le carton via une fenêtre) ---
 base_right_strip_width = 20  # largeur de la base du tenon horizontal à droite
@@ -112,8 +111,8 @@ base_support_tilt = 20  # inclinaison de la jambe
 
 dial_travel = 160  # course des cadrans en °, centrée vers le haut
 
-# --- Rabat (contourne la tranche droite, recouvre la face avant) ---
-base_wrap_length = 180  # longueur du rabat replié sur la face avant, après la tranche
+# --- Rabat (le panneau avant, plié par le bas) ---
+base_wrap_length = 180  # largeur du rabat, depuis le bord droit du présentoir
 base_wrap_chamfer = 18  # côté du chanfrein à 45° du coin haut gauche du rabat
 base_wrap_slot_width = 2  # largeur de la fente circulaire (arrondis exclus)
 base_wrap_slot_spacing = 110  # écart entre les fentes verticales, simples traits de découpe
@@ -129,8 +128,6 @@ base_wrap_slot_arc_angle = dial_travel + 20  # angle de la fente circulaire, cen
 # --- Disque et fente ---
 dial_disc_diam = 85  # diamètre du disque central
 dial_diam = base_size - 5  # diamètre extérieur du cadran
-dial_slot_width = 3  # largeur de la fenêtre en arc de cercle du panneau avant
-dial_slot_step = 18  # angle de la fenêtre du panneau avant, par cadran, en °
 
 # --- Onglets ---
 dial_tab_step = 7.4  # décalage de l'angle des onglets d'un cadran au suivant, en °
@@ -168,7 +165,7 @@ card_notch_width = 10  # largeur de l'encoche en bas de la jauge
 
 rivet_diam = 5  # diamètre de la tige du rivet, et des trous qui la reçoivent
 rivet_head = 8, 1  # diamètre et épaisseur de la tête du rivet
-rivet_length = 4.7  # espace entre les 2 têtes du rivet
+rivet_length = 3.7  # espace entre les 2 têtes du rivet
 
 # === Platine de test (pour vérifier les paramètres de découpe) ===
 

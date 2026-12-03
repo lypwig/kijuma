@@ -294,7 +294,7 @@ def test_pages_are_apart_from_the_cover_by_the_clearance(
 def test_booklet_is_beside_the_base_and_aligned_with_it(cover: Shape) -> None:
     """Le livret est à droite du présentoir, son bas et son dos alignés sur les siens."""
     box = cover.bounding_box()
-    assert pytest.approx(u.base_half_width + c.booklet_distance, abs=TOLERANCE) == box.min.X
+    assert pytest.approx(u.base_right + c.booklet_distance, abs=TOLERANCE) == box.min.X
     assert pytest.approx(-u.base_half_width, abs=TOLERANCE) == box.min.Z
     assert pytest.approx(u.base_back, abs=TOLERANCE) == box.max.Y
 
@@ -336,7 +336,7 @@ def test_booklet_parts_do_not_intersect(
 def test_booklet_is_apart_from_the_base_by_the_distance() -> None:
     """Le livret est à `booklet_distance` du présentoir, pièce la plus large du profil."""
     children = {p.label: p for p in assembly().children}
-    # La distance se mesure au carton : le texte de la tranche dépasse en relief
+    # La distance se mesure au carton : le texte du dos est dessiné sur la face arrière
     profile = {p.label: p for p in children[c.merit_profile_label].children}
     gap = children[c.booklet_group_label].distance_to(profile[c.base_group_label])
     assert gap == pytest.approx(c.booklet_distance, abs=TOLERANCE)
@@ -350,7 +350,7 @@ def box_faces(part: Shape) -> list[Face]:
 def test_base_edges_match_the_derived_values() -> None:
     """Le bord droit, le bas et le dos du présentoir suivent les valeurs de `utils`."""
     box = base().bounding_box()
-    assert pytest.approx(u.base_half_width, abs=TOLERANCE) == box.max.X
+    assert pytest.approx(u.base_right, abs=TOLERANCE) == box.max.X
     assert pytest.approx(-u.base_half_width, abs=TOLERANCE) == box.min.Z
     # Le dos est celui du panneau arrière, seule face tournée vers l'arrière aussi grande
     # (la jambe dépasse derrière, plus petite)

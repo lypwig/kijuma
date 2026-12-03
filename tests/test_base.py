@@ -9,19 +9,16 @@ from build123d import *
 from kijuma import config as c
 from kijuma import utils as u
 from kijuma.base import (
+    back_engraving,
+    back_marks,
+    back_strokes,
+    back_text,
     base,
-    edge_engraving,
-    edge_text,
     strips,
-    view_radii,
-    window_bottom,
     wrap_chamfer,
     wrap_lines,
     wrap_slits,
-    wrap_tab_edge,
     wrap_tab_hinge,
-    wrap_tab_out,
-    wrap_wall_length,
 )
 
 TOLERANCE = 0.01  # mm ou degrés
@@ -50,14 +47,6 @@ def outline() -> list[Edge]:
     ]
     assert len(faces) == 1, "face extérieure de la jambe introuvable"
     return list(faces[0].edges())
-
-
-@pytest.fixture(scope="module")
-def open_wrap() -> Solid:
-    """Retourne le corps du présentoir, avec le rabat de la tranche déplié à plat (0°)."""
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(c, "base_wrap_angle", 0)
-        return max(base().solids(), key=lambda s: s.volume)
 
 
 def direction(edge: Edge) -> tuple[float, float]:
@@ -128,13 +117,12 @@ def test_support_length(outline: list[Edge]) -> None:
 
 
 def wrap_outer_y() -> float:
-    """Retourne l'ordonnée de la face avant du rabat, replié devant le panneau avant."""
-    # Le rabat est contre la face avant du panneau avant, à un jeu symbolique près
-    return -(u.wrap_offset + c.cardboard_thickness)
+    """Retourne l'ordonnée de la face avant du rabat, le panneau avant."""
+    return 0
 
 
-def test_wrap_is_folded_over_front_face(body: Solid) -> None:
-    """Le rabat contourne la tranche et recouvre le panneau avant, du bas à mi-hauteur."""
+def test_front_panel_is_the_wrap(body: Solid) -> None:
+    """Le panneau avant est le rabat : sous la découpe en V, sans tranche à droite."""
     wraps = [
         f
         for f in body.faces()
@@ -145,28 +133,29 @@ def test_wrap_is_folded_over_front_face(body: Solid) -> None:
     assert len(wraps) == 1, "face extérieure du rabat introuvable"
     box = wraps[0].bounding_box()
     half, disc = c.base_size / 2, c.dial_disc_diam / 2
-    # Replié, le rabat part de la tranche et va vers la gauche. Le disque déborde au-delà
-    # de son bord haut, et le disque ou le tenon, le long de la découpe à 45°, au-delà
-    # de son bout.
+    # Le rabat part du bord droit et va vers la gauche. Le disque déborde au-delà de son
+    # bord haut, et le disque ou le tenon, le long du bord à 45°, au-delà de son bout.
     tab = min(x for x, _ in wrap_tab_hinge())
     tip = half - c.base_wrap_length
     assert pytest.approx(min(tip, -disc, tab), abs=TOLERANCE) == box.min.X
+    assert pytest.approx(half, abs=TOLERANCE) == box.max.X
     assert pytest.approx(-half, abs=TOLERANCE) == box.min.Z
     assert pytest.approx(disc, abs=TOLERANCE) == box.max.Z
-    # La tranche contourne le bord, avec le même rayon de pli que les autres plis
-    edge = body.bounding_box().max.X
-    expected = half + c.bend_radius + c.cardboard_thickness
-    assert pytest.approx(expected, abs=TOLERANCE) == edge
-    walls = [
+    # Il n'y a plus de tranche : le bord droit du présentoir est celui des panneaux
+    assert pytest.approx(half, abs=TOLERANCE) == body.bounding_box().max.X
+
+
+def test_front_panel_is_folded_at_the_bottom(body: Solid) -> None:
+    """Le panneau avant est plié par le bas, comme le panneau arrière : une seule tôle."""
+    bottom = [
         f
         for f in body.faces()
-        if f.geom_type == GeomType.PLANE
-        and f.normal_at().X > FLAT_NORMAL
-        and pytest.approx(expected, abs=TOLERANCE) == f.center().X
+        if f.geom_type == GeomType.CYLINDER and -c.base_size / 2 > f.center().Z
     ]
-    assert len(walls) == 1, "face extérieure de la tranche introuvable"
-    wall = walls[0].bounding_box()
-    assert pytest.approx(wrap_wall_length(), abs=TOLERANCE) == wall.max.Y - wall.min.Y
+    # Deux plis, sur toute la largeur du panneau arrière
+    assert len(bottom) >= 2  # noqa: PLR2004
+    widths = [f.bounding_box().size.X for f in bottom]
+    assert max(widths) == pytest.approx(c.base_size, abs=TOLERANCE)
 
 
 def test_wrap_has_disc_and_rivet_hole(body: Solid) -> None:
@@ -189,30 +178,55 @@ def test_wrap_has_disc_and_rivet_hole(body: Solid) -> None:
     assert any(pytest.approx(c.dial_disc_diam / 2) == e.radius for e in circles)
 
 
-def chamfer_fillet_centers() -> list[tuple[float, float]]:
-    """Retourne les centres des arrondis des 2 angles du chanfrein du rabat."""
+def corner_fillet_centers() -> list[tuple[float, float]]:
+    """Retourne les centres des arrondis du chanfrein du rabat et de son coin haut droit."""
     (x1, z1), (x2, z2) = wrap_chamfer()
     root = sqrt(0.5)
-    # Chaque centre est à `r` du chanfrein à 45° et à `r` du bord qui le rejoint, dans la
-    # matière : sur la bissectrice des 2 bords, à `r / sin(angle / 2)` du coin. Les bords
-    # sont, à gauche, le bout du rabat, vertical, et à droite, le bord de la découpe.
+    half = c.base_size / 2
+    along = u.polar_point(1, u.travel_margin)
+    # Chaque centre est à `r` des 2 bords qui se rejoignent, dans la matière : sur la
+    # bissectrice des 2 bords, à `r / sin(angle / 2)` du coin. Les bords sont : à gauche, le
+    # chanfrein et le bout du rabat, vertical ; au milieu, le chanfrein et le bord de la
+    # découpe ; à droite, le bord de la découpe et le bord droit, vertical.
     corners = [
         ((x1, z1), (root, root), (0, -1)),
         ((x2, z2), (-root, -root), (1, -u.cut_slope)),
+        ((half, u.cut_height(half)), (-along[0], -along[1]), (0, -1)),
     ]
     centers = []
     for (x, z), first, direction in corners:
         norm = hypot(*direction)
         second = direction[0] / norm, direction[1] / norm
         bisector = first[0] + second[0], first[1] + second[1]
-        half = acos(first[0] * second[0] + first[1] * second[1]) / 2
-        reach = c.fillet / sin(half) / hypot(*bisector)
+        angle = acos(first[0] * second[0] + first[1] * second[1]) / 2
+        reach = c.fillet / sin(angle) / hypot(*bisector)
         centers.append((x + reach * bisector[0], z + reach * bisector[1]))
     return centers
 
 
+def strip_arcs(body: Solid) -> list[Edge]:
+    """Retourne les mini arrondis du bord de l'échancrure du tenon de droite."""
+    (strip,) = strips()
+    reach = u.notch_half(strip.width) + c.light_fillet * 2
+    return [
+        e
+        for e in body.edges()
+        if e.geom_type == GeomType.CIRCLE
+        and pytest.approx(wrap_outer_y(), abs=TOLERANCE) == e.center().Y
+        and pytest.approx(c.light_fillet, abs=TOLERANCE) == e.radius
+        and hypot(e.arc_center.X - strip.center[0], e.arc_center.Z - strip.center[1])
+        < reach + abs(strip.depth) + c.light_fillet
+    ]
+
+
+def test_strip_notch_mouth_is_rounded(body: Solid) -> None:
+    """Les 2 coins du rabat qui bordent l'entrée de l'échancrure du tenon sont arrondis."""
+    assert len(strip_arcs(body)) == 2  # noqa: PLR2004
+
+
 def wrap_arcs(body: Solid) -> list[Edge]:
-    """Retourne les arcs d'arrondi, grands ou mini, du rabat, sans le trou du rivet."""
+    """Retourne les arcs d'arrondi du rabat, sans le rivet ni l'échancrure du tenon."""
+    notch = strip_arcs(body)
     return [
         e
         for e in body.edges()
@@ -223,14 +237,13 @@ def wrap_arcs(body: Solid) -> list[Edge]:
         )
         # Le trou du rivet, au centre, peut avoir le même rayon que les angles
         and hypot(e.arc_center.X, e.arc_center.Z) > c.rivet_diam
+        and e not in notch
     ]
 
 
 def test_wrap_has_six_rounded_corners(body: Solid) -> None:
-    """Les coins du tenon, le chanfrein et les 2 côtés du disque, en mini, sont arrondis."""
+    """Le coin haut droit, le chanfrein, le coin rentrant et le disque sont arrondis."""
     centers = sorted((e.arc_center.X, e.arc_center.Z) for e in wrap_arcs(body))
-    # Le coin bas est celui du prolongement du tenon, qui descend à la verticale
-    low = wrap_tab_hinge()[1][0] + c.fillet, -c.base_size / 2 + c.fillet
     # Le coin rentrant est au bord gauche du rabat, au-dessus du tenon
     left = c.base_size / 2 - c.base_wrap_length
     inner = left - c.fillet, wrap_tab_hinge()[0][1] + c.fillet
@@ -241,7 +254,7 @@ def test_wrap_has_six_rounded_corners(body: Solid) -> None:
         u.polar_point(u.disc_radius + small, angle)
         for angle in (u.travel_margin + gap, 180 - u.travel_margin - gap)
     ]
-    expected = sorted([low, inner, *disc, *chamfer_fillet_centers()])
+    expected = sorted([inner, *disc, *corner_fillet_centers()])
     assert len(centers) == len(expected)
     for center, target in zip(centers, expected, strict=True):
         assert center == pytest.approx(target, abs=TOLERANCE)
@@ -341,15 +354,12 @@ def test_wrap_lines_lie_on_both_faces_of_the_wrap(body: Solid) -> None:
     assert len(lines.wires()) == 4  # noqa: PLR2004 - 2 fentes, 2 faces
     for wire in lines.wires():
         assert all(v.distance_to(body) < TOLERANCE for v in wire.vertices())
-    # Ce sont des traits de découpe noirs
-    assert lines.label == "Trait de découpe"
+    # Ce sont des traits de découpe, à leur style
+    assert lines.label == c.cut_line[0]
     assert lines.color is not None
-    assert tuple(lines.color)[:3] == (0, 0, 0)
+    assert tuple(lines.color) == tuple(Color(*c.cut_line[1]))
     ys = {round(v.Y, 3) for v in lines.vertices()}
-    assert ys == {
-        round(-u.wrap_offset, 3),
-        round(-(u.wrap_offset + c.cardboard_thickness), 3),
-    }
+    assert ys == {0, round(c.cardboard_thickness, 3)}
 
 
 def test_wrap_vertical_slits_are_a_single_open_line() -> None:
@@ -377,75 +387,6 @@ def test_wrap_inner_corner_above_the_tab_is_rounded(body: Solid) -> None:
     ends = sorted(((v.X, v.Z) for v in arcs[0].vertices()), key=lambda p: p[1])
     assert ends[1] == pytest.approx((left, top + c.fillet), abs=TOLERANCE)
     assert ends[0] == pytest.approx((left - c.fillet, top), abs=TOLERANCE)
-
-
-def test_panel_corner_right_of_the_disc_is_rounded(body: Solid) -> None:
-    """Le coin à droite du disque, entre son arc et le bord de la découpe, est arrondi."""
-    inner = u.slot_radii[1]
-    gap = degrees(asin(c.fillet / (inner + c.fillet)))
-    expected = u.polar_point(inner + c.fillet, u.travel_margin + gap)
-    arcs = [
-        e
-        for e in body.edges()
-        if e.geom_type == GeomType.CIRCLE
-        and pytest.approx(c.fillet, abs=TOLERANCE) == e.radius
-        and abs(e.center().Y - c.cardboard_thickness / 2) < c.cardboard_thickness
-        and pytest.approx(expected, abs=TOLERANCE) == (e.arc_center.X, e.arc_center.Z)
-    ]
-    assert arcs
-
-
-def test_window_start_corner_is_rounded(body: Solid) -> None:
-    """Le coin entre l'arc intérieur de la fenêtre et le bord de la découpe est arrondi."""
-    inner = view_radii()[1]
-    # Le centre est à `fillet` du bord, qui part du rivet à `rest_angle`, et à
-    # `rayon - fillet` du rivet
-    gap = degrees(asin(c.fillet / (inner - c.fillet)))
-    expected = u.polar_point(inner - c.fillet, u.rest_angle + gap)
-    arcs = [
-        e
-        for e in body.edges()
-        if e.geom_type == GeomType.CIRCLE
-        and pytest.approx(c.fillet, abs=TOLERANCE) == e.radius
-        and abs(e.center().Y - c.cardboard_thickness / 2) < c.cardboard_thickness
-        and pytest.approx(expected, abs=TOLERANCE) == (e.arc_center.X, e.arc_center.Z)
-    ]
-    assert arcs
-
-
-def test_wrap_unfolds_to_its_angle(open_wrap: Solid) -> None:
-    """Déplié à 0°, la tranche et le rabat prolongent à plat le panneau arrière."""
-    box = open_wrap.bounding_box()
-    # Les deux plis sont dépliés : le rabat part vers la droite, à plat
-    reach = c.base_size / 2 + wrap_wall_length() + c.base_wrap_length
-    # Le tenon prolonge le bout du rabat, jusqu'à sa charnière
-    reach += c.base_size / 2 - c.base_wrap_length - min(x for x, _ in wrap_tab_hinge())
-    # À 0,1 mm près, car le pli ne peut pas être nul (0,01°), ce qui dévie le bout du
-    # rabat. Le tenon, plié à la charnière, dépasse encore d'au plus son pli.
-    assert reach - 0.1 <= box.max.X <= reach + c.bend_radius + c.cardboard_thickness
-    # Seul le pli du tenon dépasse devant le panneau avant, de l'épaisseur du pli
-    fold = c.bend_radius + c.cardboard_thickness
-    assert -fold - 0.1 <= box.min.Y <= u.wrap_offset + 0.1
-    # Le trou du rivet suit le rabat : il est dans son plan, au bout de la tranche
-    center = c.base_size + wrap_wall_length()
-    holes = [
-        e
-        for e in open_wrap.edges()
-        if e.geom_type == GeomType.CIRCLE
-        and c.rivet_diam / 2 == pytest.approx(e.radius)
-        and abs(e.arc_center.X - center) < TOLERANCE
-        and abs(e.arc_center.Z) < TOLERANCE
-    ]
-    assert len(holes) == 2  # noqa: PLR2004
-    assert pytest.approx(center, abs=0.1) == holes[0].arc_center.X
-    # La fente circulaire aussi : 2 bouts arrondis, sur chacune des 2 faces
-    slot_ends = [
-        e
-        for e in open_wrap.edges()
-        if e.geom_type == GeomType.CIRCLE
-        and c.base_wrap_slot_width / 2 == pytest.approx(e.radius)
-    ]
-    assert len(slot_ends) == 4  # noqa: PLR2004
 
 
 def support_area() -> float:
@@ -489,23 +430,27 @@ def test_support_angle_is_configurable(
     assert pytest.approx(support_area(), abs=0.1) == walls[0].area
 
 
-def test_view_edge_leaves_the_window_at_45_degrees_to_the_left_side(body: Solid) -> None:
-    """Du point bas de la fenêtre, le bord part à 45° vers la gauche, jusqu'au côté."""
-    x, z = window_bottom()
+def test_tab_hinge_is_at_45_degrees_to_the_left_side(body: Solid) -> None:
+    """Le bord du rabat où se plie le tenon gauche va à 45°, vers la gauche."""
+    (x1, z1), (x2, z2) = wrap_tab_hinge()
     edges = [
         e
         for e in body.edges()
         if e.geom_type == GeomType.LINE
-        and hypot(e.position_at(0).X - x, e.position_at(0).Z - z) < TOLERANCE
+        and pytest.approx(wrap_outer_y(), abs=TOLERANCE) == e.center().Y
+        and hypot(e.center().X - (x1 + x2) / 2, e.center().Z - (z1 + z2) / 2) < TOLERANCE
     ]
-    assert edges, "bord à 45° introuvable au point bas de la fenêtre"
-    edge = edges[0]
-    direction = edge.position_at(1) - edge.position_at(0)
-    assert degrees(atan2(direction.Z, direction.X)) == pytest.approx(-135, abs=0.01)
+    assert edges, "charnière du tenon introuvable"
+    assert edges[0].length == pytest.approx(c.base_left_strip_width, abs=TOLERANCE)
+    direction = edges[0].position_at(1) - edges[0].position_at(0)
+    assert abs(degrees(atan2(direction.Z, direction.X))) % 180 == pytest.approx(
+        45,
+        abs=0.01,
+    )
 
 
-def test_wrap_cut_goes_down_vertically_from_the_tab_to_the_bottom(body: Solid) -> None:
-    """Sous le tenon, le bord du rabat descend à la verticale jusqu'à l'arrondi du bas."""
+def test_wrap_edge_goes_down_vertically_from_the_tab_to_the_bottom(body: Solid) -> None:
+    """Sous le tenon, le bord du rabat descend à la verticale jusqu'au pli du bas."""
     x = wrap_tab_hinge()[1][0]
     verticals = [
         e
@@ -514,31 +459,13 @@ def test_wrap_cut_goes_down_vertically_from_the_tab_to_the_bottom(body: Solid) -
         and pytest.approx(wrap_outer_y(), abs=TOLERANCE) == e.center().Y
         and abs(e.position_at(0).X - x) < TOLERANCE
         and abs(e.position_at(1).X - x) < TOLERANCE
-        and min(e.position_at(0).Z, e.position_at(1).Z)
-        == pytest.approx(-c.base_size / 2 + c.fillet)
+        and min(e.position_at(0).Z, e.position_at(1).Z) == pytest.approx(-c.base_size / 2)
     ]
     assert verticals, "bord vertical du rabat introuvable jusqu'au bas du présentoir"
 
 
-def test_cut_has_a_slot_for_the_wrap_tab(body: Solid) -> None:
-    """Le bord à 45° a une fente, aussi large que le tenon, profonde d'un carton."""
-    (x1, z1), _ = wrap_tab_edge()
-    nx, nz = wrap_tab_out()
-    depth = c.cardboard_thickness
-    # Le fond de la fente est à l'épaisseur du carton derrière le bord, de la largeur de
-    # le tenon
-    bottoms = [
-        e
-        for e in body.edges()
-        if e.geom_type == GeomType.LINE
-        and abs(e.length - c.base_left_strip_width) < TOLERANCE
-        and abs((e.center().X - x1) * nx + (e.center().Z - z1) * nz + depth) < TOLERANCE
-    ]
-    assert bottoms, "fond de la fente introuvable"
-
-
 def test_base_has_a_single_strip() -> None:
-    """Le présentoir n'a que le tenon de droite, qui épouse la fin de course des cadrans."""
+    """Le tenon de droite épouse la fin de course des cadrans : l'autre est à 45°."""
     (strip,) = strips()
     assert strip.angle == pytest.approx(u.travel_margin)
     assert strip.width == c.base_right_strip_width
@@ -552,7 +479,7 @@ def test_base_has_a_single_strip() -> None:
 
 
 def test_wrap_tab_follows_the_cut_and_reaches_the_back_panel(body: Solid) -> None:
-    """Un tenon du rabat longe la découpe à 45° et traverse le panneau arrière."""
+    """Le tenon gauche longe le bord à 45° du rabat et traverse le panneau arrière."""
     (x1, z1), (x2, z2) = wrap_tab_hinge()
     assert hypot(x2 - x1, z2 - z1) == pytest.approx(c.base_left_strip_width)
     middle = Vector((x1 + x2) / 2, 0, (z1 + z2) / 2)
@@ -570,26 +497,43 @@ def test_wrap_tab_follows_the_cut_and_reaches_the_back_panel(body: Solid) -> Non
     # Le mur va du rabat jusqu'à la face arrière du panneau arrière
     back_face = u.base_back
     assert max(f.bounding_box().max.Y for f in walls) == pytest.approx(back_face)
-    assert min(f.bounding_box().min.Y for f in walls) < 0
+    assert min(f.bounding_box().min.Y for f in walls) == pytest.approx(0, abs=TOLERANCE)
 
 
-def test_edge_text_gathers_the_project_values_and_the_date() -> None:
-    """Le texte de la tranche suit le format : nom, version, date, description, adresse."""
+def test_back_text_gathers_the_project_values_and_the_date() -> None:
+    """Le texte du dos suit le format : nom, version, date, description, adresse."""
     version = u.project_info().version
     expected = f"Kijuma v{version} (01/12/26) - Kit de jugement majoritaire - "
-    assert edge_text(date(2026, 12, 1)) == expected + "codeberg.org/lipwig/kijuma"
+    assert back_text(date(2026, 12, 1)) == expected + "codeberg.org/lipwig/kijuma"
 
 
-def test_edge_engraving_is_on_the_outer_face_of_the_edge() -> None:
-    """Le texte est en relief sur la face extérieure de la tranche, et tient dessus."""
-    part = base()
-    face = part.faces().filter_by(Plane.YZ).sort_by(Axis.X)[-1]
-    wall = face.bounding_box()
-    box = edge_engraving(part).bounding_box()
-    assert abs(box.min.X - wall.max.X) < TOLERANCE
-    assert box.max.X > wall.max.X
-    # La tranche est large de l'épaisseur du présentoir, et longue de sa demi-hauteur
-    assert wall.min.Y - TOLERANCE <= box.min.Y
-    assert box.max.Y <= wall.max.Y + TOLERANCE
-    assert wall.min.Z - TOLERANCE <= box.min.Z
-    assert box.max.Z <= wall.max.Z + TOLERANCE
+def test_back_engraving_is_on_the_back_of_the_back_panel() -> None:
+    """Le texte est gravé sur le dos du panneau arrière, centré et dans sa largeur."""
+    box = back_engraving().bounding_box()
+    half = c.base_size / 2
+    assert pytest.approx(u.base_back, abs=TOLERANCE) == box.min.Y
+    assert pytest.approx(u.base_back, abs=TOLERANCE) == box.max.Y
+    assert -half < box.min.X
+    assert half > box.max.X
+    assert pytest.approx(0, abs=TOLERANCE) == (box.min.X + box.max.X) / 2
+    # Il est lu depuis l'arrière, à la hauteur voulue au-dessus du bas
+    middle = (box.min.Z + box.max.Z) / 2
+    assert middle == pytest.approx(
+        -half + c.base_back_text_height,
+        abs=c.base_back_text_size,
+    )
+    assert -half < box.min.Z
+
+
+def test_back_text_reads_from_behind_and_marks_are_mirrored() -> None:
+    """Dans la tôle, le texte du dos est retourné : l'axe x de la tôle va vers la gauche."""
+    strokes, marks = back_strokes(), back_marks()
+    assert len(strokes) == len(marks)
+    box, flipped = Compound(strokes).bounding_box(), Compound(marks).bounding_box()
+    assert pytest.approx(box.size.X, abs=TOLERANCE) == flipped.size.X
+    # Le premier trait, à gauche du texte lu, est à droite de la tôle
+    first = strokes[0].bounding_box()
+    assert (
+        pytest.approx(-first.center().X, abs=TOLERANCE)
+        == marks[0].bounding_box().center().X
+    )

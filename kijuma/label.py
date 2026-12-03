@@ -4,7 +4,6 @@ from build123d import *
 
 from . import config as c
 from . import utils as u
-from .base import wrap_fold
 from .text import text_strokes
 
 
@@ -33,20 +32,10 @@ def label_location() -> Location:
     """
     Retourne la place du libellé sur l'assemblage.
 
-    Il est plaqué contre la face avant du rabat replié, et centré sur le rivet en
-    largeur, entre les fentes verticales, et sur elles en hauteur.
-    Il suit le rabat quand celui-ci est ouvert.
+    Il est plaqué contre la face avant du rabat, qui est à y = 0, et centré sur le rivet
+    en largeur, entre les fentes verticales, et sur elles en hauteur.
     """
-    # La jauge est ailleurs sur le rabat : le libellé n'a rien entre lui et le rabat
-    wrap_front = u.wrap_offset + c.cardboard_thickness
-    folded = Location(
-        (
-            0,
-            -wrap_front,
-            -c.base_size / 2 + c.base_wrap_slot_v_height,
-        ),
-    )
-    return wrap_fold() * folded
+    return Location((0, 0, -c.base_size / 2 + c.base_wrap_slot_v_height))
 
 
 def proposal() -> Compound:
