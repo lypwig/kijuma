@@ -9,6 +9,7 @@ import threading
 import time
 import webbrowser
 from collections.abc import Sequence
+from importlib.metadata import version
 
 VIEWER_HOST = "127.0.0.1"
 VIEWER_PORT = 3939  # port par défaut d'OCP Viewer
@@ -111,6 +112,11 @@ def show(port: int = VIEWER_PORT) -> None:
 def main(argv: Sequence[str] | None = None) -> None:
     """Point d'entrée : `kijuma show` ou `kijuma export [options]`."""
     parser = argparse.ArgumentParser(prog="kijuma", description=__doc__)
+    parser.add_argument(
+        "--version",
+        action="version",
+        version=f"%(prog)s {version('kijuma')}",
+    )
     commands = parser.add_subparsers(dest="command", required=True)
     show_parser = commands.add_parser(
         "show",

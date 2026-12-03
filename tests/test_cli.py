@@ -6,6 +6,7 @@ import sys
 import threading
 from collections.abc import Generator
 from contextlib import closing, contextmanager
+from importlib.metadata import version
 
 import pytest
 
@@ -187,3 +188,13 @@ def test_show_rejects_unknown_arguments() -> None:
     """Des arguments en trop pour `show` sont refusés."""
     with pytest.raises(SystemExit):
         cli.main(["show", "--inconnu"])
+
+
+def test_version_option_prints_the_package_version(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """`kijuma --version` affiche la version du paquet, puis s'arrête sans erreur."""
+    with pytest.raises(SystemExit) as stop:
+        cli.main(["--version"])
+    assert stop.value.code == 0
+    assert capsys.readouterr().out.strip() == f"kijuma {version('kijuma')}"
