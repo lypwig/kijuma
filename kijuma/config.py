@@ -18,7 +18,6 @@ animated_page_angle = 90  # course des feuillets du livret
 
 # --- Plis ---
 base_wrap_angle = 180  # angle total des 2 plis du rabat
-base_cover_angle = 180  # angle du pli du battant
 base_support_angle = 180  # angle du pli de la jambe
 
 # --- Scrutin ---
@@ -110,12 +109,10 @@ base_support_height = 50  # largeur de la jambe, entre ses bords haut et bas
 base_support_length = 150  # longueur horizontale de la jambe, depuis le panneau arrière
 base_support_tilt = 20  # inclinaison de la jambe
 
-# --- Battant (replié sur la face avant, côté droit) ---
-base_cover_disc_diam = 71  # diamètre du disque du battant, autour du rivet
 dial_travel = 160  # course des cadrans en °, centrée vers le haut
 teeth_count = 120  # nombre de crans sur la course des cadrans (jauge et angles des cadrans)
 
-# --- Rabat (contourne la tranche droite, recouvre le battant) ---
+# --- Rabat (contourne la tranche droite, recouvre la face avant) ---
 base_wrap_length = 180  # longueur du rabat replié sur la face avant, après la tranche
 base_wrap_chamfer = 18  # côté du chanfrein à 45° du coin haut gauche du rabat
 base_wrap_slot_width = 2  # largeur des fentes verticales et circulaires (arrondis exclus)
@@ -169,7 +166,7 @@ card_notch_width = 10  # largeur de l'encoche en bas de la jauge
 
 rivet_diam = 5  # diamètre de la tige du rivet, et des trous qui la reçoivent
 rivet_head = 8, 1  # diamètre et épaisseur de la tête du rivet
-rivet_length = 10  # espace entre les 2 têtes du rivet
+rivet_length = 8  # espace entre les 2 têtes du rivet
 
 # === Platine de test (pour vérifier les paramètres de découpe) ===
 

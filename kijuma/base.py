@@ -36,14 +36,11 @@ def fillet_near(sheet: BuildSheet, point: Vector, radius: float) -> None:
 
 
 def front_cutter() -> Sketch:
-    """Construit l'esquisse à retirer du panneau avant : moitié haute, bande et disque."""
+    """Construit l'esquisse à retirer du panneau avant : moitié haute et disque."""
     with BuildSketch() as sketch:
         align = (Align.CENTER, Align.MIN)
         Rectangle(c.base_size, c.base_size / 2, align=align)
 
-        # Bande du bord droit, pour enfoncer le pli du battant dans le présentoir
-        with Locations((c.base_size / 2 - u.cover_inset / 2 + 0.5, 0)):
-            Rectangle(u.cover_inset + 1, c.base_size + 2)
         Circle(u.disc_radius, mode=Mode.SUBTRACT, align=None)
         with BuildSketch(Rotation(90, 0, 0)):
             Circle(u.disc_radius, u.base_slot_angle, align=None)
@@ -166,23 +163,10 @@ def fold_support(sheet: BuildSheet) -> None:
     trim_support(sheet)
 
 
-def cover_angle() -> float:
-    """Retourne l'angle du pli du battant en degrés, jamais nul (0° est refusé)."""
-    return max(c.base_cover_angle, MIN_BEND_ANGLE)
-
-
 def rotation(axis: tuple[float, float], angle: float) -> Location:
     """Retourne la rotation de `angle` degrés autour de l'axe vertical par `axis`."""
     x, y = axis
     return Location((x, y, 0)) * Rotation(0, 0, angle) * Location((-x, -y, 0))
-
-
-def cover_fold() -> Location:
-    """Retourne le déplacement qui fait pivoter le battant, de replié à 180° à son angle."""
-    # Le pli est vertical, à l'angle du bord droit du panneau avant, enfoncé dans le
-    # présentoir : son centre est à `bend_radius` devant la face avant (y = 0)
-    axis = c.base_size / 2 - u.cover_inset, -c.bend_radius
-    return rotation(axis, 180 - cover_angle())
 
 
 def bottom_gaps(edge: Edge, height: float) -> tuple[float, float]:
@@ -195,16 +179,6 @@ def bottom_gaps(edge: Edge, height: float) -> tuple[float, float]:
     return (gap_high, gap_low) if flipped else (gap_low, gap_high)
 
 
-def fold_cover(sheet: BuildSheet) -> None:
-    """Plie le bord droit du panneau avant, vu de face, vers l'avant, à son angle."""
-    target = c.base_size / 2 - u.cover_inset, 0, 0
-    edge = sheet.rims().filter_by(Axis.Y).sort_by_distance(target)[0]
-    gaps = bottom_gaps(edge, c.base_size / 2)
-
-    # La longueur est mesurée depuis le bord du présentoir : le bout reste à la même place
-    flange(edge, c.base_size / 2 - u.cover_inset, cover_angle(), gaps=gaps)
-
-
 def wrap_bend_angle() -> float:
     """Retourne l'angle de chacun des 2 plis du rabat en degrés, jamais nul."""
     # Le paramètre est l'angle du rabat entier : 180° replié, 0° à plat. Un pli de 0° est
@@ -214,9 +188,9 @@ def wrap_bend_angle() -> float:
 
 def wrap_wall_length() -> float:
     """Retourne la longueur droite de la tranche du rabat, entre ses deux plis."""
-    # Replié, le rabat va de la face avant du panneau arrière jusqu'à devant le battant : il
-    # fait l'épaisseur du présentoir
-    return u.base_back + u.min_gap
+    # Replié, le rabat va de la face avant du panneau arrière jusqu'à devant le panneau
+    # avant : les centres de ses 2 plis sont à `rayon` des faces qu'il longe
+    return u.back_front - 2 * c.bend_radius + u.wrap_offset
 
 
 def wrap_wall_end() -> tuple[float, float]:
@@ -251,12 +225,12 @@ def wrap_fold() -> Location:
     """Retourne le déplacement du rabat, de replié à son angle de pli."""
     # Les deux plis sont verticaux. Le 2e pivote d'abord, autour de son centre, puis le
     # 1er emporte la tranche et le rabat autour de son propre centre.
-    thickness, radius, half = c.cardboard_thickness, c.bend_radius, c.base_size / 2
+    radius, half = c.bend_radius, c.base_size / 2
     delta = 90 - wrap_bend_angle()
     first = rotation((half, u.back_front - radius), delta)
 
-    # Replié, le 2e pli est contre l'extérieur du pli du battant, devant le rabat
-    second = rotation((half, -(radius + thickness + u.min_gap)), delta)
+    # Replié, le 2e pli tourne autour d'un centre à `rayon` derrière la face du rabat
+    second = rotation((half, radius - u.wrap_offset), delta)
     return first * second
 
 
@@ -325,8 +299,8 @@ def wrap_slot_vertical(side: int) -> Wire:
 
 def wrap_plane() -> Plane:
     """Retourne le plan moyen du rabat, dans le repère de la tôle."""
-    # Replié contre la face avant du battant, puis déplié
-    mid = Plane.XZ.offset(u.cover_offset + u.min_gap + c.cardboard_thickness / 2)
+    # Replié contre la face avant du panneau avant, puis déplié
+    mid = Plane.XZ.offset(u.wrap_offset + c.cardboard_thickness / 2)
     return u.to_sheet(Plane(wrap_fold() * mid.location))
 
 
@@ -378,35 +352,6 @@ def shape_wrap(sheet: BuildSheet) -> None:
         corner = local_point(mid, (side * u.disc_radius, 0))
         fillet_near(sheet, corner, c.light_fillet)
     u.sketch_on(sheet, mid, holes.sketch, Mode.SUBTRACT)
-
-
-def shape_cover(sheet: BuildSheet) -> None:
-    """Ajoute au battant le disque centré sur le rivet, percé du trou du rivet."""
-    radius = c.base_cover_disc_diam / 2
-
-    # Le plan moyen du battant, replié à `bend_radius * 2` de la face avant du panneau avant
-    # (y = 0), puis déplié
-    mid = Plane.XZ.offset(u.cover_offset - c.cardboard_thickness / 2)
-    mid = u.to_sheet(Plane(cover_fold() * mid.location))
-
-    # Le bord gauche du battant descend à 45° vers la droite, depuis le point le plus bas du
-    # disque : on retire ce qui dépasse la droite x + z = -rayon
-    reach = c.base_size
-    below = (0, -radius), (reach, -radius - reach), (0, -radius - reach)
-    with BuildSketch(mode=Mode.PRIVATE) as disc:
-        Circle(radius)
-    with BuildSketch(mode=Mode.PRIVATE) as slope:
-        Polygon(*below, align=None)
-    u.sketch_on(sheet, mid, disc.sketch)
-    u.sketch_on(sheet, mid, slope.sketch, Mode.SUBTRACT)
-
-    # Arrondi de l'angle entre la pente et le bas du battant ; l'arc du disque reste vif
-    corner = local_point(mid, (c.base_size / 2 - radius, -c.base_size / 2))
-    fillet_near(sheet, corner, c.fillet)
-
-    with BuildSketch(mode=Mode.PRIVATE) as hole:
-        Circle(c.rivet_diam / 2)
-    u.sketch_on(sheet, mid, hole.sketch, Mode.SUBTRACT)
 
 
 def wrap_tab_edge() -> tuple[tuple[float, float], tuple[float, float]]:
@@ -473,7 +418,7 @@ def fold_wrap_tab(sheet: BuildSheet) -> None:
     # l'arrière, et son bec traverse le panneau arrière comme celui des autres tenons
     middle = (first[0] + second[0]) / 2, (first[1] + second[1]) / 2
     edge = sheet.rims().sort_by_distance(local_point(mid, middle))[0]
-    length = u.base_back + u.cover_offset - radius - u.min_gap
+    length = u.base_back + u.wrap_offset - radius - 2 * u.min_gap
     flange(edge, length, -90)
 
     # Le mur du tenon est à `rayon + demi-épaisseur` de la charnière, côté vide
@@ -491,16 +436,14 @@ def fold_wrap_tab(sheet: BuildSheet) -> None:
 
 
 def fold_sides(sheet: BuildSheet) -> None:
-    """Plie les côtés du présentoir : jambe, battant avant et rabat de la tranche."""
+    """Plie les côtés du présentoir : jambe et rabat de la tranche."""
     # Les pliages d'abord : chercher les bords libres de la tôle coûte d'autant plus
     # cher qu'elle a d'arêtes
     fold_support(sheet)
-    fold_cover(sheet)
     fold_wrap(sheet)
     fold_wrap_tab(sheet)
     shape_wrap(sheet)
     chamfer_wrap(sheet)
-    shape_cover(sheet)
 
 
 def view_tip() -> Sketch:
@@ -557,15 +500,13 @@ def front_corners(vertices: ShapeList[Vertex]) -> list[Vertex]:
     min_pos, max_pos = -c.base_size / 2 + 1, c.base_size
     corners = vertices.filter_by_position(Axis.Y, min_pos, max_pos)
 
-    # Pas d'arrondi au bas de la fenêtre, ni au bout de la fente, ni en haut du pli du
-    # battant (milieu du bord droit), où le pli commence à angle vif. Le début de la fente
-    # à droite du disque est arrondi à part, par `round_disc_side`.
+    # Pas d'arrondi au bas de la fenêtre, ni au bout de la fente. Le début de la fente à
+    # droite du disque est arrondi à part, par `round_disc_side`.
     skipped = [
         p
         for angle in (u.base_slot_angle, 0)
         for p in u.polar_vertices(corners, angle, u.slot_radii)
     ]
-    skipped += u.point_vertices(corners, [(c.base_size / 2 - u.cover_inset, 0)])
     return [p for p in corners if p not in skipped]
 
 

@@ -1,4 +1,4 @@
-"""Vérifie la forme du présentoir : jambe, battant, rabat, tenons et dents."""
+"""Vérifie la forme du présentoir : jambe, rabat, tenons et dents."""
 
 import math
 from datetime import date
@@ -49,15 +49,6 @@ def outline() -> list[Edge]:
     ]
     assert len(faces) == 1, "face extérieure de la jambe introuvable"
     return list(faces[0].edges())
-
-
-@pytest.fixture(scope="module")
-def open_cover() -> Solid:
-    """Retourne le corps du présentoir, avec le battant déplié à 90° du panneau avant."""
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(c, "base_cover_angle", 90)
-        patch.setattr(c, "base_wrap_angle", 0)  # replié, le rabat traverserait le battant
-        return max(base().solids(), key=lambda s: s.volume)
 
 
 @pytest.fixture(scope="module")
@@ -135,66 +126,14 @@ def test_support_length(outline: list[Edge]) -> None:
     )
 
 
-def test_cover_is_folded_over_front_face(body: Solid) -> None:
-    """Le battant recouvre la face avant, du bas du panneau et jusqu'au disque du rivet."""
-    outer_y = -u.cover_offset  # face avant du battant
-    covers = [
-        f
-        for f in body.faces()
-        if f.geom_type == GeomType.PLANE
-        and f.normal_at().Y < -FLAT_NORMAL
-        and pytest.approx(outer_y, abs=TOLERANCE) == f.center().Y
-    ]
-    assert len(covers) == 1, "face extérieure du battant introuvable"
-    box = covers[0].bounding_box()
-    disc = c.base_cover_disc_diam / 2
-    # Le pli du battant est enfoncé dans le présentoir, pour laisser passer le rabat
-    assert pytest.approx(c.base_size / 2 - u.cover_inset, abs=TOLERANCE) == box.max.X
-    assert pytest.approx(-c.base_size / 2, abs=TOLERANCE) == box.min.Z
-    # Le disque déborde du battant, à gauche et en haut, autour du rivet à l'origine
-    assert pytest.approx(-disc, abs=TOLERANCE) == box.min.X
-    assert pytest.approx(disc, abs=TOLERANCE) == box.max.Z
-
-
-def test_cover_has_rivet_hole(body: Solid) -> None:
-    """Le battant est percé d'un trou du diamètre du rivet, centré sur l'origine."""
-    holes = [
-        e
-        for e in body.edges()
-        if e.geom_type == GeomType.CIRCLE
-        and pytest.approx(c.rivet_diam / 2, abs=TOLERANCE) == e.radius
-        and pytest.approx(0, abs=TOLERANCE) == e.arc_center.X
-        and e.arc_center.Y < 0
-    ]
-    assert holes, "trou du rivet introuvable dans le battant"
-
-
-def test_cover_unfolds_to_its_angle(open_cover: Solid) -> None:
-    """Déplié à 90°, le battant part vers l'avant, avec son disque et son trou du rivet."""
-    # Le rivet est à la distance `base_size / 2` du pli, moins son enfoncement, le centre
-    # du pli est à `bend_radius` devant la face avant, et le disque déborde du rivet de
-    # son rayon
-    rivet_y = -(c.bend_radius + c.base_size / 2 - u.cover_inset)
-    disc = c.base_cover_disc_diam / 2
-    assert pytest.approx(rivet_y - disc, abs=TOLERANCE) == open_cover.bounding_box().min.Y
-    holes = [
-        e
-        for e in open_cover.edges()
-        if e.geom_type == GeomType.CIRCLE
-        and pytest.approx(c.rivet_diam / 2, abs=TOLERANCE) == e.radius
-        and pytest.approx(rivet_y, abs=TOLERANCE) == e.arc_center.Y
-    ]
-    assert len(holes) == 2  # noqa: PLR2004
-
-
 def wrap_outer_y() -> float:
-    """Retourne l'ordonnée de la face avant du rabat, replié devant le battant."""
-    # Le rabat est contre la face avant du battant, à un jeu symbolique près
-    return -(u.cover_offset + u.min_gap + c.cardboard_thickness)
+    """Retourne l'ordonnée de la face avant du rabat, replié devant le panneau avant."""
+    # Le rabat est contre la face avant du panneau avant, à un jeu symbolique près
+    return -(u.wrap_offset + c.cardboard_thickness)
 
 
-def test_wrap_is_folded_over_cover(body: Solid) -> None:
-    """Le rabat contourne la tranche et recouvre le battant, du bas à mi-hauteur."""
+def test_wrap_is_folded_over_front_face(body: Solid) -> None:
+    """Le rabat contourne la tranche et recouvre le panneau avant, du bas à mi-hauteur."""
     wraps = [
         f
         for f in body.faces()
@@ -449,16 +388,16 @@ def test_window_start_corner_is_rounded(body: Solid) -> None:
 def test_wrap_unfolds_to_its_angle(open_wrap: Solid) -> None:
     """Déplié à 0°, la tranche et le rabat prolongent à plat le panneau arrière."""
     box = open_wrap.bounding_box()
-    # Les deux plis sont dépliés : le rabat part vers la droite, sans rien devant le battant
+    # Les deux plis sont dépliés : le rabat part vers la droite, à plat
     reach = c.base_size / 2 + wrap_wall_length() + c.base_wrap_length
     # Le tenon prolonge le bout du rabat, jusqu'à sa charnière
     reach += c.base_size / 2 - c.base_wrap_length - min(x for x, _ in wrap_tab_hinge())
     # À 0,1 mm près, car le pli ne peut pas être nul (0,01°), ce qui dévie le bout du
     # rabat. Le tenon, plié à la charnière, dépasse encore d'au plus son pli.
     assert reach - 0.1 <= box.max.X <= reach + c.bend_radius + c.cardboard_thickness
-    # Seul le pli du tenon dépasse devant le battant, de l'épaisseur du pli
+    # Seul le pli du tenon dépasse devant le panneau avant, de l'épaisseur du pli
     fold = c.bend_radius + c.cardboard_thickness
-    assert -u.cover_offset - fold - 0.1 <= box.min.Y <= -u.cover_offset + 0.1
+    assert -fold - 0.1 <= box.min.Y <= u.wrap_offset + 0.1
     # Le trou du rivet suit le rabat : il est dans son plan, au bout de la tranche
     center = c.base_size + wrap_wall_length()
     holes = [
@@ -479,61 +418,6 @@ def test_wrap_unfolds_to_its_angle(open_wrap: Solid) -> None:
         and c.base_wrap_slot_width / 2 == pytest.approx(e.radius)
     ]
     assert len(slot_ends) == 12  # noqa: PLR2004
-
-
-def test_cover_left_side_goes_down_at_45_degrees(body: Solid) -> None:
-    """Depuis le point le plus bas du disque, le bord du battant descend à 45° à droite."""
-    outer_y = -u.cover_offset  # face avant du battant
-    # Arêtes obliques de la face avant du battant
-    slanted = [
-        e
-        for e in body.edges()
-        if e.geom_type == GeomType.LINE
-        and pytest.approx(outer_y, abs=TOLERANCE) == e.center().Y
-        and abs(e.end_point().X - e.start_point().X) > TOLERANCE
-        and abs(e.end_point().Z - e.start_point().Z) > TOLERANCE
-        and e.length > c.base_cover_disc_diam / 4  # hors des petits côtés
-        # Descendante vers la droite : le chanfrein du rabat, derrière, monte vers la droite
-        and (e.end_point().X - e.start_point().X) * (e.end_point().Z - e.start_point().Z)
-        < 0
-    ]
-    assert len(slanted) == 1
-    run = slanted[0].end_point().X - slanted[0].start_point().X
-    rise = slanted[0].end_point().Z - slanted[0].start_point().Z
-    assert pytest.approx(-1, abs=TOLERANCE) == rise / run
-    # La droite passe par le point le plus bas du disque, à la verticale du rivet
-    point = slanted[0].start_point()
-    assert pytest.approx(-c.base_cover_disc_diam / 2, abs=TOLERANCE) == point.X + point.Z
-
-
-def test_cover_has_one_rounded_corner(body: Solid) -> None:
-    """Seul l'angle entre la pente et le bas du battant est arrondi, au rayon des angles."""
-    outer_y = -u.cover_offset  # face avant du battant
-    # Le trou du rivet est exclu : son centre est sur l'axe, à l'origine. Le rabat, à un
-    # jeu symbolique de là, a les mêmes arcs à son bout : le jeu les distingue.
-    arcs = [
-        e
-        for e in body.edges()
-        if e.geom_type == GeomType.CIRCLE
-        and pytest.approx(outer_y, abs=u.min_gap / 2) == e.center().Y
-        and pytest.approx(c.fillet, abs=TOLERANCE) == e.radius
-        and c.fillet**2 < e.arc_center.X**2 + e.arc_center.Z**2
-    ]
-    assert len(arcs) == 1
-
-
-def test_front_panel_corner_above_fold_is_sharp(body: Solid) -> None:
-    """Le coin du panneau avant en haut du pli du battant n'est pas arrondi."""
-    half = c.base_size / 2
-    rounded = [
-        f
-        for f in body.faces()
-        if f.geom_type == GeomType.CYLINDER
-        and half - c.fillet <= f.center().X <= half
-        and -c.fillet <= f.center().Z <= 0
-        and 0 <= f.center().Y <= c.cardboard_thickness
-    ]
-    assert not rounded
 
 
 def support_area() -> float:

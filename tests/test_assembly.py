@@ -20,10 +20,10 @@ from kijuma.rivet import rivet
 # et le bord du disque, contre l'arrondi du disque du présentoir (0,02 mm³).
 VOLUME_TOLERANCE = 0.1  # mm³
 
-# Épaisseur empilée entre les 2 têtes du rivet : jauge, rabat, battant, panneaux, cadrans et
+# Épaisseur empilée entre les 2 têtes du rivet : jauge, rabat, panneaux, cadrans et
 # plis. Le rivet standard, plus court, serre l'empilement : sa tête arrière mord dans le
 # carton de la différence, ce qui est voulu et n'est pas compté comme un recouvrement.
-STACK = (4 + len(c.dials)) * c.cardboard_thickness + 2 * c.bend_radius + c.paper_thickness
+STACK = (3 + len(c.dials)) * c.cardboard_thickness + c.paper_thickness
 
 
 def head_squeeze() -> float:

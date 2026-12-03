@@ -38,7 +38,7 @@ def label_location() -> Location:
     Il suit le rabat quand celui-ci est ouvert.
     """
     # La jauge est ailleurs sur le rabat : le libellé n'a rien entre lui et le rabat
-    wrap_front = u.cover_offset + u.min_gap + c.cardboard_thickness
+    wrap_front = u.wrap_offset + c.cardboard_thickness
     folded = Location(
         (
             0,

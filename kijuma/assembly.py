@@ -27,7 +27,7 @@ def merit_profile() -> Compound:
     for i, (_, color) in enumerate(c.dials):
         dial_part = u.painted(dial(dial_angle(i)), (c.cardboard[0], color))
 
-        # Rivet : pivot du cadran, sous la tête : jauge, rabat, battant, panneau, cadrans
+        # Rivet : pivot du cadran, sous la tête : jauge, rabat, panneau, cadrans
         depth = u.rivet_seat + (i + 1) * c.cardboard_thickness
         axis = Axis((0, 0, -depth), (0, 0, 1))
         RevoluteJoint(f"pivot {i + 1}", screw_part, axis=axis)

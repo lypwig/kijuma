@@ -238,7 +238,7 @@ def card_location() -> Location:
     centré sur le rivet : son arc épouse ainsi celui du disque des cadrans. Elle suit le
     rabat quand celui-ci est ouvert.
     """
-    wrap_front = u.cover_offset + u.min_gap + c.cardboard_thickness
+    wrap_front = u.wrap_offset + c.cardboard_thickness
     folded = Location((0, -wrap_front, 0))
     return wrap_fold() * folded
 

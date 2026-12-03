@@ -40,9 +40,6 @@ base_back = (len(c.dials) + 2) * c.cardboard_thickness
 # Face avant du panneau arrière, où viennent en butée le rabat et les tenons
 back_front = base_back - c.cardboard_thickness
 
-# Distance de la face avant du battant à celle du panneau avant, une fois le battant replié
-cover_offset = 2 * c.bend_radius + c.cardboard_thickness
-
 # La course des cadrans est centrée vers le haut : elle laisse la même marge, à gauche et à
 # droite, sur les 180° du demi-cercle
 travel_margin = (180 - c.dial_travel) / 2  # marge de chaque côté de la course, en °
@@ -50,17 +47,16 @@ rest_angle = 180 - travel_margin  # angle du 0 de la jauge et de repos des cadra
 notch_step = c.dial_travel / c.teeth_count  # pas angulaire des crans, en °
 
 # Jeu symbolique entre deux faces de tôle qui ne doivent pas se toucher, comme le rabat et
-# le battant : un contact exact, ou un bord dans le plan d'une autre face, fait échouer
-# l'épaississement de la tôle
+# le panneau avant : un contact exact, ou un bord dans le plan d'une autre face, fait
+# échouer l'épaississement de la tôle
 min_gap = 0.001
 
-# Enfoncement du pli du battant dans le présentoir, pour que le rabat passe à l'extérieur du
-# pli tout en gardant le même rayon de pliage que les autres plis
-cover_inset = c.cardboard_thickness + min_gap
+# Distance de la face avant du panneau avant à la face arrière du rabat, une fois replié
+wrap_offset = min_gap
 
 # Distance de la face avant du panneau avant à celle de la jauge, où la tête du rivet se
 # pose (le jeu symbolique du rabat est ignoré : la tête mord de 0,001 mm dans la jauge)
-rivet_seat = cover_offset + c.cardboard_thickness + c.paper_thickness
+rivet_seat = c.cardboard_thickness + c.paper_thickness
 
 
 def notch_half(strip_width: float) -> float:
@@ -111,7 +107,17 @@ def sketch_on(sheet: BuildSheet, mid: Plane, sketch: Shape, mode: Mode = Mode.AD
     near = [
         f for f in faces if abs(f.normal_at().dot(mid.origin - f.center())) < FLAT_REACH
     ]
-    face = min(near, key=lambda f: f.distance_to(center))
+
+    # Une face d'une autre tôle peut n'être qu'à un jeu symbolique de celles de la tôle
+    # esquissée (le panneau avant, sous le rabat) : celles qui sont exactement à une
+    # demi-épaisseur du plan moyen passent avant
+    def rank(face: Face) -> tuple[int, float]:
+        offset = abs(face.normal_at().dot(mid.origin - face.center()))
+        return round(abs(offset - c.cardboard_thickness / 2) / min_gap), face.distance_to(
+            center,
+        )
+
+    face = min(near, key=rank)
     normal = face.normal_at()
     origin = mid.origin - normal * normal.dot(mid.origin - face.center())
 
