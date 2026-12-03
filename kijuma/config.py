@@ -117,13 +117,10 @@ dial_travel = 160  # course des cadrans en °, centrée vers le haut
 
 # --- Rabat (le panneau avant, plié par le bas) ---
 base_wrap_length = 180  # largeur du rabat, depuis le bord droit du présentoir
-base_wrap_chamfer = 18  # côté du chanfrein à 45° du coin haut gauche du rabat
 base_wrap_slot_width = 2  # largeur de la fente circulaire (arrondis exclus)
 base_wrap_slot_spacing = 110  # écart entre les fentes verticales, simples traits de découpe
 base_wrap_slot_v_height = 50  # hauteur du centre des fentes verticales en partant du bas
-base_wrap_slot_v_tail = (
-    15  # longueur des traits horizontaux qui prolongent les fentes verticales
-)
+base_wrap_slot_v_tail = 15  # longueur des traits horizontaux prolongeant les fentes
 base_wrap_slot_arc_diam = 50  # diamètre de la fente circulaire
 base_wrap_slot_arc_angle = dial_travel + 20  # angle de la fente circulaire, centrée en haut
 
@@ -134,7 +131,7 @@ dial_disc_diam = 85  # diamètre du disque central
 dial_diam = base_size - 5  # diamètre extérieur du cadran
 
 # --- Onglets ---
-dial_tab_step = 13  # espace entre onglets en périphérie du cadran
+dial_tab_step = 15  # espace entre onglets en périphérie du cadran
 dial_tab_height = 5  # largeur des onglets des cadrans
 dial_smiley_size = 5  # taille des smileys gravés sur les onglets
 dial_notch_size = 0.25  # jeu horizontal de l'échancrure du panneau, autour du tenon

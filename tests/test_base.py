@@ -17,7 +17,8 @@ from kijuma.base import (
     base,
     strips,
     top_arc_radius,
-    wrap_chamfer,
+    wrap_arc_end,
+    wrap_arc_start,
     wrap_lines,
     wrap_slits,
     wrap_tab_hinge,
@@ -181,29 +182,29 @@ def test_wrap_has_disc_and_rivet_hole(body: Solid) -> None:
 
 
 def corner_fillet_centers() -> list[tuple[float, float]]:
-    """Retourne les centres des arrondis du chanfrein du rabat et de son coin haut droit."""
-    (x1, z1), (x2, z2) = wrap_chamfer()
-    root = sqrt(0.5)
+    """Retourne les centres des arrondis du coin haut droit du rabat et du haut de l'arc."""
     half = c.base_size / 2
     along = u.polar_point(1, u.travel_margin)
-    # Chaque centre est à `r` des 2 bords qui se rejoignent, dans la matière : sur la
-    # bissectrice des 2 bords, à `r / sin(angle / 2)` du coin. Les bords sont : à gauche, le
-    # chanfrein et le bout du rabat, vertical ; au milieu, le chanfrein et le bord de la
-    # découpe ; à droite, le bord de la découpe et le bord droit, vertical.
-    corners = [
-        ((x1, z1), (root, root), (0, -1)),
-        ((x2, z2), (-root, -root), (1, -u.cut_slope)),
-        ((half, u.cut_height(half)), (-along[0], -along[1]), (0, -1)),
-    ]
-    centers = []
-    for (x, z), first, direction in corners:
-        norm = hypot(*direction)
-        second = direction[0] / norm, direction[1] / norm
-        bisector = first[0] + second[0], first[1] + second[1]
-        angle = acos(first[0] * second[0] + first[1] * second[1]) / 2
-        reach = c.fillet / sin(angle) / hypot(*bisector)
-        centers.append((x + reach * bisector[0], z + reach * bisector[1]))
-    return centers
+
+    # Le coin haut droit : le centre est à `r` du bord de la découpe et du bord droit,
+    # vertical, sur la bissectrice des 2 bords, à `r / sin(angle / 2)` du coin
+    first, second = (-along[0], -along[1]), (0, -1)
+    bisector = first[0] + second[0], first[1] + second[1]
+    angle = acos(first[0] * second[0] + first[1] * second[1]) / 2
+    reach = c.fillet / sin(angle) / hypot(*bisector)
+    corner = half + reach * bisector[0], u.cut_height(half) + reach * bisector[1]
+
+    # Le haut de l'arc : le bord de la découpe, qui part du rivet, rejoint le cercle à angle
+    # droit. Le centre est à `r` sous le bord, et à `rayon - r` du rivet : ses abscisses le
+    # long du bord et en dessous de lui forment un triangle rectangle.
+    radius = u.tab_base_radius
+    near = sqrt((radius - c.fillet) ** 2 - c.fillet**2)
+    angle = radians(u.travel_margin)
+    arc = (
+        -near * cos(angle) - c.fillet * sin(angle),
+        near * sin(angle) - c.fillet * cos(angle),
+    )
+    return [corner, arc]
 
 
 def strip_arcs(body: Solid) -> list[Edge]:
@@ -243,12 +244,14 @@ def wrap_arcs(body: Solid) -> list[Edge]:
     ]
 
 
-def test_wrap_has_six_rounded_corners(body: Solid) -> None:
-    """Le coin haut droit, le chanfrein, le coin rentrant et le disque sont arrondis."""
+def test_wrap_has_five_rounded_corners(body: Solid) -> None:
+    """Le coin haut droit, le haut de l'arc, son bas et le disque sont arrondis."""
     centers = sorted((e.arc_center.X, e.arc_center.Z) for e in wrap_arcs(body))
-    # Le coin rentrant est au bord gauche du rabat, au-dessus du tenon
-    left = c.base_size / 2 - c.base_wrap_length
-    inner = left - c.fillet, wrap_tab_hinge()[0][1] + c.fillet
+    # Le coin rentrant est au bas de l'arc, au-dessus du tenon : son arrondi touche le
+    # cercle en dehors, et le bord qui rejoint le tenon, au-dessus
+    radius, small = u.tab_base_radius, c.light_fillet
+    height = wrap_tab_hinge()[0][1] + small
+    inner = -sqrt((radius + small) ** 2 - height**2), height
     # Les coins rentrants du disque : à `light_fillet` au-dessus des bords de la découpe
     small = c.light_fillet
     gap = degrees(asin(small / (u.disc_radius + small)))
@@ -262,39 +265,45 @@ def test_wrap_has_six_rounded_corners(body: Solid) -> None:
         assert center == pytest.approx(target, abs=TOLERANCE)
 
 
-def test_wrap_top_left_corner_is_chamfered_at_45_degrees(body: Solid) -> None:
-    """Le coin haut gauche du rabat est coupé à 45°, sur `base_wrap_chamfer` de côté."""
-    (x1, z1), (x2, z2) = wrap_chamfer()
-    # Le coin du rabat est à (x1, hauteur du bord) : le chanfrein descend de
-    # `base_wrap_chamfer` sous lui, puis monte à 45°, sur la droite z - x = z1 - x1,
-    # jusqu'au bord de la découpe en V
-    assert u.cut_height(x1) - z1 == pytest.approx(c.base_wrap_chamfer)
-    assert x2 - x1 == pytest.approx(z2 - z1)
-    assert z2 == pytest.approx(u.cut_height(x2))
-    slopes = [
+def test_wrap_left_edge_follows_the_dial_engraving_circle(body: Solid) -> None:
+    """La découpe rejoint le cercle de la gravure des cadrans, puis l'arc descend."""
+    radius = u.tab_base_radius
+    (x1, z1), (x2, z2) = wrap_arc_start(), wrap_arc_end()
+    assert hypot(x1, z1) == pytest.approx(radius)
+    assert hypot(x2, z2) == pytest.approx(radius)
+    assert z1 == pytest.approx(u.cut_height(x1))  # sur le bord de la découpe en V
+    assert z2 == pytest.approx(wrap_tab_hinge()[0][1])  # à la hauteur du pied du tenon
+
+    # L'arc est centré sur le rivet, comme la gravure : le rabat ne s'en écarte jamais
+    arcs = [
+        e
+        for e in body.edges()
+        if e.geom_type == GeomType.CIRCLE
+        and pytest.approx(wrap_outer_y(), abs=TOLERANCE) == e.center().Y
+        and pytest.approx(radius, abs=TOLERANCE) == e.radius
+    ]
+    assert len(arcs) == 1
+    assert hypot(arcs[0].arc_center.X, arcs[0].arc_center.Z) < TOLERANCE
+    # Il passe par la gauche du cercle, entre ses 2 bouts arrondis
+    box = arcs[0].bounding_box()
+    assert pytest.approx(-radius, abs=TOLERANCE) == box.min.X
+    assert box.max.Z > 0 > box.min.Z
+    assert z1 > box.max.Z
+    assert z2 - radius < box.min.Z
+
+    # Le bord de la découpe va du disque à l'arc : l'arrondi raccourcit son bout
+    edges = [
         e
         for e in body.edges()
         if e.geom_type == GeomType.LINE
         and pytest.approx(wrap_outer_y(), abs=TOLERANCE) == e.center().Y
-        and all(
-            pytest.approx(z1 - x1, abs=TOLERANCE) == p.Z - p.X
-            for p in (e.position_at(0), e.position_at(1))
-        )
+        and e.center().X < 0
+        and e.center().Z > 0
+        and pytest.approx(u.cut_height(e.center().X), abs=TOLERANCE) == e.center().Z
     ]
-    assert len(slopes) == 1
-    # Les arrondis des 2 bouts raccourcissent la droite de leur longueur de tangente
-    # (à gauche, le coin de 135° ; à droite, celui du chanfrein et du bord de la découpe)
-    right = 135 - u.travel_margin
-    tangent = c.fillet * tan(radians(22.5)) + c.fillet / tan(radians(right) / 2)
-    expected = (x2 - x1) * sqrt(2) - tangent
-    assert slopes[0].length == pytest.approx(expected, abs=TOLERANCE)
-    # Le coin d'origine est coupé : le point juste à l'intérieur n'a plus de matière
-    corner = Vector(
-        x1 + 1,
-        wrap_outer_y() + c.cardboard_thickness / 2,
-        u.cut_height(x1) - 1,
-    )
-    assert not body.is_inside(corner)
+    assert len(edges) == 1
+    far = max(hypot(p.X, p.Z) for p in (edges[0].position_at(0), edges[0].position_at(1)))
+    assert far == pytest.approx(sqrt((radius - c.fillet) ** 2 - c.fillet**2), abs=TOLERANCE)
 
 
 def test_wrap_has_only_the_circular_slot_as_a_hole(body: Solid) -> None:
@@ -372,23 +381,24 @@ def test_wrap_vertical_slits_are_a_single_open_line() -> None:
 
 
 def test_wrap_inner_corner_above_the_tab_is_rounded(body: Solid) -> None:
-    """Le coin rentrant, où le bord gauche du rabat rejoint le tenon, est arrondi."""
-    left = c.base_size / 2 - c.base_wrap_length
+    """Le coin rentrant, où le bas de l'arc rejoint le bord du tenon, est arrondi."""
+    radius, small = u.tab_base_radius, c.light_fillet
     top = wrap_tab_hinge()[0][1]
+    center = -sqrt((radius + small) ** 2 - (top + small) ** 2), top + small
     arcs = [
         e
         for e in body.edges()
         if e.geom_type == GeomType.CIRCLE
         and pytest.approx(wrap_outer_y(), abs=TOLERANCE) == e.center().Y
-        and pytest.approx(c.fillet, abs=TOLERANCE) == e.radius
-        and abs(e.arc_center.Z - top) < c.fillet + TOLERANCE
-        and left > e.arc_center.X
+        and pytest.approx(small, abs=TOLERANCE) == e.radius
+        and hypot(e.arc_center.X - center[0], e.arc_center.Z - center[1]) < TOLERANCE
     ]
     assert len(arcs) == 1
-    # L'arc est tangent au bord gauche du rabat, en haut, et au haut du tenon, en bas
+    # L'arc est tangent au bord du tenon, en bas, et au cercle de l'arc, au-dessus
     ends = sorted(((v.X, v.Z) for v in arcs[0].vertices()), key=lambda p: p[1])
-    assert ends[1] == pytest.approx((left, top + c.fillet), abs=TOLERANCE)
-    assert ends[0] == pytest.approx((left - c.fillet, top), abs=TOLERANCE)
+    scale = radius / (radius + small)
+    assert ends[0] == pytest.approx((center[0], top), abs=TOLERANCE)
+    assert ends[1] == pytest.approx((center[0] * scale, center[1] * scale), abs=TOLERANCE)
 
 
 def support_area() -> float:

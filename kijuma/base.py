@@ -203,19 +203,18 @@ def wrap_lines() -> Compound:
     return u.painted(Compound(wires), c.cut_line)
 
 
-def wrap_chamfer() -> tuple[tuple[float, float], tuple[float, float]]:
-    """Retourne les 2 bouts du chanfrein du coin haut gauche du panneau avant, de face."""
-    side = c.base_wrap_chamfer
-    left = c.base_size / 2 - c.base_wrap_length
+def wrap_arc_start() -> tuple[float, float]:
+    """Retourne le haut de l'arc du rabat : où la découpe en V rejoint le cercle."""
+    # Le bord gauche de la découpe en V, qui part du rivet, est prolongé jusqu'au cercle de
+    # la gravure des cadrans, de rayon `tab_base_radius`
+    return u.polar_point(u.tab_base_radius, 180 - u.travel_margin)
 
-    # Le bout du rabat monte jusqu'au bord de la découpe en V. Le chanfrein est à 45° : il
-    # part de `side` sous le coin, et rejoint ce bord, qui monte moins vite, plus à droite.
-    # Du côté gauche (x < 0), le bord est à z = -x * pente.
-    corner = u.cut_height(left)
-    start = left, corner - side
-    slope = u.cut_slope if left > 0 else -u.cut_slope
-    x = (left - start[1]) / (1 - slope)
-    return start, (x, u.cut_height(x))
+
+def wrap_arc_end() -> tuple[float, float]:
+    """Retourne le bas de l'arc : le cercle de la gravure, à la hauteur du pied du tenon."""
+    # L'arc descend le long du cercle, jusqu'au bord qui mène à la charnière du tenon gauche
+    z = wrap_tab_hinge()[0][1]
+    return -sqrt(u.tab_base_radius**2 - z**2), z
 
 
 def wrap_tab_edge() -> tuple[tuple[float, float], tuple[float, float]]:
@@ -253,18 +252,28 @@ def front_cutter() -> Sketch:
     Construit l'esquisse à retirer du carré du panneau avant, pour en faire le rabat.
 
     Le panneau garde la matière sous les bords de la découpe en V, avec le disque central,
-    et la pointe prolongée à gauche jusqu'à la charnière du tenon gauche. Il perd le coin
-    haut gauche, chanfreiné. Les formes débordent du carré, pour ne pas longer ses bords.
+    et la pointe prolongée à gauche jusqu'à la charnière du tenon gauche. À gauche, le bord
+    de la découpe est prolongé jusqu'au cercle de la gravure des cadrans, que le panneau
+    longe ensuite vers le bas. Les formes débordent du carré, pour ne pas longer ses bords.
     """
     half, over = c.base_size / 2, 1
     left = half - c.base_wrap_length
     first, second = wrap_tab_hinge()
+    radius = u.tab_base_radius
 
     # La pointe est prolongée jusqu'à la charnière, assez dans le panneau pour combler
     # l'arrondi du coin rentrant. Sous le tenon, le bord descend à la verticale.
     tip = left + c.fillet + 1
     bottom = -half - over
+    # À gauche, le cercle de la gravure des cadrans, jusqu'à la hauteur du pied du tenon.
+    # Au-dessus de la découpe en V, la matière est retirée plus loin.
+    with BuildSketch(mode=Mode.PRIVATE) as arc:
+        Circle(radius)
+        with Locations((0, first[1] - half)):
+            Rectangle(4 * half, 2 * half, mode=Mode.SUBTRACT)
+
     with BuildSketch(mode=Mode.PRIVATE) as keep:
+        insert(arc.sketch_local)
         with Locations(((left + half + over) / 2, 0)):
             Rectangle(half + over - left, 2 * (half + over))
         Polygon(
@@ -283,21 +292,10 @@ def front_cutter() -> Sketch:
         Polygon((0, 0), (x, y), (x, reach), (-x, reach), (-x, y), align=None)
         Circle(u.disc_radius, mode=Mode.SUBTRACT)
 
-    # Le triangle dépasse du panneau, mais prolonge exactement la droite du chanfrein
-    (x1, y1), (x2, y2) = wrap_chamfer()
-    with BuildSketch(mode=Mode.PRIVATE) as corner:
-        Polygon(
-            (x1 - over, y1 - over),
-            (x2 + over, y2 + over),
-            (x1 - over, u.cut_height(x1) + over),
-            align=None,
-        )
-
     with BuildSketch() as sketch:
         Rectangle(4 * c.base_size, 4 * c.base_size)
         insert(keep.sketch_local, mode=Mode.SUBTRACT)
         insert(cut.sketch_local)
-        insert(corner.sketch_local)
     return sketch.sketch_local
 
 
@@ -308,15 +306,15 @@ def front_vertex(sheet: BuildSheet, point: tuple[float, float]) -> Vertex:
 
 def round_front(sheet: BuildSheet) -> None:
     """Arrondit les coins du panneau avant : sa découpe, son bord droit et son disque."""
-    half, left = c.base_size / 2, c.base_size / 2 - c.base_wrap_length
-    first = wrap_tab_hinge()[0]
-    (x1, y1), (x2, y2) = wrap_chamfer()
+    half = c.base_size / 2
 
-    # Le coin haut droit, le chanfrein, et le coin rentrant où le bord gauche du panneau
-    # rejoint la pointe prolongée, au-dessus du tenon
-    corners = [(half, u.cut_height(half)), (x1, y1), (x2, y2), (left, first[1])]
-    for corner in corners:
+    # Le coin haut droit, et le haut de l'arc, où la découpe en V rejoint le cercle
+    for corner in [(half, u.cut_height(half)), wrap_arc_start()]:
         fillet([front_vertex(sheet, corner)], c.fillet)
+
+    # Le coin rentrant au bas de l'arc, où il rejoint le bord de la pointe, au-dessus du
+    # tenon. Ce bord est court : l'arrondi est petit.
+    fillet([front_vertex(sheet, wrap_arc_end())], c.light_fillet)
 
     # Mini arrondis des coins rentrants, de part et d'autre du disque, où il rejoint les
     # bords de la découpe. La sélection est refaite après chaque arrondi : les sommets
