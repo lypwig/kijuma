@@ -19,7 +19,7 @@ from . import config as c
 from .base import base_sheet, edge_strokes
 from .booklet import bend_length, flat_cover, flat_face, leaf, spine_width
 from .card import card_digits, card_outline, card_ticks
-from .dial import dial_args, dial_sheet, engraving_marks
+from .dial import dial_angle, dial_sheet, engraving_marks
 from .label import label_outline, label_text
 from .nest import Piece, Placement, Sheet, end_line, nest, used_length
 from .pdf import write_pdf
@@ -235,7 +235,7 @@ def flat_pieces(booklets: int | None = None) -> list[Piece]:
     pieces = [flat_piece(c.base_group_label, sheet, edge_strokes(), wall_placement)]
     for i, (label, _) in enumerate(c.dials):
         logger.info("Construction de %s", label)
-        _, sheet = dial_sheet(*dial_args(i))
+        _, sheet = dial_sheet(dial_angle(i))
         pieces.append(flat_piece(label, sheet, engraving_marks(i)))
     logger.info("Construction de %s", c.booklet_cover_group_label)
     return [*pieces, *(copies(cover_piece(), amount) if amount else [])]

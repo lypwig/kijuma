@@ -129,18 +129,14 @@ base_wrap_slot_arc_angle = 200  # angle de la fente circulaire
 # --- Disque et fente ---
 dial_disc_diam = 85  # diamètre du disque central
 dial_diam = base_size - 5  # diamètre extérieur du cadran
-dial_slot_width = 3  # largeur de la fente en arc de cercle
-dial_slot_step = 18  # décalage de l'angle de la fente d'un cadran au suivant, en °
+dial_slot_width = 3  # largeur de la fenêtre en arc de cercle du panneau avant
+dial_slot_step = 18  # angle de la fenêtre du panneau avant, par cadran, en °
 
 # --- Onglets ---
 dial_tab_step = 7.4  # décalage de l'angle des onglets d'un cadran au suivant, en °
 dial_tab_height = 5  # largeur des onglets des cadrans
 dial_smiley_size = 5  # taille des smileys gravés sur les onglets
-dial_notch_size = 0.25  # jeu horizontal entre l'entaille cadran et l'onglet
-
-# --- Butée (petite excroissance oblongue à droite des cadrans) ---
-dial_stop_size = (5, 2)  # longueur et largeur de la butée
-dial_stop_loc = 8  # position de la butée depuis l'extérieur du cadran
+dial_notch_size = 0.25  # jeu horizontal de l'échancrure du panneau, autour du tenon
 
 # === Livret ===
 

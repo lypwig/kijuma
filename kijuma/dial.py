@@ -11,32 +11,10 @@ from .smiley import smiley_lines as smiley_lines_at
 from .text import stroke_face
 
 
-def slot_angles(slot_extra: float) -> tuple[float, float]:
-    """Retourne les angles du début et de la fin de la fenêtre au bout de la fente."""
-    start = 180 + slot_extra
-    return start, start + c.dial_slot_step
-
-
-def slot_window(start: float, end: float) -> Sketch:
-    """Construit le bout de la fente : le secteur entre les angles `start` et `end`."""
-    outer, inner = u.slot_radii
-    arcs = [Edge.make_circle(r, start_angle=start, end_angle=end) for r in (outer, inner)]
-    sides = [Edge.make_line(arcs[0] @ t, arcs[1] @ t) for t in (0, 1)]
-    with BuildSketch() as sketch:
-        insert(Face(Wire([*arcs, *sides])))
-    return sketch.sketch_local
-
-
-def rounded_corners(
-    vertices: ShapeList[Vertex],
-    tab_angle: float,
-    slot_ends: tuple[float, ...],
-) -> list[Vertex]:
+def rounded_corners(vertices: ShapeList[Vertex], tab_angle: float) -> list[Vertex]:
     """Retourne les sommets à arrondir : disque central, coins extérieurs et onglet."""
-    # Pas d'arrondis sur les bouts de la fente, ni à gauche du disque, où le bord plat le
-    # rejoint
-    slot = [p for a in slot_ends for p in u.polar_vertices(vertices, a, u.slot_radii)]
-    slot += u.polar_vertices(vertices, 180, (u.disc_radius,))
+    # Pas d'arrondi à gauche du disque, où le bord plat le rejoint
+    slot = u.polar_vertices(vertices, 180, (u.disc_radius,))
     center = [p for p in vertices if hypot(p.X, p.Y) < u.disc_radius + 1]
     tab_radii = u.dial_radius, u.tab_base_radius
     tab_end = u.polar_vertices(vertices, tab_angle - 180, tab_radii)
@@ -49,23 +27,12 @@ def rounded_corners(
     return corners + [p for p in outer if p not in corners]
 
 
-def notch_corners() -> list[tuple[float, float]]:
-    """Retourne les coins du bord plat qui bordent l'entrée des entailles."""
-    half = u.notch_half(c.base_right_strip_width)
-    return [
-        (sign * u.base_right_strip_pos + side * half, 0)
-        for sign in (-1, 1)
-        for side in (-1, 1)
-    ]
-
-
-def dial_sheet(tab_angle: float, slot_extra: float = 0) -> tuple[Part, BuildSheet]:
+def dial_sheet(tab_angle: float) -> tuple[Part, BuildSheet]:
     """
     Construit la tôle du cadran, côté +Y.
 
     Retourne la pièce épaissie et la tôle de référence, que l'on peut déplier.
     """
-    slot_start, slot_end = slot_angles(slot_extra)
     thickness, radius = c.cardboard_thickness, c.bend_radius
     with BuildPart() as builder:
         with (
@@ -76,50 +43,20 @@ def dial_sheet(tab_angle: float, slot_extra: float = 0) -> tuple[Part, BuildShee
             Circle(u.tab_base_radius, -180, None)
             Circle(u.dial_radius, -180 + tab_angle, None)
 
-            with BuildSketch(Rotation(90, 0, 0), mode=Mode.SUBTRACT):
-                Circle(u.disc_radius, slot_start, None)
-                Circle(u.slot_radii[1], mode=Mode.SUBTRACT)
-            with BuildSketch(mode=Mode.SUBTRACT):
-                insert(slot_window(slot_start, slot_end))
-
-            slot_ends = slot_start, slot_end
-            fillet(rounded_corners(sketch.vertices(), tab_angle, slot_ends), c.fillet)
+            fillet(rounded_corners(sketch.vertices(), tab_angle), c.fillet)
             Circle(c.rivet_diam / 2, mode=Mode.SUBTRACT)
-
-            # Entailles aux deux bouts du bord plat, pour dégager le tenon du
-            # présentoir
-            with Locations((u.base_right_strip_pos, 0), (-u.base_right_strip_pos, 0)):
-                Rectangle(
-                    2 * u.notch_half(c.base_right_strip_width),
-                    u.base_right_strip_drop,
-                    align=(Align.CENTER, Align.MAX),
-                    mode=Mode.SUBTRACT,
-                )
-            fillet(u.point_vertices(sketch.vertices(), notch_corners()), c.light_fillet)
-
-            with Locations((u.dial_radius - c.dial_stop_loc, 0)):
-                SlotOverall(*c.dial_stop_size)
         thicken()
     return builder.part, sheet
 
 
-def dial_args(rank: int) -> tuple[float, float]:
-    """
-    Retourne les paramètres de `dial` et `dial_sheet` du cadran n° `rank`.
-
-    Ce sont le décalage de son onglet et celui de sa fente, en °.
-    """
-    return rank * c.dial_tab_step, rank * c.dial_slot_step
+def dial_angle(rank: int) -> float:
+    """Retourne le décalage de l'onglet du cadran n° `rank`, en °, pour `dial`."""
+    return rank * c.dial_tab_step
 
 
-def dial(tab_angle: float, slot_extra: float = 0) -> Part:
-    """
-    Construit le cadran configuré pour l'angle d'onglet donné.
-
-    La fente en arc de cercle démarre toujours à 0°, comme la fenêtre du panneau avant,
-    et son extrémité est prolongée de `slot_extra` degrés.
-    """
-    sheet_part, _ = dial_sheet(tab_angle, slot_extra)
+def dial(tab_angle: float) -> Part:
+    """Construit le cadran configuré pour l'angle d'onglet donné."""
+    sheet_part, _ = dial_sheet(tab_angle)
 
     # La tôle est construite côté +Y : on la retourne pour que la face gravée soit devant
     return Part(sheet_part.mirror(Plane.XZ))

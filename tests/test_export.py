@@ -14,7 +14,7 @@ from kijuma import card
 from kijuma import config as c
 from kijuma import utils as u
 from kijuma.booklet import bend_length, leaf, spine_width
-from kijuma.dial import dial_args, dial_sheet, engraving_marks
+from kijuma.dial import dial_angle, dial_sheet, engraving_marks
 from kijuma.export import (
     CARDBOARD_FILE,
     PAPER_FILE,
@@ -386,7 +386,7 @@ def test_flat_placement_brings_the_sketch_onto_the_flat_pattern() -> None:
 @pytest.mark.parametrize("rank", range(len(c.dials)))
 def test_dial_pattern_has_its_engraving(rank: int) -> None:
     """Le patron d'un cadran a son smiley et son trait de largeur sur l'onglet, et l'arc."""
-    _, sheet = dial_sheet(*dial_args(rank))
+    _, sheet = dial_sheet(dial_angle(rank))
     piece = flat_piece("Cadran", sheet, engraving_marks(rank))
     assert len(piece.engravings) == EYES_AND_MOUTH + 2
     hole = next(w for w in piece.cuts if abs(w.length - pi * c.rivet_diam) < TOLERANCE)

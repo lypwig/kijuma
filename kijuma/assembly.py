@@ -7,7 +7,7 @@ from . import utils as u
 from .base import base, edge_engraving
 from .booklet import booklet
 from .card import card
-from .dial import dial, dial_args, engraving
+from .dial import dial, dial_angle, engraving
 from .label import proposal
 from .rivet import rivet
 
@@ -25,7 +25,7 @@ def merit_profile() -> Compound:
 
     dials = []
     for i, (_, color) in enumerate(c.dials):
-        dial_part = u.painted(dial(*dial_args(i)), (c.cardboard[0], color))
+        dial_part = u.painted(dial(dial_angle(i)), (c.cardboard[0], color))
 
         # Rivet : pivot du cadran, sous la tête : jauge, rabat, battant, panneau, cadrans
         depth = u.rivet_seat + (i + 1) * c.cardboard_thickness
