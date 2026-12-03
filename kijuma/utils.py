@@ -3,7 +3,7 @@
 import tomllib
 from collections.abc import Iterable as Itr
 from functools import cache
-from math import cos, hypot, radians, sin
+from math import cos, hypot, radians, sin, tan
 from pathlib import Path
 from typing import NamedTuple, cast
 
@@ -23,9 +23,6 @@ slot_radii = (
     disc_radius,
     disc_radius - c.dial_slot_width,
 )  # rayons de la fente, ext. et int.
-base_slot_angle = (
-    180 + len(c.dials) * c.dial_slot_step
-)  # angle du bout de la fente du présentoir
 
 # Position horiz. du tenon de droite : centrée entre le disque central et le cadran
 base_right_strip_pos = (c.dial_disc_diam + c.dial_diam) / 4
@@ -45,6 +42,21 @@ back_front = base_back - c.cardboard_thickness
 travel_margin = (180 - c.dial_travel) / 2  # marge de chaque côté de la course, en °
 rest_angle = 180 - travel_margin  # angle du 0 de la jauge et de repos des cadrans, en °
 notch_step = c.dial_travel / c.teeth_count  # pas angulaire des crans, en °
+base_slot_angle = (
+    rest_angle + len(c.dials) * c.dial_slot_step
+)  # angle du bout de la fente du présentoir
+cut_slope = tan(radians(travel_margin))  # pente des bords de la découpe en V du présentoir
+
+
+def cut_height(x: float) -> float:
+    """
+    Retourne la hauteur des bords de la découpe en V, à l'abscisse `x`.
+
+    La découpe est le secteur de la course des cadrans, centré vers le haut. Ses 2 bords
+    partent du rivet, à `travel_margin` au-dessus de l'horizontale de chaque côté.
+    """
+    return abs(x) * cut_slope
+
 
 # Jeu symbolique entre deux faces de tôle qui ne doivent pas se toucher, comme le rabat et
 # le panneau avant : un contact exact, ou un bord dans le plan d'une autre face, fait

@@ -2,7 +2,7 @@
 
 import math
 from datetime import date
-from math import atan2, cos, degrees, hypot, pi, radians, sin, sqrt, tan
+from math import acos, asin, atan2, cos, degrees, hypot, pi, radians, sin, sqrt, tan
 
 import pytest
 from build123d import *
@@ -191,10 +191,23 @@ def test_wrap_has_disc_and_rivet_hole(body: Solid) -> None:
 def chamfer_fillet_centers() -> list[tuple[float, float]]:
     """Retourne les centres des arrondis des 2 angles du chanfrein du rabat."""
     (x1, z1), (x2, z2) = wrap_chamfer()
-    r = c.fillet
+    root = sqrt(0.5)
     # Chaque centre est à `r` du chanfrein à 45° et à `r` du bord qui le rejoint, dans la
-    # matière : le bout du rabat, à gauche, et son bord haut
-    return [(x1 + r, z1 + r * (1 - sqrt(2))), (x2 - r * (1 - sqrt(2)), z2 - r)]
+    # matière : sur la bissectrice des 2 bords, à `r / sin(angle / 2)` du coin. Les bords
+    # sont, à gauche, le bout du rabat, vertical, et à droite, le bord de la découpe.
+    corners = [
+        ((x1, z1), (root, root), (0, -1)),
+        ((x2, z2), (-root, -root), (1, -u.cut_slope)),
+    ]
+    centers = []
+    for (x, z), first, direction in corners:
+        norm = hypot(*direction)
+        second = direction[0] / norm, direction[1] / norm
+        bisector = first[0] + second[0], first[1] + second[1]
+        half = acos(first[0] * second[0] + first[1] * second[1]) / 2
+        reach = c.fillet / sin(half) / hypot(*bisector)
+        centers.append((x + reach * bisector[0], z + reach * bisector[1]))
+    return centers
 
 
 def wrap_arcs(body: Solid) -> list[Edge]:
@@ -220,10 +233,13 @@ def test_wrap_has_six_rounded_corners(body: Solid) -> None:
     # Le coin rentrant est au bord gauche du rabat, au-dessus du tenon
     left = c.base_size / 2 - c.base_wrap_length
     inner = left - c.fillet, wrap_tab_hinge()[0][1] + c.fillet
-    # Les coins rentrants du disque : à `light_fillet` au-dessus du bord haut du rabat
+    # Les coins rentrants du disque : à `light_fillet` au-dessus des bords de la découpe
     small = c.light_fillet
-    reach = sqrt((u.disc_radius + small) ** 2 - small**2)
-    disc = [(-reach, small), (reach, small)]
+    gap = degrees(asin(small / (u.disc_radius + small)))
+    disc = [
+        u.polar_point(u.disc_radius + small, angle)
+        for angle in (u.travel_margin + gap, 180 - u.travel_margin - gap)
+    ]
     expected = sorted([low, inner, *disc, *chamfer_fillet_centers()])
     assert len(centers) == len(expected)
     for center, target in zip(centers, expected, strict=True):
@@ -233,10 +249,12 @@ def test_wrap_has_six_rounded_corners(body: Solid) -> None:
 def test_wrap_top_left_corner_is_chamfered_at_45_degrees(body: Solid) -> None:
     """Le coin haut gauche du rabat est coupé à 45°, sur `base_wrap_chamfer` de côté."""
     (x1, z1), (x2, z2) = wrap_chamfer()
-    # Le coin du rabat est à (x1, z2) : le chanfrein enlève un triangle isocèle de côté
-    # `base_wrap_chamfer`, dont la pente est celle de la droite z - x = z1 - x1
-    assert x2 - x1 == pytest.approx(c.base_wrap_chamfer)
-    assert z2 - z1 == pytest.approx(c.base_wrap_chamfer)
+    # Le coin du rabat est à (x1, hauteur du bord) : le chanfrein descend de
+    # `base_wrap_chamfer` sous lui, puis monte à 45°, sur la droite z - x = z1 - x1,
+    # jusqu'au bord de la découpe en V
+    assert u.cut_height(x1) - z1 == pytest.approx(c.base_wrap_chamfer)
+    assert x2 - x1 == pytest.approx(z2 - z1)
+    assert z2 == pytest.approx(u.cut_height(x2))
     slopes = [
         e
         for e in body.edges()
@@ -249,11 +267,17 @@ def test_wrap_top_left_corner_is_chamfered_at_45_degrees(body: Solid) -> None:
     ]
     assert len(slopes) == 1
     # Les arrondis des 2 bouts raccourcissent la droite de leur longueur de tangente
-    tangent = c.fillet * tan(radians(22.5))
-    expected = c.base_wrap_chamfer * sqrt(2) - 2 * tangent
+    # (à gauche, le coin de 135° ; à droite, celui du chanfrein et du bord de la découpe)
+    right = 135 - u.travel_margin
+    tangent = c.fillet * tan(radians(22.5)) + c.fillet / tan(radians(right) / 2)
+    expected = (x2 - x1) * sqrt(2) - tangent
     assert slopes[0].length == pytest.approx(expected, abs=TOLERANCE)
     # Le coin d'origine est coupé : le point juste à l'intérieur n'a plus de matière
-    corner = Vector(x1 + 1, wrap_outer_y() + c.cardboard_thickness / 2, z2 - 1)
+    corner = Vector(
+        x1 + 1,
+        wrap_outer_y() + c.cardboard_thickness / 2,
+        u.cut_height(x1) - 1,
+    )
     assert not body.is_inside(corner)
 
 
@@ -355,9 +379,10 @@ def test_wrap_inner_corner_above_the_tab_is_rounded(body: Solid) -> None:
 
 
 def test_panel_corner_right_of_the_disc_is_rounded(body: Solid) -> None:
-    """Le coin à droite du disque, entre son arc et le bord plat du panneau, est arrondi."""
+    """Le coin à droite du disque, entre son arc et le bord de la découpe, est arrondi."""
     inner = u.slot_radii[1]
-    expected = sqrt((inner + c.fillet) ** 2 - c.fillet**2), c.fillet
+    gap = degrees(asin(c.fillet / (inner + c.fillet)))
+    expected = u.polar_point(inner + c.fillet, u.travel_margin + gap)
     arcs = [
         e
         for e in body.edges()
@@ -370,10 +395,12 @@ def test_panel_corner_right_of_the_disc_is_rounded(body: Solid) -> None:
 
 
 def test_window_start_corner_is_rounded(body: Solid) -> None:
-    """Le coin entre l'arc intérieur de la fenêtre et le bord plat est arrondi."""
+    """Le coin entre l'arc intérieur de la fenêtre et le bord de la découpe est arrondi."""
     inner = view_radii()[1]
-    # Le centre est à `fillet` sous le bord plat et à `rayon - fillet` du rivet
-    expected = -sqrt((inner - c.fillet) ** 2 - c.fillet**2), -c.fillet
+    # Le centre est à `fillet` du bord, qui part du rivet à `rest_angle`, et à
+    # `rayon - fillet` du rivet
+    gap = degrees(asin(c.fillet / (inner - c.fillet)))
+    expected = u.polar_point(inner - c.fillet, u.rest_angle + gap)
     arcs = [
         e
         for e in body.edges()
