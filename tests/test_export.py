@@ -183,17 +183,6 @@ def test_svg_has_the_size_of_the_sheet(placements: list[Placement], tmp_path: Pa
     assert root.get("viewBox") == "0 -500 650 500"
 
 
-def test_pawl_sides_are_cut() -> None:
-    """Les côtés du cliquet déplié, contre le développé voisin, sont à découper."""
-    piece = flat_piece("Cadran", dial_sheet(0)[1])
-    contour = sum(
-        w.length for w in (piece.outline.outer_wire(), *piece.outline.inner_wires())
-    )
-    cut = sum(w.length for w in piece.cuts)
-    # Sans les côtés, le cliquet, fusionné au développé, n'aurait aucun trait de découpe
-    assert cut > contour + c.dial_pawl_fold
-
-
 def cut_count(pieces: list[Piece]) -> int:
     """Retourne le nombre de traits de découpe : contours et trous des pièces."""
     return sum(len(piece.cuts) for piece in pieces)

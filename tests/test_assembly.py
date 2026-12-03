@@ -17,7 +17,7 @@ from kijuma.rivet import rivet
 # Seuil sous lequel on ignore le recouvrement : la tige du rivet et son trou ont le même
 # diamètre, leurs cylindres confondus donnent environ 0,03 mm³ de bruit de calcul. Le
 # cadran arrière tourné à fond laisse aussi un copeau de carton de 0,3 mm, entre sa fenêtre
-# et l'empreinte de son cliquet, contre l'arrondi du disque du présentoir (0,02 mm³).
+# et le bord du disque, contre l'arrondi du disque du présentoir (0,02 mm³).
 VOLUME_TOLERANCE = 0.1  # mm³
 
 # Épaisseur empilée entre les 2 têtes du rivet : jauge, rabat, battant, panneaux, cadrans et
@@ -33,11 +33,8 @@ def head_squeeze() -> float:
     return ring * max(0, STACK - c.rivet_length)
 
 
-# Un cadran ne peut pas tourner plus que ceux qui sont derrière lui : leurs cliquets
-# passent dans sa fente et le bloqueraient. Les angles décroissent donc de l'arrière à
-# l'avant (en degrés, dans le sens de l'animation). Ils sont tous des multiples du pas des
-# dents du battant : entre deux crans, les dents des cliquets tombent en face de celles du
-# battant et se recouvrent de 0,1 mm, un cadran ne s'y arrête donc pas.
+# Positions testées, en degrés dans le sens de l'animation : les angles décroissent de
+# l'arrière à l'avant, et sont tous des multiples du pas des crans.
 POSITIONS = {
     "initial": (0, 0, 0, 0, 0),
     "arrière seul": (90, 0, 0, 0, 0),

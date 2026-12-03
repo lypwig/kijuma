@@ -43,7 +43,7 @@ back_front = base_back - c.cardboard_thickness
 # Distance de la face avant du battant à celle du panneau avant, une fois le battant replié
 cover_offset = 2 * c.bend_radius + c.cardboard_thickness
 
-notch_step = 180 / c.teeth_count  # pas angulaire des crans des cadrans et du disque, en °
+notch_step = 180 / c.teeth_count  # pas angulaire des crans de la jauge et des cadrans, en °
 
 # Jeu symbolique entre deux faces de tôle qui ne doivent pas se toucher, comme le rabat et
 # le battant : un contact exact, ou un bord dans le plan d'une autre face, fait échouer

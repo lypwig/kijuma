@@ -111,8 +111,8 @@ base_support_length = 150  # longueur horizontale de la jambe, depuis le panneau
 base_support_tilt = 20  # inclinaison de la jambe
 
 # --- Battant (replié sur la face avant, côté droit) ---
-teeth_count = 120  # nombre de crans sur 180° (disque denté et cadrans)
-teeth_depth = 0.54  # profondeur des dents (disque denté et cadrans)
+base_cover_disc_diam = 71  # diamètre du disque du battant, autour du rivet
+teeth_count = 120  # nombre de crans sur 180° (traits de la jauge et angles des cadrans)
 
 # --- Rabat (contourne la tranche droite, recouvre le battant) ---
 base_wrap_length = 180  # longueur du rabat replié sur la face avant, après la tranche
@@ -141,11 +141,6 @@ dial_notch_size = 0.25  # jeu horizontal entre l'entaille cadran et l'onglet
 # --- Butée (petite excroissance oblongue à droite des cadrans) ---
 dial_stop_size = (5, 2)  # longueur et largeur de la butée
 dial_stop_loc = 8  # position de la butée depuis l'extérieur du cadran
-
-# --- Cliquets ---
-dial_pawl_depth = 0.6  # hauteur du cliquet plié vers l'avant, depuis le cadran
-dial_pawl_fold = 5  # longueur du bout du cliquet rabattu vers le centre
-dial_pawl_gap = 0.3  # retrait du pli à chaque bout (pour éviter les chevauchements)
 
 # === Livret ===
 

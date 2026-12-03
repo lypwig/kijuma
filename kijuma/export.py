@@ -54,8 +54,8 @@ def cut_lines(flat: Shape, joints: list[Edge]) -> list[Wire]:
     Retourne les traits de découpe d'un développé.
 
     Ce sont tous les bords des faces dépliées, sauf ceux par lesquels elles se raccordent
-    à un pliage. En particulier, les bords d'un cliquet déplié, qui touchent le développé
-    voisin sans en être reliés, sont à découper, même s'ils ne sont plus un contour.
+    à un pliage. En particulier, les bords d'une face dépliée qui touchent le développé
+    voisin sans en être reliés sont à découper, même s'ils ne sont plus un contour.
     """
     edges = [edge for face in flat.faces() for edge in face.edges()]
     pieces = edges[0].fuse(*edges[1:]).edges()  # coupés là où ils se chevauchent

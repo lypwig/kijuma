@@ -7,14 +7,13 @@ créé dans la même fonction que lui.
 """
 
 from datetime import date, datetime
-from math import atan2, ceil, cos, degrees, floor, hypot, radians, sin, sqrt, tan
+from math import atan2, cos, degrees, hypot, radians, sin, sqrt, tan
 from typing import NamedTuple, cast
 
 from build123d import *
 
 from . import config as c
 from . import utils as u
-from .dial import cover_disc_diam
 from .text import stroke_face, text_strokes
 
 base_view_angle = len(c.dials) * c.dial_tab_step
@@ -382,8 +381,8 @@ def shape_wrap(sheet: BuildSheet) -> None:
 
 
 def shape_cover(sheet: BuildSheet) -> None:
-    """Ajoute au battant le disque centré sur le rivet, denté et percé du trou du rivet."""
-    radius = cover_disc_diam() / 2
+    """Ajoute au battant le disque centré sur le rivet, percé du trou du rivet."""
+    radius = c.base_cover_disc_diam / 2
 
     # Le plan moyen du battant, replié à `bend_radius * 2` de la face avant du panneau avant
     # (y = 0), puis déplié
@@ -401,17 +400,13 @@ def shape_cover(sheet: BuildSheet) -> None:
     u.sketch_on(sheet, mid, disc.sketch)
     u.sketch_on(sheet, mid, slope.sketch, Mode.SUBTRACT)
 
-    # Arrondi de l'angle entre la pente et le bas du battant ; l'arc du disque reste vif. Il
-    # est fait avant les dents : la recherche de sommets et l'arrondi coûtent d'autant plus
-    # cher que la tôle a d'arêtes.
+    # Arrondi de l'angle entre la pente et le bas du battant ; l'arc du disque reste vif
     corner = local_point(mid, (c.base_size / 2 - radius, -c.base_size / 2))
     fillet_near(sheet, corner, c.fillet)
 
-    # Les dents ne touchent que le disque, hors du battant
-    with BuildSketch(mode=Mode.PRIVATE) as holes:
-        Polygon(*cover_teeth_outline(), align=None)
+    with BuildSketch(mode=Mode.PRIVATE) as hole:
         Circle(c.rivet_diam / 2)
-    u.sketch_on(sheet, mid, holes.sketch, Mode.SUBTRACT)
+    u.sketch_on(sheet, mid, hole.sketch, Mode.SUBTRACT)
 
 
 def wrap_tab_edge() -> tuple[tuple[float, float], tuple[float, float]]:
@@ -498,7 +493,7 @@ def fold_wrap_tab(sheet: BuildSheet) -> None:
 def fold_sides(sheet: BuildSheet) -> None:
     """Plie les côtés du présentoir : jambe, battant avant et rabat de la tranche."""
     # Les pliages d'abord : chercher les bords libres de la tôle coûte d'autant plus
-    # cher qu'elle a d'arêtes, et les dents du disque en ajoutent beaucoup
+    # cher qu'elle a d'arêtes
     fold_support(sheet)
     fold_cover(sheet)
     fold_wrap(sheet)
@@ -506,37 +501,6 @@ def fold_sides(sheet: BuildSheet) -> None:
     shape_wrap(sheet)
     chamfer_wrap(sheet)
     shape_cover(sheet)
-
-
-def cover_teeth_span() -> tuple[float, float]:
-    """Retourne les angles, en °, entre lesquels l'arc libre du disque est denté."""
-    # L'arc libre du disque, sans arrondi à ses bouts, va du haut du battant (0°) jusqu'au
-    # point le plus bas du disque, où part la pente (270°)
-    return 0, 270
-
-
-def cover_teeth_points() -> list[tuple[float, float]]:
-    """Retourne les points (angle en °, profondeur) du zigzag des dents le long de l'arc."""
-    step, depth = u.notch_step, c.teeth_depth
-    start, end = cover_teeth_span()
-
-    # Dents au pas exact, sommets sur les multiples du pas, creux à mi-pas : ainsi le
-    # motif ne dépend pas du diamètre. Seules les dents entières sont gardées, ce qui
-    # laisse un petit espace lisse à chaque bout de l'arc.
-    first, last = ceil(start / step), floor(end / step)
-    return [(j * step / 2, depth * (j % 2)) for j in range(2 * first, 2 * last + 1)]
-
-
-def cover_teeth_outline() -> list[tuple[float, float]]:
-    """Retourne le contour de la matière à retirer de l'arc du disque, pour les dents."""
-    radius = cover_disc_diam() / 2
-    points = cover_teeth_points()
-
-    # Un seul contour : le zigzag des dents, puis le retour par l'extérieur du cercle,
-    # pour retirer aussi l'arc
-    teeth = [u.polar_point(radius - depth, angle) for angle, depth in points]
-    outside = [u.polar_point(radius + 1, angle) for angle, _ in reversed(points)]
-    return teeth + outside
 
 
 def view_tip() -> Sketch:
