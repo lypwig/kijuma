@@ -9,6 +9,8 @@ from pathlib import Path
 
 PACKAGE = Path(__file__).parent
 REFRESH_STEP = 500  # délai entre deux vérifications de `refresh`, en ms
+SETTLE_STEP = 500  # silence attendu après une modification avant de relancer, en ms
+SETTLE_MAX = 10_000  # durée maximale d'attente de ce silence, en ms
 
 
 def run_module(module: str, protected: set[str]) -> None:
@@ -46,10 +48,14 @@ def watch_module(
 
     protected = set(sys.modules)
     run_module(module, protected)
-    # Sans modification, `watch` rend la main régulièrement : de quoi voir `refresh`
+    # Sans modification, `watch` rend la main régulièrement : de quoi voir `refresh`. Les
+    # modifications sont regroupées jusqu'à un moment de silence : un `git apply` ou un
+    # enregistrement de plusieurs fichiers ne doit pas lancer le modèle à moitié écrit.
     for changes in watch(
         root,
         watch_filter=PythonFilter(),
+        step=SETTLE_STEP,
+        debounce=SETTLE_MAX,
         rust_timeout=REFRESH_STEP,
         yield_on_timeout=True,
     ):
