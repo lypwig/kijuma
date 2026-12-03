@@ -52,7 +52,7 @@ Si vous utilisez Nix, `nix-shell` activera un environnement contenant les dépen
 
 Ensuite activez l'environnement Python : `source .venv/bin/activate`.
 
-Puis vérifiez l'installation avec `kijuma --help`.
+Puis vérifiez l'installation avec `kijuma --version`.
 
 ## Usage
 
@@ -62,7 +62,7 @@ Il est recommandé de visualiser le modèle 3D après avoir changé les valeurs 
 
     kijuma show
 
-L'interface web du viewer apparaît sur `http://127.0.0.1:3939/viewer` par défaut (si un viewer tourne déjà sur ce port, il est réutilisé).
+L'interface web du viewer apparaît sur `http://127.0.0.1:3939/viewer` (si un viewer tourne déjà sur ce port, il est réutilisé).
 
 Si vous voyez le logo OCP, attendez quelques secondes le temps de la génération du modèle.
 
@@ -71,6 +71,7 @@ Si vous ne voyez rien, vous devez peut-être accepter l'exécution de canvas sur
 Options CLI (`kijuma show --help`) :
 
 - `--port` port du viewer (défaut : 3939)
+- `--open` : ouvre le navigateur web par défaut avec l'url du viewer
 
 ### Export
 

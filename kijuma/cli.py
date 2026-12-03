@@ -79,8 +79,13 @@ def start_viewer(port: int = VIEWER_PORT) -> Viewer | None:
     return viewer
 
 
-def show(port: int = VIEWER_PORT) -> None:
-    """Lance le viewer, puis met à jour la vue à chaque modification du code."""
+def show(port: int = VIEWER_PORT, *, open_browser: bool = False) -> None:
+    """
+    Lance le viewer, puis met à jour la vue à chaque modification du code.
+
+    Le navigateur n'est ouvert que si `open_browser` est vrai, sinon c'est à l'utilisateur
+    de se connecter à l'adresse affichée.
+    """
     try:
         import ocp_viewer  # noqa: PLC0415
         import watchfiles  # noqa: F401, PLC0415
@@ -97,7 +102,8 @@ def show(port: int = VIEWER_PORT) -> None:
         if viewer:
             # Le modèle n'est envoyé qu'une fois un navigateur connecté : sinon il serait
             # perdu, et il faudrait enregistrer un fichier pour le voir
-            webbrowser.open(url)
+            if open_browser:
+                webbrowser.open(url)
             print("En attente du navigateur...")
             viewer.browser.wait(BROWSER_TIMEOUT)
             viewer.browser.clear()
@@ -128,6 +134,11 @@ def main(argv: Sequence[str] | None = None) -> None:
         default=VIEWER_PORT,
         help=f"port du viewer (défaut : {VIEWER_PORT})",
     )
+    show_parser.add_argument(
+        "--open",
+        action="store_true",
+        help="ouvrir le viewer dans le navigateur (sinon, s'y connecter soi-même)",
+    )
     commands.add_parser(
         "export",
         help="exporter les patrons en SVG, et en PDF (voir `kijuma export --help`)",
@@ -143,7 +154,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         return
     if rest:
         parser.error(f"arguments inconnus : {' '.join(rest)}")
-    show(args.port)
+    show(args.port, open_browser=args.open)
 
 
 if __name__ == "__main__":

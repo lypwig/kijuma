@@ -131,13 +131,25 @@ def test_show_waits_for_the_browser_before_the_first_run(
     monkeypatch.setattr(cli, "start_viewer", start)
     monkeypatch.setattr(cli.webbrowser, "open", events.append)
     monkeypatch.setattr("kijuma.watcher.watch_module", watch)
-    cli.main(["show", "--port", "4000"])
+    cli.main(["show", "--port", "4000", "--open"])
     assert events == [
         "viewer 4000",
         "http://127.0.0.1:4000/viewer",
         cli.MODULE,
         "terminate",
     ]
+
+
+def test_show_does_not_open_the_browser_without_the_open_option(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Sans `--open`, le viewer est lancé et attendu, mais le navigateur reste fermé."""
+    events: list[str] = []
+    monkeypatch.setattr(cli, "start_viewer", lambda _: FakeViewer(events))
+    monkeypatch.setattr(cli.webbrowser, "open", events.append)
+    monkeypatch.setattr("kijuma.watcher.watch_module", lambda *_: events.append("watch"))
+    cli.main(["show"])
+    assert events == ["watch", "terminate"]
 
 
 def test_show_reuses_a_running_viewer_without_waiting(
