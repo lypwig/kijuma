@@ -371,7 +371,7 @@ def test_base_edges_match_the_derived_values() -> None:
     assert pytest.approx(u.base_right, abs=TOLERANCE) == box.max.X
     assert pytest.approx(-u.base_half_width, abs=TOLERANCE) == box.min.Z
     # Le dos est celui du panneau arrière, seule face tournée vers l'arrière aussi grande
-    # (la jambe dépasse derrière, plus petite)
+    # (le pied dépasse derrière, plus petit)
     panel = [f for f in box_faces(base()) if f.area > 0.9 * c.base_size**2]
     assert max(f.center().Y for f in panel) == pytest.approx(u.base_back, abs=TOLERANCE)
 

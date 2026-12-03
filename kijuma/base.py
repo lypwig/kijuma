@@ -7,7 +7,7 @@ créé dans la même fonction que lui.
 """
 
 from datetime import date, datetime
-from math import atan2, cos, degrees, hypot, radians, sin, sqrt, tan
+from math import atan2, cos, degrees, hypot, radians, sin, sqrt
 from typing import NamedTuple
 
 from build123d import *
@@ -43,89 +43,54 @@ def tab_line_end() -> tuple[float, float]:
     return -c.base_size / 2, y - (x + c.base_size / 2)
 
 
-def support_gaps(edge: Edge, height: float) -> tuple[float, float]:
-    """Retourne le retrait des bouts du pli de la jambe, pour ne garder que `height`."""
-    # Le pli part du bas du bord, la hauteur est mesurée vers le haut
-    start, end = edge.position_at(0).Y, edge.position_at(1).Y
-    top = edge.length - height
-    return (0, top) if start < end else (top, 0)
+def foot_angle() -> float:
+    """Retourne l'angle du pli du pied en radians, jamais nul (0° est refusé)."""
+    return radians(max(c.base_foot_angle, MIN_BEND_ANGLE))
 
 
-def support_angle() -> float:
-    """Retourne l'angle du pli de la jambe en radians, jamais nul (0° est refusé)."""
-    return radians(max(c.base_support_angle, MIN_BEND_ANGLE))
-
-
-def support_fold_length() -> float:
-    """Retourne la longueur verticale du pli : la largeur de la jambe, vue de biais."""
-    return c.base_support_height / cos(radians(c.base_support_tilt))
-
-
-def support_plane() -> Plane:
-    """Retourne le plan moyen de la jambe : x le long de la jambe, y vertical."""
+def foot_plane() -> Plane:
+    """Retourne le plan moyen du pied : x le long du pied, y horizontal, vers la droite."""
     thickness, radius = c.cardboard_thickness, c.bend_radius
-    angle = support_angle()
+    angle = foot_angle()
 
-    # La jambe s'éloigne du panneau dans la direction `along`, `outward` est sa normale
-    # extérieure. Le centre du pliage est derrière la face arrière du panneau arrière.
-    along = -cos(angle), sin(angle)
-    outward = -sin(angle), -cos(angle)
-    center = -c.base_size / 2, u.base_back + radius
+    # Le pied part du haut du panneau arrière, en s'écartant de lui vers l'arrière. De haut
+    # en bas à 180°, il longe le panneau ; à 90° il part à l'horizontale vers l'arrière.
+    # `outward` est la normale extérieure du pied. Le centre du pliage est derrière la face
+    # arrière du panneau arrière, au niveau de son bord haut.
+    along = 0, sin(angle), cos(angle)
+    outward = 0, -cos(angle), sin(angle)
+    center = 0, u.base_back + radius, c.base_size / 2
 
-    # L'origine est à la fin du pli, sur le plan moyen de la jambe : c'est de là que
-    # est mesurée la longueur de la jambe, ce qui reste valable de 0° à 180°.
-    x = center[0] + (radius + thickness / 2) * outward[0]
-    y = center[1] + (radius + thickness / 2) * outward[1]
-    return Plane((x, y, 0), x_dir=(*along, 0), z_dir=(-outward[0], -outward[1], 0))
-
-
-def trim_support(sheet: BuildSheet) -> None:
-    """Taille la jambe en parallélogramme au bout carré, aux coins arrondis."""
-    # Posé sur sa jambe, le présentoir est incliné de `tilt` vers l'arrière : le bas de
-    # la jambe est alors horizontal. Dans le modèle (qui ne pivote pas), il monte donc vers
-    # l'arrière, de `tilt` mesuré dans le plan de la jambe, quel que soit son angle de pli.
-    # La jambe est large de `width` entre le bas et le haut, la longueur du bas est `length`
-    # le long de la jambe, et le bout est perpendiculaire au bas et au haut. Le côté du
-    # panneau, vertical, est donc plus long que `width`.
-    width, length = c.base_support_height, c.base_support_length
-    fold = support_fold_length()
-    tilt = radians(c.base_support_tilt)
-    slope = tan(tilt)  # montée par longueur de jambe
-    bottom = -c.base_size / 2
-
-    # Coins du bout : le haut est à la distance perpendiculaire `width`
-    far_bottom = length, bottom + length * slope
-    far_top = far_bottom[0] - width * sin(tilt), far_bottom[1] + width * cos(tilt)
-    with BuildSketch(mode=Mode.PRIVATE) as outline:
-        Polygon((0, bottom), far_bottom, far_top, (0, bottom + fold), align=None)
-        fillet(outline.vertices().sort_by(Axis.X)[-2:], c.fillet)
-    with (
-        BuildSketch(mode=Mode.PRIVATE) as flange_face,
-        Locations((length / 2, bottom + fold / 2)),
-    ):
-        Rectangle(length, fold)
-
-    # Le pli ne fait que la hauteur du côté du panneau : la jambe est d'abord un
-    # rectangle, que l'on rogne en bas et que l'on complète en haut pour en faire le
-    # parallélogramme
-    mid = u.to_sheet(support_plane())
-    u.sketch_on(sheet, mid, flange_face.sketch - outline.sketch, Mode.SUBTRACT)
-    u.sketch_on(sheet, mid, outline.sketch - flange_face.sketch)
+    # L'origine est à la fin du pli, sur le plan moyen du pied : c'est de là que
+    # est mesurée la longueur du pied, ce qui reste valable de 0° à 180°.
+    reach = radius + thickness / 2
+    origin = tuple(p + reach * n for p, n in zip(center, outward, strict=True))
+    return Plane(origin, x_dir=along, z_dir=tuple(-n for n in outward))
 
 
-def fold_support(sheet: BuildSheet) -> None:
-    """Plie le bord gauche du panneau arrière, vu de face, vers l'arrière."""
-    target = -c.base_size / 2, 0, back_panel_z(sheet)
-    edge = sheet.rims().filter_by(Axis.Y).sort_by_distance(target)[0]
-    gaps = support_gaps(edge, support_fold_length())
+def pierce_foot(sheet: BuildSheet) -> None:
+    """Perce le pied d'un trou circulaire au niveau du rivet."""
+    # Le rivet est à mi-hauteur du présentoir : à la moitié de sa hauteur depuis le pli
+    with BuildSketch(mode=Mode.PRIVATE) as hole, Locations((c.base_size / 2, 0)):
+        Circle(c.base_foot_hole_diam / 2)
+    u.sketch_on(sheet, u.to_sheet(foot_plane()), hole.sketch, Mode.SUBTRACT)
+
+
+def fold_foot(sheet: BuildSheet) -> None:
+    """Plie le haut du panneau arrière, au-dessus du rivet, vers l'arrière : le pied."""
+    target = 0, c.base_size / 2, back_panel_z(sheet)
+    edge = sheet.rims().filter_by(Axis.X).sort_by_distance(target)[0]
+
+    # Le pli ne garde que la largeur du pied, centrée sur le rivet
+    gap = (edge.length - c.base_foot_width) / 2
     flange(
         edge,
-        c.base_support_length,
-        degrees(support_angle()),
-        gaps=gaps,
+        c.base_size,
+        degrees(foot_angle()),
+        gaps=(gap, gap),
         length_from=LengthFrom.TANGENT,
     )
-    trim_support(sheet)
+    pierce_foot(sheet)
 
 
 def panel_gap() -> float:
@@ -545,7 +510,7 @@ def base_sheet() -> tuple[Part, BuildSheet]:
                 cut_strip_window(sheet, wall, angle, width)
 
             fold_tab(sheet)
-            fold_support(sheet)
+            fold_foot(sheet)
         thicken()
 
     return builder.part, sheet

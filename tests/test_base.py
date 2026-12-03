@@ -1,7 +1,7 @@
-"""Vérifie la forme du présentoir : jambe, rabat, tenons et dents."""
+"""Vérifie la forme du présentoir : pied, rabat, tenons et dents."""
 
 from datetime import date
-from math import acos, asin, atan2, cos, degrees, hypot, pi, radians, sin, sqrt, tan
+from math import acos, asin, atan2, cos, degrees, hypot, pi, radians, sin, sqrt
 
 import pytest
 from build123d import *
@@ -34,89 +34,74 @@ def body() -> Solid:
     return max(base().solids(), key=lambda s: s.volume)
 
 
-@pytest.fixture(scope="module")
-def outline() -> list[Edge]:
-    """Retourne les arêtes de la face extérieure de la jambe, pliée à 90°."""
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(c, "base_support_angle", 90)
-        body = max(base().solids(), key=lambda s: s.volume)
-    outer_x = -(c.base_size / 2 + c.cardboard_thickness / 2)  # au-delà du panneau arrière
+def foot_area() -> float:
+    """Retourne l'aire attendue de la face extérieure du pied : un rectangle, percé."""
+    hole = pi * (c.base_foot_hole_diam / 2) ** 2
+    return c.base_foot_width * c.base_size - hole
+
+
+def foot_face(part: Part) -> Face:
+    """Retourne la face extérieure du pied, quel que soit son pli."""
+    rad = radians(max(c.base_foot_angle, 0.01))
+    normal = -cos(rad), sin(rad)  # normale extérieure du pied, dans le plan (y, z)
+    body = max(part.solids(), key=lambda s: s.volume)
     faces = [
         f
         for f in body.faces()
         if f.geom_type == GeomType.PLANE
-        and f.normal_at().X < -FLAT_NORMAL
-        and outer_x > f.center().X
+        and pytest.approx(0, abs=TOLERANCE) == f.normal_at().X
+        and f.normal_at().Y * normal[0] + f.normal_at().Z * normal[1] > FLAT_NORMAL
+        # Hors du bout des tenons, qui dépassent derrière, et des panneaux eux-mêmes
+        and f.area > foot_area() / 2
+        and (
+            c.base_size / 2 + 1 < f.bounding_box().max.Z
+            or u.base_back + 1 < f.bounding_box().max.Y
+        )
     ]
-    assert len(faces) == 1, "face extérieure de la jambe introuvable"
-    return list(faces[0].edges())
+    assert len(faces) == 1, "face extérieure du pied introuvable"
+    return faces[0]
 
 
-def direction(edge: Edge) -> tuple[float, float]:
-    """Retourne la direction (y, z) d'une arête droite, orientée vers l'arrière."""
-    delta = edge.end_point() - edge.start_point()
-    sign = 1 if delta.Y > 0 else -1
-    return sign * delta.Y / edge.length, sign * delta.Z / edge.length
+@pytest.fixture(scope="module")
+def foot() -> Face:
+    """Retourne la face extérieure du pied, plié à 90° : à l'horizontale vers l'arrière."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(c, "base_foot_angle", 90)
+        return foot_face(base())
 
 
-def lines(outline: list[Edge]) -> tuple[Edge, Edge, Edge, Edge]:
-    """Retourne les côtés droits : panneau, bas, haut, bout."""
-    straight = [e for e in outline if e.geom_type == GeomType.LINE]
-    near = min(straight, key=lambda e: abs(direction(e)[0]))
-    others = [e for e in straight if e is not near]
-    end = min(others, key=lambda e: e.length)
-    sides = sorted((e for e in others if e is not end), key=lambda e: e.center().Z)
-    return near, sides[0], sides[1], end
+def test_foot_is_folded_from_the_top_edge(foot: Face) -> None:
+    """Le pli du pied est en haut du panneau arrière : il part du haut, vers l'arrière."""
+    box = foot.bounding_box()
+    # Plié à 90°, le pied est horizontal, au-dessus du panneau arrière
+    assert c.base_size / 2 < box.min.Z
+    assert u.base_back + c.bend_radius + c.cardboard_thickness > box.min.Y
+    assert foot.normal_at().Z > FLAT_NORMAL  # face extérieure, vers le haut
 
 
-def test_support_has_two_rounded_corners(outline: list[Edge]) -> None:
-    """Seuls les deux coins du bout sont arrondis, avec le rayon des angles."""
-    arcs = [e for e in outline if e.geom_type == GeomType.CIRCLE]
-    assert len(arcs) == 2  # noqa: PLR2004
-    for arc in arcs:
-        assert arc.radius == pytest.approx(c.fillet, abs=TOLERANCE)
+def test_foot_is_as_long_as_the_display_is_high(foot: Face) -> None:
+    """Le pied mesure la hauteur du présentoir, de la fin de son pli à son bout."""
+    box = foot.bounding_box()
+    assert pytest.approx(c.base_size, abs=TOLERANCE) == box.size.Y
+    # Il commence à la fin du pli, derrière le panneau arrière
+    assert pytest.approx(u.base_back + c.bend_radius, abs=TOLERANCE) == box.min.Y
 
 
-def test_support_panel_side_is_vertical(outline: list[Edge]) -> None:
-    """Le côté du panneau est vertical, et plus long que la largeur de la jambe."""
-    near = lines(outline)[0]
-    assert direction(near)[0] == pytest.approx(0, abs=TOLERANCE)
-    width = c.base_support_height / cos(radians(c.base_support_tilt))
-    assert near.length == pytest.approx(width, abs=TOLERANCE)
+def test_foot_is_centered_on_the_rivet(foot: Face) -> None:
+    """Le pied a la largeur voulue, centrée sur l'axe vertical du rivet."""
+    box = foot.bounding_box()
+    assert pytest.approx(c.base_foot_width, abs=TOLERANCE) == box.size.X
+    assert pytest.approx(0, abs=TOLERANCE) == box.center().X
 
 
-def test_support_width(outline: list[Edge]) -> None:
-    """Le bout mesure la largeur voulue, moins les deux arrondis."""
-    end = lines(outline)[3]
-    expected = c.base_support_height - 2 * c.fillet
-    assert end.length == pytest.approx(expected, abs=TOLERANCE)
-
-
-def test_support_bottom_rises_by_tilt(outline: list[Edge]) -> None:
-    """Le bas et le haut de la jambe montent vers l'arrière selon l'inclinaison."""
-    _, bottom, top, _ = lines(outline)
-    for edge in (bottom, top):
-        dy, dz = direction(edge)
-        assert degrees(atan2(dz, dy)) == pytest.approx(c.base_support_tilt, abs=TOLERANCE)
-
-
-def test_support_end_is_square(outline: list[Edge]) -> None:
-    """Le bout est à angle droit avec le bas et le haut."""
-    _, bottom, _, end = lines(outline)
-    (by, bz), (ey, ez) = direction(bottom), direction(end)
-    assert by * ey + bz * ez == pytest.approx(0, abs=TOLERANCE)
-
-
-def test_support_length(outline: list[Edge]) -> None:
-    """Le bas de la jambe s'étend de la longueur voulue derrière le panneau arrière."""
-    near, bottom, _, _ = lines(outline)
-    back = u.base_back + c.bend_radius  # fin du pli
-    # L'arrondi retire `fillet` de chaque côté du coin vif (angle droit)
-    reach = (bottom.length + c.fillet) * cos(radians(c.base_support_tilt))
-    assert near.center().Y + reach == pytest.approx(
-        back + c.base_support_length,
-        abs=TOLERANCE,
-    )
+def test_foot_has_a_hole_at_the_rivet(foot: Face) -> None:
+    """Le pied est percé d'un trou circulaire, à mi-longueur, centré sur le rivet."""
+    holes = [e for e in foot.edges() if e.geom_type == GeomType.CIRCLE]
+    assert len(holes) == 1
+    assert holes[0].radius == pytest.approx(c.base_foot_hole_diam / 2, abs=TOLERANCE)
+    assert pytest.approx(0, abs=TOLERANCE) == holes[0].arc_center.X
+    start = u.base_back + c.bend_radius
+    assert pytest.approx(start + c.base_size / 2, abs=TOLERANCE) == holes[0].arc_center.Y
 
 
 def wrap_outer_y() -> float:
@@ -401,47 +386,22 @@ def test_wrap_inner_corner_above_the_tab_is_rounded(body: Solid) -> None:
     assert ends[1] == pytest.approx((center[0] * scale, center[1] * scale), abs=TOLERANCE)
 
 
-def support_area() -> float:
-    """Retourne l'aire attendue de la face extérieure de la jambe, quel que soit son pli."""
-    # Dans le plan de la jambe : x le long de la jambe depuis la fin du pli, y vertical
-    width, length = c.base_support_height, c.base_support_length
-    tilt = radians(c.base_support_tilt)
-    far = length, length * tan(tilt)
-    top = far[0] - width * sin(tilt), far[1] + width * cos(tilt)
-    points = [(0, 0), far, top, (0, width / cos(tilt))]
-    shifted = [*points[1:], points[0]]
-    pairs = zip(points, shifted, strict=True)
-    double = sum(x1 * y2 - x2 * y1 for (x1, y1), (x2, y2) in pairs)
-    # Chacun des deux coins du bout, à angle droit, perd `r² (1 - pi/4)`
-    return abs(double) / 2 - 2 * c.fillet**2 * (1 - pi / 4)
-
-
 @pytest.mark.parametrize("angle", [0, 45, 90, 175, 180])
-def test_support_angle_is_configurable(
-    angle: float,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """La jambe garde le même contour dans son plan, quel que soit l'angle de pli."""
-    monkeypatch.setattr(c, "base_support_angle", angle)
+def test_foot_angle_is_configurable(angle: float, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Le pied garde le même contour dans son plan, quel que soit l'angle de pli."""
+    monkeypatch.setattr(c, "base_foot_angle", angle)
     part = base()
     assert part.is_valid
-    body = max(part.solids(), key=lambda s: s.volume)
-    rad = radians(max(angle, 0.01))
-    normal = -sin(rad), -cos(rad)  # normale extérieure de la jambe
-    back_y = u.base_back
-    walls = [
-        f
-        for f in body.faces()
-        if f.geom_type == GeomType.PLANE
-        and pytest.approx(0, abs=TOLERANCE) == f.normal_at().Z
-        and f.normal_at().X * normal[0] + f.normal_at().Y * normal[1] > FLAT_NORMAL
-        # Hors du bout des tenons, qui dépassent derrière le panneau
-        and f.area > support_area() / 2
-        # Hors du panneau arrière lui-même : à côté de lui, ou derrière lui
-        and (-c.base_size / 2 - TOLERANCE > f.center().X or back_y + 0.2 < f.center().Y)
-    ]
-    assert len(walls) == 1, "face extérieure de la jambe introuvable"
-    assert pytest.approx(support_area(), abs=0.1) == walls[0].area
+    assert pytest.approx(foot_area(), abs=0.1) == foot_face(part).area
+
+
+def test_foot_at_rest_lies_along_the_back_panel() -> None:
+    """Plié à 180°, le pied longe le panneau arrière sur toute sa hauteur, centré."""
+    face = foot_face(base())
+    box = face.bounding_box()
+    assert pytest.approx(-c.base_size / 2, abs=TOLERANCE) == box.min.Z
+    assert pytest.approx(c.base_size / 2, abs=TOLERANCE) == box.max.Z
+    assert u.base_back < box.min.Y
 
 
 def test_tab_hinge_is_at_45_degrees_to_the_left_side(body: Solid) -> None:

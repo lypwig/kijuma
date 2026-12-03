@@ -28,8 +28,7 @@ tab_step_angle = degrees(c.dial_tab_step / dial_radius)  # pas des onglets, en �
 # disque central et le cadran
 base_right_strip_pos = (c.dial_disc_diam + c.dial_diam) / 4
 
-# Distance du bas du présentoir à l'axe des cadrans, l'épaisseur du pli comprise : c'est
-# aussi son étendue à gauche, jusqu'au pli de la jambe
+# Distance du bas du présentoir à l'axe des cadrans, l'épaisseur du pli comprise
 base_half_width = c.base_size / 2 + c.cardboard_thickness + c.bend_radius
 # Bord droit du présentoir, à droite de l'axe des cadrans
 base_right = c.base_size / 2

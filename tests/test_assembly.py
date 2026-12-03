@@ -114,8 +114,14 @@ def test_rivet_heads_rest_on_the_card_and_on_the_back_panel(parts: list[Shape]) 
     rivet_box = parts[1].bounding_box()
     head_thickness = c.rivet_head[1]
     assert pytest.approx(-u.rivet_seat - head_thickness) == rivet_box.min.Y
-    # Une colonne autour du rivet isole le panneau arrière, dont on prend la face arrière
-    column = Box(2 * c.rivet_head[0], 100, 2 * c.rivet_head[0])
+    # Une colonne autour du rivet isole le panneau arrière, dont on prend la face arrière :
+    # elle s'arrête juste derrière lui, avant le pied, qui longe le dos à 1 mm
+    stop = u.base_back + u.min_gap
+    column = Pos(0, (stop - 50) / 2, 0) * Box(
+        2 * c.rivet_head[0],
+        stop + 50,
+        2 * c.rivet_head[0],
+    )
     back = (parts[0] & column).bounding_box().max.Y
     squeeze = max(0, STACK - c.rivet_length)
     expected = back - squeeze

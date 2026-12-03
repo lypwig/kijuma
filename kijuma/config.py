@@ -17,7 +17,7 @@ animated_end_pause = 2  # toute dernière pause, à la fin de l'animation
 animated_page_angle = 90  # course des feuillets du livret
 
 # --- Plis ---
-base_support_angle = 180  # angle du pli de la jambe
+base_foot_angle = 160  # angle du pli du pied
 
 # --- Scrutin ---
 animated_votes = (5, 5, 5, 5, 5)  # participants par mention, de la 1ère à la dernière
@@ -108,10 +108,9 @@ base_strip_stop = 2.5  # largeur des butées des tenons, de part et d'autre du b
 base_strip_barb = 1  # élargissement du bec dans la fenêtre, puis rétrécissement derrière
 base_strip_overhang = 1  # dépassement du bec derrière le panneau arrière
 
-# --- Jambe (support repliable à l'arrière) ---
-base_support_height = 50  # largeur de la jambe, entre ses bords haut et bas
-base_support_length = 150  # longueur horizontale de la jambe, depuis le panneau arrière
-base_support_tilt = 20  # inclinaison de la jambe
+# --- Pied (support repliable à l'arrière, plié depuis le haut) ---
+base_foot_width = 50  # largeur du pied, centré sur le rivet
+base_foot_hole_diam = 10  # diamètre du trou du pied, au niveau du rivet
 
 dial_travel = 160  # course des cadrans en °, centrée vers le haut
 
