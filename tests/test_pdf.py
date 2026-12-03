@@ -101,6 +101,17 @@ def test_pdf_draws_cuts_folds_and_engravings_with_their_style() -> None:
     )
 
 
+def test_pdf_draws_two_lines_per_fold_unless_single(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Un pli est tracé de deux lignes parallèles, ou d'une seule avec `single`."""
+    sheet = square_sheet("a")
+    double = build_pdf([sheet]).decode("cp1252").count(" S\n")
+    monkeypatch.setattr(c, "export_fold_gap", 0)
+    single = build_pdf([sheet]).decode("cp1252").count(" S\n")
+    assert double == single + 1
+
+
 def test_pdf_has_a_line_where_the_placement_ends() -> None:
     """Une ligne verticale, sur toute la largeur, est tracée à la fin des pièces."""
     text = build_pdf([square_sheet("a", (60, 40))]).decode("cp1252")

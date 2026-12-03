@@ -72,7 +72,7 @@ def piece_commands(piece: Piece) -> list[str]:
     """Retourne les opérateurs d'un patron placé : gravures, pliages, puis découpes."""
     return [
         *stroke_shapes(piece.engravings, c.export_engrave_line),
-        *stroke_shapes(piece.folds, c.export_fold_line),
+        *stroke_shapes(piece.fold_marks(), c.export_fold_line),
         *stroke_shapes(piece.cuts, c.export_cut_line),
     ]
 

@@ -378,8 +378,9 @@ def export_svg(placements: list[Placement], path: str, sheet: tuple[float, float
 
     Le groupe d'une pièce, à la racine du SVG et portant son label, contient ses calques
     Decoupe, Pliage et Gravure, nommés `label/calque`. Leurs pointillés viennent de la
-    config. Un dernier groupe, `Fin`, est la ligne verticale où le rangement s'arrête, à
-    l'écart et dans les marges de la config, sauf s'il reste trop peu de feuille.
+    config. Chaque pli est tracé par une ou deux lignes (`Piece.fold_marks`). Un dernier
+    groupe, `Fin`, est la ligne verticale où le rangement s'arrête, à l'écart et dans les
+    marges de la config, sauf s'il reste trop peu de feuille.
     """
     moved = [p.placed() for p in placements]
     groups = group_ids(moved)
@@ -396,7 +397,7 @@ def export_svg(placements: list[Placement], path: str, sheet: tuple[float, float
     add_layer(svg, f"{END_GROUP}/{END_GROUP}", c.export_end_line)
     for group, piece in zip(groups, moved, strict=True):
         svg.add_shape(piece.cuts, f"{group}/Decoupe")
-        svg.add_shape(piece.folds, f"{group}/Pliage")
+        svg.add_shape(piece.fold_marks(), f"{group}/Pliage")
         svg.add_shape(piece.engravings, f"{group}/Gravure")
     if ends := end_line(placements, sheet):
         svg.add_shape(Edge.make_line(*ends), f"{END_GROUP}/{END_GROUP}")

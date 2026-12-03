@@ -34,7 +34,7 @@ from kijuma.export import (
     parse_size,
     sheet_path,
 )
-from kijuma.nest import EXPORT_RESOLUTION, Piece, Placement, nest, used_length
+from kijuma.nest import EXPORT_RESOLUTION, Piece, Placement, double_fold, nest, used_length
 
 EYES_AND_MOUTH = 3
 TOLERANCE = 1e-3  # mm
@@ -161,6 +161,44 @@ def test_svg_has_cuts_and_folds(placements: list[Placement], tmp_path: Path) -> 
     assert "Cadre" not in layers
     assert layers["Decoupe"]
     assert layers["Pliage"]
+
+
+def test_double_fold_is_two_parallel_lines_around_the_fold() -> None:
+    """Un pli est tracé par deux lignes parallèles, écartées de `export_fold_gap`."""
+    fold = Edge.make_line((10, 5, 0), (40, 25, 0))
+    first, second = double_fold(fold)
+    assert first.length == pytest.approx(fold.length)
+    assert second.length == pytest.approx(fold.length)
+    assert first.tangent_at(0.5).dot(second.tangent_at(0.5)) == pytest.approx(1)
+    # Chacune est à la demi-écart du pli, de part et d'autre
+    half = c.export_fold_gap / 2
+    middle = Vertex(*fold.center())
+    assert first.distance_to(middle) == pytest.approx(half)
+    assert second.distance_to(middle) == pytest.approx(half)
+    assert (first.center() - second.center()).length == pytest.approx(c.export_fold_gap)
+
+
+def test_svg_draws_each_fold_once_when_single(
+    placements: list[Placement],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Avec `export_fold_gap` nul, le calque de pliage a un seul trait par pli."""
+    monkeypatch.setattr(c, "export_fold_gap", 0)
+    path = tmp_path / "kijuma.svg"
+    export_svg(placements, str(path), SHEET)
+    root = ET.parse(path).getroot()  # noqa: S314
+    folds = sum(len(p.placed().folds) for p in placements)
+    assert len(svg_layers(root)["Pliage"]) == folds
+
+
+def test_svg_draws_each_fold_twice(placements: list[Placement], tmp_path: Path) -> None:
+    """Le calque de pliage a deux traits par pli."""
+    path = tmp_path / "kijuma.svg"
+    export_svg(placements, str(path), SHEET)
+    root = ET.parse(path).getroot()  # noqa: S314
+    folds = sum(len(p.placed().folds) for p in placements)
+    assert len(svg_layers(root)["Pliage"]) == 2 * folds
 
 
 def test_svg_lines_use_the_configured_dashes(

@@ -44,7 +44,8 @@ export_pdf_label_size = 30  # taille du nom de la feuille dans le PDF, en points
 
 # --- Lignes du SVG : épaisseur, couleur, pointillés en mm ---
 export_cut_line = 0.001, "red", ""  # découpe
-export_fold_line = 0.001, "blue", "2 2"  # pliage
+export_fold_line = 0.001, "blue", ""  # pliage
+export_fold_gap = 1  # écart entre les 2 lignes parallèles d'un pli (0 pour une seule ligne)
 export_engrave_line = 0.001, "lime", ""  # gravure
 export_end_line = 0.001, "black", ""  # ligne verticale où le rangement des pièces s'arrête
 

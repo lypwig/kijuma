@@ -21,6 +21,13 @@ EXPORT_RESOLUTION = 1  # taille des pixels de la grille de rangement
 THRESHOLD = 0.5  # seuil entre un pixel vide et un pixel occupé, après convolution
 
 
+def double_fold(fold: Edge) -> list[Edge]:
+    """Retourne les deux lignes parallèles, écartées de `export_fold_gap`, d'un pli."""
+    direction = fold.tangent_at(0.5)
+    shift = Vector(-direction.Y, direction.X, 0) * (c.export_fold_gap / 2)
+    return [fold.moved(Location(shift)), fold.moved(Location(-shift))]
+
+
 @dataclass
 class Piece:
     """Le patron à plat d'une pièce : son contour de découpe et ses lignes de pliage."""
@@ -30,6 +37,16 @@ class Piece:
     cuts: list[Wire]  # traits de découpe : le contour, et les bords des tenons
     folds: list[Edge]
     engravings: list[Wire] = field(default_factory=list)  # textes à graver ou imprimer
+
+    def fold_marks(self) -> list[Edge]:
+        """
+        Retourne les lignes qui marquent les plis sur le SVG et le PDF.
+
+        Chaque pli est deux lignes parallèles, ou une seule si `export_fold_gap` est nul.
+        """
+        if not c.export_fold_gap:
+            return list(self.folds)
+        return [line for fold in self.folds for line in double_fold(fold)]
 
     def moved(self, location: Location) -> "Piece":
         """Retourne le patron déplacé."""
