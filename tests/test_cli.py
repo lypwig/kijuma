@@ -84,8 +84,8 @@ def test_export_forwards_its_arguments(monkeypatch: pytest.MonkeyPatch) -> None:
         "kijuma.export.main",
         lambda argv, prog=None: calls.append((list(argv), prog)),
     )
-    cli.main(["export", "sortie", "--pdf", "--cards", "5"])
-    assert calls == [(["sortie", "--pdf", "--cards", "5"], "kijuma export")]
+    cli.main(["export", "sortie", "--no-pdf", "--cards", "5"])
+    assert calls == [(["sortie", "--no-pdf", "--cards", "5"], "kijuma export")]
 
 
 def test_export_help_is_the_one_of_the_export(capsys: pytest.CaptureFixture[str]) -> None:
@@ -94,7 +94,7 @@ def test_export_help_is_the_one_of_the_export(capsys: pytest.CaptureFixture[str]
         cli.main(["export", "--help"])
     out = capsys.readouterr().out
     assert "usage: kijuma export" in out
-    assert "--pdf" in out
+    assert "--no-pdf" in out
 
 
 class FakeViewer:

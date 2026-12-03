@@ -646,9 +646,10 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> None:
             f"(remplace `export_{name}_sheet_size`)",
         )
     parser.add_argument(
-        "--pdf",
-        action="store_true",
-        help=f"écrire aussi toutes les feuilles dans un seul PDF, {PDF_FILE}",
+        "--no-pdf",
+        dest="pdf",
+        action="store_false",
+        help=f"ne pas écrire le PDF qui regroupe toutes les feuilles, {PDF_FILE}",
     )
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--cardboard", action="store_true", help="n'exporter que le carton")

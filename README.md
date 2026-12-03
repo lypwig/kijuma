@@ -79,7 +79,7 @@ Pour exporter les fichiers SVG pour la découpe du papier et carton :
 
     kijuma export [dossier]
 
-Les fichiers svg pour sont alors générés dans le dossier de sortie (`./export` par défaut). Il est possible de paramétrer les dimentions des feuilles utilisées via la CLI (voir plus bas).
+Les fichiers svg pour sont alors générés dans le dossier de sortie (`./export` par défaut), ainsi qu'un document PDF de prévisualisation.
 
 Options CLI (`kijuma export --help`) :
 
@@ -87,6 +87,7 @@ Options CLI (`kijuma export --help`) :
 - `--cards PLAGE` : nombres de participants, une jauge chacun, séparés par des virgules ou en plage avec un tiret, comme "5,10-12,25" (`config.participants_amount` par défaut)
 - `--cardboard-size LxL` : longueur et largeur des feuilles de carton en mm (`config.export_cardboard_sheet_size` par défaut)
 - `--paper-size LxL` : longueur et largeur des feuilles de papier en mm (remplace `config.export_paper_sheet_size`  par défaut)
+- `--no-pdf` : ne pas générer le PDF de prévisualisation
 - `--cardboard` : n'exporter que le carton
 - `--paper` : n'exporter que le papier
 
