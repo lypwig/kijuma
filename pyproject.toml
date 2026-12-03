@@ -22,6 +22,7 @@ dev = [
     "basedpyright",
     "cadquery-ocp",
     "ocp-viewer",
+    "poethepoet",
     "pytest",
     "pytest-xdist",
     "ruff",
@@ -53,6 +54,14 @@ venv = ".venv"
 
 [tool.ty.environment]
 python = ".venv"
+
+[tool.poe.tasks.check]
+ignore_fail = "return_non_zero"
+sequence = [
+    { cmd = "ruff format --check" },
+    { cmd = "ruff check" },
+    { cmd = "ty check" },
+]
 
 # necessary for sheet metal until 0.14.0 is out
 [tool.uv.sources]
