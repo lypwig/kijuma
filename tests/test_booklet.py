@@ -97,7 +97,7 @@ def foot_corner_area(reach: float) -> float:
     """Retourne l'aire que retire à une page le congé du coin du bord et de l'arc du bas."""
     swing = rivet_position()[1] - fold_height()
     angle = pi / 2 + asin(reach / swing)  # l'angle est obtus
-    return c.fillet**2 * (1 / tan(angle / 2) - (pi - angle) / 2)
+    return c.light_fillet**2 * (1 / tan(angle / 2) - (pi - angle) / 2)
 
 
 def corners(radius: float) -> float:

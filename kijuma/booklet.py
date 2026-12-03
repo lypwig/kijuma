@@ -117,13 +117,13 @@ def round_corners(sketch: BuildSketch, edges: dict[str, float], slot: int | None
             lambda v: Vector(v).sub(Vector(0, bottom)).length > EPSILON,
         )
 
-        # Les onglets sont arrondis à part : leurs coins ne dépendent pas des autres
+        # Les onglets ont de petits congés à part : leurs coins ne dépendent pas des autres
         tabs = vertices.filter_by(
             lambda v: tabs_end + EPSILON > v.X and tabs_top + EPSILON > v.Y,
         )
         vertices = ShapeList(v for v in vertices if v not in tabs)
         if tabs:
-            fillet(tabs, c.fillet)
+            fillet(tabs, c.light_fillet)
             vertices = ShapeList(sketch.vertices().sort_by_distance(v)[0] for v in vertices)
     fillet(vertices, c.fillet)
     fillet(sketch.vertices().sort_by_distance(top_left)[:1], c.booklet_rivet_inset)
