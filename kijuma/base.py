@@ -335,7 +335,7 @@ def fold_tab(sheet: BuildSheet) -> None:
     # celui des autres tenons
     middle = (first[0] + second[0]) / 2, (first[1] + second[1]) / 2
     edge = sheet.rims().sort_by_distance((*middle, 0))[0]
-    flange(edge, radius + panel_gap() + thickness - u.min_gap, -90)
+    flange(edge, strip_length(), -90)
 
     # Le mur du tenon est à `rayon + demi-épaisseur` de la charnière, côté vide
     dx, dy = second[0] - first[0], second[1] - first[1]
@@ -378,13 +378,28 @@ def strip_fit(edge: Edge, center: tuple[float, float], width: float) -> tuple[fl
     return max(0, offset - width / 2), max(0, edge.length - offset - width / 2)
 
 
+def strip_length() -> float:
+    """Retourne la longueur plane d'un tenon, de son pli au bout du bec."""
+    # Le bec traverse le panneau arrière et dépasse derrière de `base_strip_overhang`, à un
+    # jeu symbolique près : un bout dans le plan d'une autre face ferait échouer la tôle
+    thickness = c.cardboard_thickness
+    reach = c.bend_radius + panel_gap() + thickness + c.base_strip_overhang
+    return reach - u.min_gap
+
+
 def shape_strip_head(
     sheet: BuildSheet,
     center: tuple[float, float],
     angle: float,
     width: float,
 ) -> None:
-    """Taille le bout du tenon en bec étroit, qui traverse le panneau arrière."""
+    """
+    Taille le bout du tenon en bec qui traverse le panneau arrière, et s'y accroche.
+
+    Le bec est de la largeur de la fenêtre contre la face avant du panneau arrière. Il
+    s'élargit de `base_strip_barb` en la traversant, ce qui le fait passer en force, puis
+    rétrécit d'autant derrière la face arrière, sur le dépassement du bec.
+    """
     thickness = c.cardboard_thickness
     head = width - 2 * c.base_strip_stop
 
@@ -398,12 +413,25 @@ def shape_strip_head(
         z_dir=(-sin_a, cos_a, 0),
     )
     inner, outer = head / 2, width / 2 + 1
+    barb = inner + c.base_strip_barb / 2
 
-    # Dans le plan du tenon : x depuis son centre, y depuis la face du panneau
+    # Dans le plan du tenon : x depuis son centre, y depuis le milieu du panneau arrière,
+    # vers l'arrière. La matière retirée de chaque côté est limitée par le profil du bec :
+    # étroit contre la face avant, le plus large sur la face arrière, de nouveau étroit au
+    # bout. Elle dépasse du bout d'un millimètre, dans le vide.
+    front, rear = -thickness / 2, thickness / 2
+    tip = rear + c.base_strip_overhang
     with BuildSketch(mode=Mode.PRIVATE) as shoulders:
         for sign in (-1, 1):
-            with Locations((sign * (inner + outer) / 2, thickness / 2)):
-                Rectangle(outer - inner, 2 * thickness)
+            Polygon(
+                (sign * outer, front),
+                (sign * inner, front),
+                (sign * barb, rear),
+                (sign * inner, tip),
+                (sign * inner, tip + 1),
+                (sign * outer, tip + 1),
+                align=None,
+            )
     u.sketch_on(sheet, mid, shoulders.sketch, Mode.SUBTRACT)
 
 
@@ -484,9 +512,8 @@ def base_sheet() -> tuple[Part, BuildSheet]:
                 # fenêtre de la tôle arrière, qui retient la base du tenon.
                 edge = sheet.rims().sort_by_distance((*center, 0))[0]
 
-                # Elle se prolonge d'une épaisseur, pour traverser la fenêtre du panneau
-                # arrière, sans que son bout soit dans le plan de la face arrière
-                length = radius + spacing + thickness - u.min_gap
+                # Elle traverse la fenêtre du panneau arrière et dépasse derrière
+                length = strip_length()
                 flange(edge, length, -90, gaps=strip_fit(edge, center, width))
 
                 reach = radius + thickness / 2

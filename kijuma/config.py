@@ -103,6 +103,8 @@ base_back_date_format = "%d/%m/%y"  # format de la date de l'export dans le text
 base_right_strip_width = 20  # largeur de la base du tenon horizontal à droite
 base_left_strip_width = 20  # largeur du tenon à 45° à gauche
 base_strip_stop = 2.5  # largeur des butées des tenons, de part et d'autre du bec
+base_strip_barb = 1  # élargissement du bec dans la fenêtre, puis rétrécissement derrière
+base_strip_overhang = 1  # dépassement du bec derrière le panneau arrière
 
 # --- Jambe (support repliable à l'arrière) ---
 base_support_height = 50  # largeur de la jambe, entre ses bords haut et bas

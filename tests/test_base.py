@@ -9,6 +9,7 @@ from build123d import *
 from kijuma import config as c
 from kijuma import utils as u
 from kijuma.base import (
+    Strip,
     back_engraving,
     back_marks,
     back_strokes,
@@ -423,6 +424,8 @@ def test_support_angle_is_configurable(
         if f.geom_type == GeomType.PLANE
         and pytest.approx(0, abs=TOLERANCE) == f.normal_at().Z
         and f.normal_at().X * normal[0] + f.normal_at().Y * normal[1] > FLAT_NORMAL
+        # Hors du bout des tenons, qui dépassent derrière le panneau
+        and f.area > support_area() / 2
         # Hors du panneau arrière lui-même : à côté de lui, ou derrière lui
         and (-c.base_size / 2 - TOLERANCE > f.center().X or back_y + 0.2 < f.center().Y)
     ]
@@ -494,10 +497,51 @@ def test_wrap_tab_follows_the_cut_and_reaches_the_back_panel(body: Solid) -> Non
         < c.base_left_strip_width
     ]
     assert walls, "mur du tenon introuvable"
-    # Le mur va du rabat jusqu'à la face arrière du panneau arrière
-    back_face = u.base_back
-    assert max(f.bounding_box().max.Y for f in walls) == pytest.approx(back_face)
+    # Le mur va du rabat jusqu'au bout du bec, qui dépasse derrière le panneau arrière, à un
+    # jeu symbolique près
+    tip = u.base_back + c.base_strip_overhang - u.min_gap
+    assert max(f.bounding_box().max.Y for f in walls) == pytest.approx(tip, abs=TOLERANCE)
     assert min(f.bounding_box().min.Y for f in walls) == pytest.approx(0, abs=TOLERANCE)
+
+
+def strip_width_at(body: Solid, strip: Strip, depth: float) -> float:
+    """Retourne la largeur du bec du tenon de droite à la profondeur `depth` (y)."""
+    angle = radians(strip.angle)
+    reach = c.bend_radius + c.cardboard_thickness / 2
+    center = (
+        strip.center[0] - sin(angle) * reach,
+        strip.center[1] + cos(angle) * reach,
+    )
+    # Une tranche fine du présentoir, autour du tenon : sa largeur est celle du bec
+    slab = Pos(center[0], depth, center[1]) * Box(2 * c.base_right_strip_width, 0.002, 40)
+    near = [
+        v
+        for solid in (body & slab).solids()
+        for v in solid.vertices()
+        if hypot(v.X - center[0], v.Z - center[1]) < c.base_right_strip_width
+    ]
+    along = [(v.X - center[0]) * cos(angle) + (v.Z - center[1]) * sin(angle) for v in near]
+    return max(along) - min(along)
+
+
+def test_strip_head_widens_in_the_window_then_narrows_behind_the_panel(body: Solid) -> None:
+    """Le bec s'élargit en traversant la fenêtre, puis rétrécit derrière le panneau."""
+    (strip,) = strips()
+    window = strip.width - 2 * c.base_strip_stop
+    barb, panel = c.base_strip_barb, u.back_front
+    # Contre la face avant du panneau arrière, il a la largeur de la fenêtre
+    assert strip_width_at(body, strip, panel + 0.01) == pytest.approx(window, abs=0.05)
+    # Il s'élargit, à mesure qu'il avance, de `barb` sur l'épaisseur du panneau
+    middle = strip_width_at(body, strip, panel + c.cardboard_thickness / 2)
+    assert middle == pytest.approx(window + barb / 2, abs=0.05)
+    # Il est le plus large sur la face arrière
+    rear = u.base_back - 0.01
+    assert strip_width_at(body, strip, rear) == pytest.approx(window + barb, abs=0.05)
+    # Derrière, il rétrécit de nouveau, jusqu'à la largeur de la fenêtre au bout
+    behind = u.base_back + c.base_strip_overhang / 2
+    assert strip_width_at(body, strip, behind) == pytest.approx(window + barb / 2, abs=0.05)
+    tip = u.base_back + c.base_strip_overhang - 0.01
+    assert strip_width_at(body, strip, tip) == pytest.approx(window, abs=0.05)
 
 
 def test_back_text_gathers_the_project_values_and_the_date() -> None:
