@@ -46,8 +46,8 @@ def test_angles_decrease_from_the_back_to_the_front() -> None:
 
 def test_the_first_dial_ends_on_the_maximum_tick() -> None:
     """Le 1er cadran finit à l'angle du grand trait du maximum, depuis le 0 du cadran."""
-    # Le 0 est à 180°, le maximum à `long_angles()[0]`
-    assert dial_angles()[0] == pytest.approx(180 - long_angles()[0])
+    # Le 0 est à `rest_angle`, le maximum à `long_angles()[0]`
+    assert dial_angles()[0] == pytest.approx(u.rest_angle - long_angles()[0])
 
 
 def test_last_dial_moves_once() -> None:

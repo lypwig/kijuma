@@ -33,20 +33,20 @@ def head_squeeze() -> float:
     return ring * max(0, STACK - c.rivet_length)
 
 
-# Positions testées, en degrés dans le sens de l'animation : les angles décroissent de
-# l'arrière à l'avant, et sont tous des multiples du pas des crans.
+# Positions testées, en degrés dans le sens de l'animation, depuis le repos des cadrans :
+# les angles décroissent de l'arrière à l'avant, et ne dépassent pas la course.
 POSITIONS = {
     "initial": (0, 0, 0, 0, 0),
     "arrière seul": (90, 0, 0, 0, 0),
-    "arrière à fond": (180, 0, 0, 0, 0),
+    "arrière à fond": (c.dial_travel, 0, 0, 0, 0),
     "ensemble 30": (30, 30, 30, 30, 30),
     "ensemble 90": (90, 90, 90, 90, 90),
-    "ensemble 180": (180, 180, 180, 180, 180),
+    "ensemble à fond": (c.dial_travel,) * 5,
     "deux paires": (90, 90, 30, 30, 0),
     "escalier 30": (120, 90, 60, 30, 0),
     "escalier 20": (99, 81, 60, 39, 21),
     "escalier fin": (12, 9, 6, 3, 0),
-    "escalier haut": (180, 150, 120, 90, 60),
+    "escalier haut": (c.dial_travel, 150, 120, 90, 60),
     "fin d'animation": tuple(dial_angles()),
 }
 
@@ -67,10 +67,14 @@ def parts() -> list[Shape]:
 
 def overlaps(parts: list[Shape], angles: tuple[float, ...]) -> list[str]:
     """Retourne les paires de pièces qui se superposent, avec le volume commun."""
-    # Les cadrans pivotent autour de l'axe du rivet, qui passe par l'origine
+    # Les cadrans pivotent autour de l'axe du rivet, qui passe par l'origine, depuis leur
+    # repos, décalé de la marge de la course
     moved = [
         *parts[:2],
-        *(d.rotate(Axis.Y, a) for d, a in zip(parts[2:], angles, strict=True)),
+        *(
+            d.rotate(Axis.Y, u.travel_margin + a)
+            for d, a in zip(parts[2:], angles, strict=True)
+        ),
     ]
     found = []
     for first, second in combinations(moved, 2):

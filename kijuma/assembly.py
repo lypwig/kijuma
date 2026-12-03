@@ -48,6 +48,11 @@ def merit_profile() -> Compound:
         engraving_part.location = dial_part.location
         groups.append(Compound(label=c.dials[i][0], children=[dial_part, engraving_part]))
     dials_group = Compound(label=c.dials_group_label, children=groups)
+
+    # Au repos, les cadrans sont au 0 de la jauge, à la marge de la course du bout gauche
+    dials_group.location = (
+        Location((0, 0, 0), (0, u.travel_margin, 0)) * dials_group.location
+    )
     base_part.label = c.base_group_label
     return Compound(
         label=c.merit_profile_label,

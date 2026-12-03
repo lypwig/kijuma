@@ -112,7 +112,8 @@ base_support_tilt = 20  # inclinaison de la jambe
 
 # --- Battant (replié sur la face avant, côté droit) ---
 base_cover_disc_diam = 71  # diamètre du disque du battant, autour du rivet
-teeth_count = 120  # nombre de crans sur 180° (traits de la jauge et angles des cadrans)
+dial_travel = 160  # course des cadrans en °, centrée vers le haut
+teeth_count = 120  # nombre de crans sur la course des cadrans (jauge et angles des cadrans)
 
 # --- Rabat (contourne la tranche droite, recouvre le battant) ---
 base_wrap_length = 180  # longueur du rabat replié sur la face avant, après la tranche
@@ -122,7 +123,7 @@ base_wrap_slot_spacing = 110  # écart entre les fentes verticales
 base_wrap_slot_v_height = 50  # hauteur du centre des fentes verticales en partant du bas
 base_wrap_slot_v_radius = 10  # rayon des arcs aux extrémités des fentes verticales
 base_wrap_slot_arc_diam = 50  # diamètre de la fente circulaire
-base_wrap_slot_arc_angle = 200  # angle de la fente circulaire
+base_wrap_slot_arc_angle = dial_travel + 20  # angle de la fente circulaire, centrée en haut
 
 # === Cadran ===
 

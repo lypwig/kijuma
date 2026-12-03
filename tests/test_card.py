@@ -285,17 +285,18 @@ def test_ticks_fall_on_the_notches(
     monkeypatch: pytest.MonkeyPatch,
     participants: int,
 ) -> None:
-    """Chaque trait est sur un cran du disque, le 0 à 180°, et le maximum au-dessus."""
+    """Chaque trait est sur un cran, le 0 au repos des cadrans, le maximum au-dessus."""
     monkeypatch.setattr(card_module, "PARTICIPANTS_AMOUNT", participants)
     angles = tick_angles()
     assert len(angles) == participants + 1
-    assert angles[-1] == pytest.approx(180)
-    assert angles[0] >= 0
+    assert angles[-1] == pytest.approx(u.rest_angle)
+    assert angles[0] >= u.travel_margin - 1e-6
     for angle in angles:
-        assert angle / u.notch_step == pytest.approx(round(angle / u.notch_step), abs=1e-6)
-    # Le pas est le plus grand nombre entier de crans qui tient dans les 180°
+        notches = (angle - u.travel_margin) / u.notch_step
+        assert notches == pytest.approx(round(notches), abs=1e-6)
+    # Le pas est le plus grand nombre entier de crans qui tient dans la course
     assert tick_step() == pytest.approx(u.notch_step * (c.teeth_count // participants))
-    assert angles[0] == pytest.approx(180 - participants * tick_step())
+    assert angles[0] == pytest.approx(u.rest_angle - participants * tick_step())
 
 
 def test_odd_maximum_is_engraved_where_the_next_even_number_would_be(

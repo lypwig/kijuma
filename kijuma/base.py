@@ -70,7 +70,7 @@ def window_bottom() -> tuple[float, float]:
     # centre du cadran. Il quitte le bord radial à la distance `radius` de ce centre.
     inner = view_radii()[1]
     radius = sqrt((inner + c.fillet) ** 2 - c.fillet**2)
-    angle = radians(base_view_angle)
+    angle = radians(base_view_angle - u.travel_margin)
     return -radius * cos(angle), -radius * sin(angle)
 
 
@@ -546,7 +546,7 @@ def view_window() -> Sketch:
     """Construit la fenêtre en arc de cercle, décalée vers l'extérieur du cadran."""
     outer, inner = view_radii()
     with BuildSketch() as sketch:
-        with BuildSketch(Rotation(90, 0, -180)):
+        with BuildSketch(Rotation(90, 0, u.rest_angle)):
             Circle(outer, base_view_angle, None)
         Circle(inner, mode=Mode.SUBTRACT)
     return sketch.sketch_local
@@ -681,10 +681,11 @@ def base_sheet() -> tuple[Part, BuildSheet]:
             # Fenêtre du panneau avant, pour voir le bout des tenons, avec ses arrondis
             with BuildSketch(mode=Mode.SUBTRACT):
                 insert(view_window())
-            end_angle = base_view_angle - 180
+            end_angle = base_view_angle - u.travel_margin - 180
             fillet(u.polar_vertices(sheet.vertices(), end_angle, view_radii()), c.fillet)
 
-            # Et le départ de la fenêtre, où son arc intérieur rejoint le bord plat
+            # Et le départ de la fenêtre, où son arc intérieur rejoint le bord plat (180°) :
+            # la fenêtre part un peu au-dessus de lui, dans le vide
             fillet(u.polar_vertices(sheet.vertices(), 180, view_radii()[1:]), c.fillet)
 
             # Bord à 45° sous la fenêtre, jusqu'au côté gauche, avec son arrondi, et la

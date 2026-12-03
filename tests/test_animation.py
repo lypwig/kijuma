@@ -36,7 +36,7 @@ def test_dials_reach_their_final_angles_then_go_back_to_zero() -> None:
     assert peaks == pytest.approx(dial_angles())
     for _, values in tracks.values():
         assert values[0] == 0
-        assert values[-1] == 0
+        assert values[-1] == pytest.approx(0, abs=1e-9)
 
 
 def test_tracks_are_increasing_in_time() -> None:
