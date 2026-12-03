@@ -41,7 +41,6 @@ back_front = base_back - c.cardboard_thickness
 # droite, sur les 180° du demi-cercle
 travel_margin = (180 - c.dial_travel) / 2  # marge de chaque côté de la course, en °
 rest_angle = 180 - travel_margin  # angle du 0 de la jauge et de repos des cadrans, en °
-notch_step = c.dial_travel / c.teeth_count  # pas angulaire des crans, en °
 base_slot_angle = (
     rest_angle + len(c.dials) * c.dial_slot_step
 )  # angle du bout de la fente du présentoir

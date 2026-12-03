@@ -110,7 +110,6 @@ base_support_length = 150  # longueur horizontale de la jambe, depuis le panneau
 base_support_tilt = 20  # inclinaison de la jambe
 
 dial_travel = 160  # course des cadrans en °, centrée vers le haut
-teeth_count = 120  # nombre de crans sur la course des cadrans (jauge et angles des cadrans)
 
 # --- Rabat (contourne la tranche droite, recouvre la face avant) ---
 base_wrap_length = 180  # longueur du rabat replié sur la face avant, après la tranche

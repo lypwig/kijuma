@@ -28,13 +28,10 @@ def test_each_move_is_the_vote_count_of_the_dial_left_behind() -> None:
     assert angles == pytest.approx([v * tick_step() for v in c.animated_votes])
 
 
-def test_angles_are_on_the_notches() -> None:
-    """Chaque cadran s'arrête sur un cran."""
+def test_angles_stay_within_the_travel() -> None:
+    """Aucun cadran ne dépasse la course."""
     for angle in dial_angles():
-        assert angle / u.notch_step == pytest.approx(
-            round(angle / u.notch_step),
-            abs=TOLERANCE,
-        )
+        assert -TOLERANCE <= angle <= c.dial_travel + TOLERANCE
 
 
 def test_angles_decrease_from_the_back_to_the_front() -> None:

@@ -30,7 +30,7 @@ def moving_spans(times: list[float], values: list[float]) -> list[tuple[float, f
 
 
 def test_dials_reach_their_final_angles_then_go_back_to_zero() -> None:
-    """Chaque cadran atteint son angle de fin, sur un cran, puis revient à 0."""
+    """Chaque cadran atteint son angle de fin, puis revient à 0."""
     tracks = dial_tracks()
     peaks = [max(tracks[label][1]) for label, _ in c.dials]
     assert peaks == pytest.approx(dial_angles())

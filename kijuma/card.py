@@ -84,23 +84,22 @@ def card_outline() -> Face:
 
 
 def tick_step() -> float:
-    """Retourne l'écart angulaire entre deux traits, en nombre entier de crans."""
-    # N participants font N intervalles, qui doivent tenir dans la course des crans
+    """Retourne l'écart angulaire entre deux traits."""
+    # N participants font N intervalles, qui se partagent toute la course des cadrans
     count = PARTICIPANTS_AMOUNT
-    if count < 1 or count > c.teeth_count:
-        msg = f"{count} participants ne tiennent pas sur {c.teeth_count} crans"
+    if count < 1:
+        msg = f"{count} participants : il en faut au moins un"
         raise ValueError(msg)
-    return u.notch_step * (c.teeth_count // count)
+    return c.dial_travel / count
 
 
 def tick_angles() -> list[float]:
     """
     Retourne les angles des traits de la graduation, dans l'ordre croissant.
 
-    Chaque trait est sur un cran du disque. Le dernier, celui du 0, est au bout gauche de
-    la course (`rest_angle`) et les suivants avancent vers la droite d'un nombre entier de
-    crans : le trait du nombre maximal est donc à `rest_angle` moins ce nombre de crans,
-    souvent au-dessus de la marge de droite.
+    Les traits sont à pas égaux sur toute la course des cadrans, quel que soit le nombre
+    de participants : le dernier, celui du 0, est au bout gauche (`rest_angle`) et le
+    premier, celui du nombre maximal, au bout droit (`travel_margin`).
     """
     step, count = tick_step(), PARTICIPANTS_AMOUNT
     return [u.rest_angle - step * (count - i) for i in range(count + 1)]

@@ -158,7 +158,7 @@ def tilt_of(wire: Wire) -> float:
 
 
 def test_ticks_are_radial_on_the_upper_half() -> None:
-    """La graduation est faite de traits radiaux, depuis le rivet, aux angles des crans."""
+    """La graduation est faite de traits radiaux, depuis le rivet, aux angles des traits."""
     center = Vector(0, 0)
     angles = [*tick_angles(), long_angles()[1]]
     for tick in card_ticks():
@@ -281,22 +281,20 @@ def test_one_digit_in_two_when_participants_are_many(
 
 
 @pytest.mark.parametrize("participants", range(3, 41))
-def test_ticks_fall_on_the_notches(
+def test_ticks_span_the_whole_travel(
     monkeypatch: pytest.MonkeyPatch,
     participants: int,
 ) -> None:
-    """Chaque trait est sur un cran, le 0 au repos des cadrans, le maximum au-dessus."""
+    """Les traits sont à pas égaux, du 0 au repos au maximum en bout de course."""
     monkeypatch.setattr(card_module, "PARTICIPANTS_AMOUNT", participants)
     angles = tick_angles()
     assert len(angles) == participants + 1
     assert angles[-1] == pytest.approx(u.rest_angle)
-    assert angles[0] >= u.travel_margin - 1e-6
-    for angle in angles:
-        notches = (angle - u.travel_margin) / u.notch_step
-        assert notches == pytest.approx(round(notches), abs=1e-6)
-    # Le pas est le plus grand nombre entier de crans qui tient dans la course
-    assert tick_step() == pytest.approx(u.notch_step * (c.teeth_count // participants))
-    assert angles[0] == pytest.approx(u.rest_angle - participants * tick_step())
+    assert angles[0] == pytest.approx(u.travel_margin)
+    assert angles[-1] - angles[0] == pytest.approx(c.dial_travel)
+    assert tick_step() == pytest.approx(c.dial_travel / participants)
+    steps = [b - a for a, b in pairwise(angles)]
+    assert steps == pytest.approx([tick_step()] * participants)
 
 
 def test_odd_maximum_is_engraved_where_the_next_even_number_would_be(
