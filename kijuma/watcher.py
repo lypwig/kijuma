@@ -18,6 +18,11 @@ def run_module(module: str, protected: set[str]) -> None:
     for name in list(sys.modules):
         if name not in protected:
             del sys.modules[name]
+            # Le paquet garde le sous-module en attribut, et `from . import config` le
+            # préfère à un nouvel import : sans cela, l'ancienne version resterait en usage
+            parent, _, child = name.rpartition(".")
+            if parent in sys.modules and hasattr(sys.modules[parent], child):
+                delattr(sys.modules[parent], child)
     argv = sys.argv
     sys.argv = [module]
     start = time.perf_counter()
