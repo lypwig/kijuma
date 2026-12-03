@@ -2,8 +2,6 @@
 
 from build123d import *
 
-from .text import stroke_face
-
 EYE_X = 0.4  # écart de chaque œil au centre, en rayons du smiley
 EYE_Y = 0.45  # hauteur des yeux au-dessus du centre, en rayons
 EYE_LENGTH = 0.3  # longueur des traits verticaux des yeux, en rayons
@@ -58,13 +56,3 @@ def smiley_lines(
         eyes.append(Wire([Edge.make_line((eye_x, eye_y - half), (eye_x, eye_y + half))]))
     axis = Axis((x, y, 0), (0, 0, 1))
     return [line.rotate(axis, angle) for line in [*eyes, mouth(center, humor, size)]]
-
-
-def smiley_faces(
-    center: tuple[float, float],
-    humor: float,
-    size: float,
-    angle: float = 0,
-) -> list[Face]:
-    """Construit les faces d'un smiley, traits épaissis : voir `smiley_lines`."""
-    return [stroke_face(line) for line in smiley_lines(center, humor, size, angle)]

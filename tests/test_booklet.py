@@ -485,11 +485,11 @@ def test_foot_of_first_tab_has_a_mini_fillet_against_the_arc(
         assert gap < 3 * c.light_fillet
 
 
-def smiley_solids(engraving: Shape, rank: int) -> list[Solid]:
-    """Retourne les 3 solides (2 yeux, la bouche) du smiley n° `rank`, sous l'onglet."""
+def smiley_wires(engraving: Shape, rank: int) -> list[Wire]:
+    """Retourne les 3 lignes (2 yeux, la bouche) du smiley n° `rank`, sous l'onglet."""
     width = notch_width() / len(c.dials)
     left = center_x() + c.booklet_size / 2 - notch_width() + rank * width
-    return [s for s in engraving.solids() if left < s.center().X < left + width]
+    return [w for w in engraving.wires() if left < w.center().X < left + width]
 
 
 def test_smileys_are_engraved_on_the_front_of_the_cover(
@@ -499,8 +499,8 @@ def test_smileys_are_engraved_on_the_front_of_the_cover(
     """Les smileys sont gravés sur la face avant de la couverture, contre elle."""
     outer, box = cover.bounding_box(), engraving.bounding_box()
     assert pytest.approx(outer.min.Y, abs=TOLERANCE) == box.max.Y
-    assert pytest.approx(c.cardboard_thickness / 10, abs=TOLERANCE) == box.size.Y
-    assert len(engraving.solids()) == 3 * len(c.dials)
+    assert pytest.approx(0, abs=TOLERANCE) == box.size.Y
+    assert len(engraving.wires()) == 3 * len(c.dials)
 
 
 def test_each_smiley_is_below_its_tab(engraving: Shape) -> None:
@@ -509,9 +509,9 @@ def test_each_smiley_is_below_its_tab(engraving: Shape) -> None:
     left = center_x() + c.booklet_size / 2 - notch_width()
     notch_bottom = center_z() + c.booklet_size / 2 - c.booklet_notch_height
     for rank in range(len(c.dials)):
-        solids = smiley_solids(engraving, rank)
-        assert len(solids) == 3  # noqa: PLR2004 - 2 yeux, 1 bouche
-        box = Compound(solids).bounding_box()
+        wires = smiley_wires(engraving, rank)
+        assert len(wires) == 3  # noqa: PLR2004 - 2 yeux, 1 bouche
+        box = Compound(wires).bounding_box()
         assert pytest.approx(left + (rank + 0.5) * width, abs=TOLERANCE) == box.center().X
         assert notch_bottom - c.booklet_smiley_gap + TOLERANCE >= box.max.Z
         assert min(width, c.booklet_smiley_size) + TOLERANCE >= box.size.X
@@ -521,7 +521,7 @@ def test_smiley_moods_go_from_big_smile_to_big_frown(engraving: Shape) -> None:
     """La bouche passe du grand sourire à la grande moue, en étant droite au milieu."""
     bends = []
     for rank in range(len(c.dials)):
-        mouth = max(smiley_solids(engraving, rank), key=lambda s: s.bounding_box().size.X)
+        mouth = max(smiley_wires(engraving, rank), key=lambda w: w.bounding_box().size.X)
         # Le milieu d'un sourire est plus bas que les bouts, donc sa masse aussi
         bends.append(mouth.bounding_box().center().Z - mouth.center().Z)
     assert bends == sorted(bends, reverse=True)
@@ -534,21 +534,21 @@ def test_smiley_mouths_are_aligned_vertically(engraving: Shape) -> None:
     """Les bouches sont centrées à la même hauteur, quelle que soit leur courbure."""
     heights = []
     for rank in range(len(c.dials)):
-        mouth = max(smiley_solids(engraving, rank), key=lambda s: s.bounding_box().size.X)
+        mouth = max(smiley_wires(engraving, rank), key=lambda w: w.bounding_box().size.X)
         heights.append(mouth.bounding_box().center().Z)
     assert heights == pytest.approx([heights[0]] * len(heights), abs=TOLERANCE)
 
 
-def test_smiley_eyes_are_vertical_strokes_and_symmetric(engraving: Shape) -> None:
+def test_smiley_eyes_are_vertical_lines_and_symmetric(engraving: Shape) -> None:
     """Les deux yeux sont de petits traits verticaux, à la même hauteur, symétriques."""
     for rank in range(len(c.dials)):
-        solids = smiley_solids(engraving, rank)
-        eyes = sorted(solids, key=lambda s: s.volume)[:2]
-        left, right = sorted(eyes, key=lambda s: s.center().X)
+        wires = smiley_wires(engraving, rank)
+        eyes = sorted(wires, key=lambda w: w.length)[:2]
+        left, right = sorted(eyes, key=lambda w: w.center().X)
         assert pytest.approx(right.center().Z, abs=TOLERANCE) == left.center().Z
         for eye in eyes:
             box = eye.bounding_box()
-            assert pytest.approx(c.line_width, abs=TOLERANCE) == box.size.X
+            assert pytest.approx(0, abs=TOLERANCE) == box.size.X
             assert 2 * c.line_width < box.size.Z
         middle = (left.center().X + right.center().X) / 2
-        assert middle == pytest.approx(Compound(solids).bounding_box().center().X, abs=0.01)
+        assert middle == pytest.approx(Compound(wires).bounding_box().center().X, abs=0.01)

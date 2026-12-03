@@ -14,7 +14,7 @@ from build123d import *
 
 from . import config as c
 from . import utils as u
-from .text import stroke_face, text_strokes
+from .text import text_strokes
 
 base_view_angle = len(c.dials) * c.dial_tab_step
 MIN_BEND_ANGLE = 0.01  # angle minimal d'un pli, en °, car un pli de 0° est refusé
@@ -767,7 +767,7 @@ def edge_strokes() -> list[Wire]:
     return text_strokes(edge_text(), c.base_edge_text_size)
 
 
-def edge_engraving(part: Part) -> Part:
+def edge_engraving(part: Part) -> Compound:
     """
     Construit la gravure du texte sur la face extérieure de la tranche de `part`.
 
@@ -776,5 +776,4 @@ def edge_engraving(part: Part) -> Part:
     # La tranche est la face plane perpendiculaire à X la plus à droite
     face = part.faces().filter_by(Plane.YZ).sort_by(Axis.X)[-1]
     plane = Plane(face.center(), x_dir=(0, 0, 1), z_dir=(1, 0, 0))
-    faces = [stroke_face(stroke) for stroke in edge_strokes()]
-    return u.engrave(faces, plane, c.cardboard_thickness / 10)
+    return u.engrave(edge_strokes(), plane)

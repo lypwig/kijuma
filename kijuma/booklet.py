@@ -8,7 +8,7 @@ from build123d import *
 from . import config as c
 from . import utils as u
 from .rivet import rivet
-from .smiley import mood, smiley_faces, smiley_lines
+from .smiley import mood, smiley_lines
 
 EPSILON = 1e-3  # mm, pour reconnaître un sommet de l'esquisse
 
@@ -335,16 +335,6 @@ def smiley_centers() -> list[tuple[float, float]]:
     ]
 
 
-def smiley_outlines() -> list[Face]:
-    """Retourne les faces des smileys de la couverture avant, dans le plan (X, Z)."""
-    count = len(c.dials)
-    return [
-        face
-        for rank, center in enumerate(smiley_centers())
-        for face in smiley_faces(center, mood(rank, count), c.booklet_smiley_size)
-    ]
-
-
 def smiley_wires() -> list[Wire]:
     """Retourne les lignes des smileys de la couverture avant, dans le plan (X, Z)."""
     count = len(c.dials)
@@ -398,13 +388,11 @@ def flat_cover() -> tuple[Face, list[Wire]]:
     return outline, smileys
 
 
-def smileys() -> Part:
+def smileys() -> Compound:
     """Construit les smileys gravés sur la couverture avant, sous chaque onglet."""
-    faces = smiley_outlines()
-
     # Le plan XZ a sa normale vers -Y : la gravure ressort de la face avant, vers l'avant
     front = u.base_back - stack_thickness()
-    return u.engrave(faces, Plane.XZ.offset(-front), c.cardboard_thickness / 10)
+    return u.engrave(smiley_wires(), Plane.XZ.offset(-front))
 
 
 def booklet() -> Compound:

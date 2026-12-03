@@ -15,7 +15,6 @@ MIN_LOOP_POINTS = 2  # points au-delà desquels un retour sur un point referme u
 PERIODIC_MIN_POINTS = 4  # points minimum d'une courbe fermée : 3 distincts, plus le retour
 TEXT_CORNER_ANGLE = 50  # changement de direction d'un angle vif du texte, en °
 TEXT_STRAIGHT_RATIO = 2.5  # longueur, en fois la médiane, d'un segment qui reste droit
-MAX_SPLIT_DEPTH = 6  # coupes successives d'un trait dont l'épaississement échoue
 
 
 @cache
@@ -148,41 +147,3 @@ def smooth_stroke(points: list[tuple[float, float]]) -> Wire:
         for a, b in pairwise(cuts)
     ]
     return Wire(edges)
-
-
-def thick_pieces(stroke: Wire, half: float, depth: int = 0) -> list[Face]:
-    """
-    Épaissit le trait en le coupant en deux, récursivement, là où l'épaississement échoue.
-
-    Le calcul du décalage échoue de façon capricieuse sur les longues courbes presque
-    fermées (le ventre du « 5 »), alors que leurs moitiés passent. Les morceaux se
-    recouvrent par leurs bouts arrondis, il suffit de les fusionner.
-    """
-    try:
-        return [Face(stroke.offset_2d(half, kind=Kind.ARC))]
-    except RuntimeError:
-        edges = stroke.edges()
-        if depth >= MAX_SPLIT_DEPTH:
-            raise
-        if len(edges) > 1:
-            middle = len(edges) // 2
-            halves = [Wire(edges[:middle]), Wire(edges[middle:])]
-        else:
-            halves = [Wire([edges[0].trim(0, 0.5)]), Wire([edges[0].trim(0.5, 1)])]
-        return [face for part in halves for face in thick_pieces(part, half, depth + 1)]
-
-
-def stroke_face(stroke: Wire) -> Face:
-    """Épaissit un trait à la largeur de la gravure, bouts arrondis, sans le remplir."""
-    half = c.line_width / 2
-    pieces = thick_pieces(stroke, half)
-    face = pieces[0].fuse(*pieces[1:]).clean().face() if len(pieces) > 1 else pieces[0]
-
-    # Un trait fermé (le « o ») devient un anneau : on retire l'intérieur
-    if stroke.is_closed:
-        try:
-            return (face - Face(stroke.offset_2d(-half, kind=Kind.ARC))).face()
-        except (RuntimeError, ValueError):
-            # Trop petit pour avoir un intérieur (le point du « i ») : il reste plein
-            return face
-    return face

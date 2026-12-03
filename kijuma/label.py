@@ -5,7 +5,7 @@ from build123d import *
 from . import config as c
 from . import utils as u
 from .base import wrap_fold
-from .text import stroke_face, text_strokes
+from .text import text_strokes
 
 
 def label_outline() -> Face:
@@ -53,10 +53,8 @@ def proposal() -> Compound:
     """Construit le libellé : le papier et son texte sur la face avant."""
     paper = u.paper_sheet(label_outline())
 
-    # Le texte est lu depuis l'avant, tracé d'un trait, chaque trait épaissi à la largeur de
-    # la gravure, bouts arrondis
-    faces = [stroke_face(stroke) for stroke in label_text()]
-    text = u.engrave(faces, Plane.XZ.offset(c.paper_thickness), c.paper_thickness / 10)
+    # Le texte est lu depuis l'avant, tracé d'un trait, sans épaisseur
+    text = u.engrave(label_text(), Plane.XZ.offset(c.paper_thickness))
 
     group = Compound(label=c.proposal_group_label, children=[paper, text])
     group.locate(label_location())

@@ -149,18 +149,14 @@ def sketch_on(sheet: BuildSheet, mid: Plane, sketch: Shape, mode: Mode = Mode.AD
     sheet._add_to_context(*placed.faces(), mode=mode)  # noqa: SLF001
 
 
-def engrave(faces: Itr[Face], plane: Plane, height: float) -> Part:
+def engrave(lines: Itr[Wire], plane: Plane) -> Compound:
     """
-    Construit une gravure : les faces tracées dans `plane`, extrudées de `height`.
+    Construit une gravure : les lignes tracées dans `plane`, d'un seul trait.
 
-    L'extrusion va vers la normale du plan. Les faces d'une gravure ne se touchent pas : les
-    laisser en solides séparés évite des unions booléennes, très longues quand elles sont
-    nombreuses. La gravure a le label et la couleur de `engraving`.
+    La gravure n'a pas d'épaisseur : ce sont des lignes, comme dans l'export. Elle a le
+    label et la couleur de `engraving`.
     """
-    solids = [
-        Solid.extrude(face.moved(Location(plane)), plane.z_dir * height) for face in faces
-    ]
-    return painted(Part(Compound(solids)), c.engraving)
+    return painted(Compound([line.moved(Location(plane)) for line in lines]), c.engraving)
 
 
 def painted[T: Shape](part: T, style: tuple[str, tuple[float, float, float]]) -> T:

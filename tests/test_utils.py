@@ -53,14 +53,16 @@ def test_paper_sheet_is_thin_paper_in_front_of_the_xz_plane() -> None:
     assert sheet.label == c.paper[0]
 
 
-def test_engrave_gives_relief_faces_the_engraving_style() -> None:
-    """La gravure est en relief de `height` vers la normale, au style des gravures."""
+def test_engrave_gives_lines_the_engraving_style() -> None:
+    """La gravure est faite de lignes seules, dans `plane`, au style des gravures."""
     plane = Plane.XZ.offset(1)
-    engraving = u.engrave([Face.make_rect(2, 2), Face.make_rect(1, 1)], plane, 0.1)
-    assert len(engraving.solids()) == 2  # noqa: PLR2004
+    line = Wire([Edge.make_line((0, 0), (2, 0))])
+    engraving = u.engrave([line, line.moved(Location((0, 1, 0)))], plane)
+    assert len(engraving.wires()) == 2  # noqa: PLR2004
+    assert not engraving.solids()
     box = engraving.bounding_box()
-    # Le plan XZ a sa normale vers -Y : le relief va de y = -1 à y = -1,1
-    assert pytest.approx((-1.1, -1)) == (box.min.Y, box.max.Y)
+    # Le plan XZ a sa normale vers -Y : les lignes sont à y = -1
+    assert pytest.approx((-1, -1)) == (box.min.Y, box.max.Y)
     assert engraving.label == c.engraving[0]
 
 

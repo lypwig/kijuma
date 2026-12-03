@@ -64,8 +64,8 @@ text_font = "futural"  # police Hershey du texte du libellé
 # --- Général ---
 cardboard = "Carton", (0.7, 0.7, 0.7)  # label et couleur par défaut des éléments en carton
 paper = "Papier", (0.96, 0.94, 0.86)  # label et couleur par défaut des éléments en papier
-engraving = "Gravure", (0.15, 0.15, 0.15)  # label et couleur de toutes les gravures
-cut_line = "Fentes", (0.5, 0.5, 0.5)  # label et couleur des fentes sans épaisseur
+engraving = "Gravure", (0.3, 0.3, 0.3)  # label et couleur de toutes les gravures
+cut_line = "Trait de découpe", (0.6, 0.6, 0.6)  # label et couleur des fentes sans épaisseur
 rivet = "Rivet", (0.3, 0.3, 0.3)  # label et couleur du rivet
 
 # --- Cadrans ---

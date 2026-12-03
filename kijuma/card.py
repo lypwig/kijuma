@@ -7,7 +7,7 @@ from build123d import *
 from . import config as c
 from . import utils as u
 from .base import wrap_fold
-from .text import stroke_face, text_strokes
+from .text import text_strokes
 
 PARTICIPANTS_AMOUNT = sum(c.animated_votes)  # nombre de participants sur la jauge
 
@@ -246,22 +246,8 @@ def card() -> Compound:
     """Construit la jauge : le papier et sa graduation sur la face avant."""
     paper = u.paper_sheet(card_outline())
 
-    # Chaque trait est un petit rectangle, de la largeur de la gravure, et chaque chiffre
-    # est tracé d'un trait épaissi à cette largeur
-    faces = [
-        Face.make_rect(
-            hypot(x1 - x0, y1 - y0),
-            c.line_width,
-            Plane(
-                ((x0 + x1) / 2, (y0 + y1) / 2, 0),
-                x_dir=(x1 - x0, y1 - y0, 0),
-                z_dir=(0, 0, 1),
-            ),
-        )
-        for (x0, y0), (x1, y1) in tick_segments()
-    ]
-    faces += [stroke_face(stroke) for stroke in card_digits()]
-    ticks = u.engrave(faces, Plane.XZ.offset(c.paper_thickness), c.paper_thickness / 10)
+    # Chaque trait et chaque chiffre est une ligne seule, sans épaisseur
+    ticks = u.engrave([*card_ticks(), *card_digits()], Plane.XZ.offset(c.paper_thickness))
 
     group = Compound(label=c.card_group_label, children=[paper, ticks])
     group.locate(card_location())
