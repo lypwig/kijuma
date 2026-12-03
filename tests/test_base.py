@@ -15,6 +15,7 @@ from kijuma.base import (
     back_strokes,
     back_text,
     base,
+    flap_hinge_z,
     strips,
     top_arc_radius,
     wrap_arc_end,
@@ -390,13 +391,21 @@ def test_wrap_inner_corner_above_the_tab_is_rounded(body: Solid) -> None:
 def test_foot_angle_is_configurable(angle: float, monkeypatch: pytest.MonkeyPatch) -> None:
     """Le pied garde le même contour dans son plan, quel que soit l'angle de pli."""
     monkeypatch.setattr(c, "base_foot_angle", angle)
+    # Un pied qui pend derrière le dos serait traversé par le rabat : on le met à plat
+    monkeypatch.setattr(c, "base_flap_angle", 1)
     part = base()
     assert part.is_valid
     assert pytest.approx(foot_area(), abs=0.1) == foot_face(part).area
 
 
-def test_foot_at_rest_lies_along_the_back_panel() -> None:
+def test_foot_at_rest_lies_along_the_back_panel(monkeypatch: pytest.MonkeyPatch) -> None:
     """Plié à 180°, le pied longe le panneau arrière sur toute sa hauteur, centré."""
+    monkeypatch.setattr(c, "base_foot_angle", 180)
+    monkeypatch.setattr(
+        c,
+        "base_flap_angle",
+        1,
+    )  # à plat : le rabat ne traverse pas le pied
     face = foot_face(base())
     box = face.bounding_box()
     assert pytest.approx(-c.base_size / 2, abs=TOLERANCE) == box.min.Z
@@ -590,3 +599,54 @@ def test_top_corners_follow_an_arc_around_the_rivet(body: Solid) -> None:
     assert reach - 2 * c.fillet <= max(v.X for v in sides) <= reach + TOLERANCE
     uprights = [v for v in top if abs(v.X) == pytest.approx(half, abs=TOLERANCE)]
     assert reach - 2 * c.fillet <= max(v.Z for v in uprights) <= reach + TOLERANCE
+
+
+def flap_faces(body: Solid) -> list[Face]:
+    """Retourne les 2 faces du rabat du dos, qui ont sa largeur et sa hauteur."""
+    area = c.base_flap_width * c.base_flap_height
+    return [
+        f
+        for f in body.faces()
+        if f.geom_type == GeomType.PLANE and pytest.approx(area, abs=0.1) == f.area
+    ]
+
+
+def test_back_has_a_flap_cut_in_a_u_at_the_bottom(body: Solid) -> None:
+    """Le panneau arrière a une découpe en U, centrée, dont le pli est en bas."""
+    slit = c.base_flap_slit
+    holes = [
+        w.bounding_box()
+        for w in back_face(body).inner_wires()
+        if abs(w.bounding_box().center().X) < TOLERANCE
+        and -c.base_size / 4 > w.bounding_box().min.Z
+    ]
+    assert len(holes) == 1
+    box = holes[0]
+    assert pytest.approx(c.base_flap_width + 2 * slit, abs=TOLERANCE) == box.size.X
+    assert pytest.approx(0, abs=TOLERANCE) == box.center().X
+    # Le pli est au bas de la découpe, à `base_flap_inset` du bas du panneau
+    assert pytest.approx(flap_hinge_z(), abs=TOLERANCE) == box.min.Z
+    assert flap_hinge_z() == pytest.approx(-c.base_size / 2 + c.base_flap_inset)
+
+
+def test_flap_has_the_wanted_size(body: Solid) -> None:
+    """Le rabat est centré, large et haut de la taille voulue, sans les arrondis du pli."""
+    faces = flap_faces(body)
+    assert len(faces) == 2  # noqa: PLR2004 - les 2 faces du carton
+    for face in faces:
+        box = face.bounding_box()
+        assert pytest.approx(c.base_flap_width, abs=TOLERANCE) == box.size.X
+        assert pytest.approx(0, abs=TOLERANCE) == box.center().X
+        # Il est dans la découpe, au-dessus de son pli
+        assert flap_hinge_z() - TOLERANCE <= box.min.Z
+
+
+def test_flap_is_folded_backward_at_the_wanted_angle(body: Solid) -> None:
+    """Le rabat part de son pli vers l'arrière, à l'angle voulu avec le panneau arrière."""
+    for face in flap_faces(body):
+        normal = face.normal_at()
+        # L'angle entre le rabat et le panneau est celui de leurs normales
+        assert degrees(acos(abs(normal.Y))) == pytest.approx(c.base_flap_angle, abs=0.1)
+        reach = u.base_back + c.base_flap_height * sin(radians(c.base_flap_angle))
+        assert pytest.approx(reach, abs=2) == face.bounding_box().max.Y
+        assert u.base_back < face.bounding_box().min.Y

@@ -17,7 +17,7 @@ animated_end_pause = 2  # toute dernière pause, à la fin de l'animation
 animated_page_angle = 90  # course des feuillets du livret
 
 # --- Plis ---
-base_foot_angle = 160  # angle du pli du pied
+base_foot_angle = 150  # angle du pli du pied
 
 # --- Scrutin ---
 animated_votes = (5, 5, 5, 5, 5)  # participants par mention, de la 1ère à la dernière
@@ -111,6 +111,13 @@ base_strip_overhang = 1  # dépassement du bec derrière le panneau arrière
 # --- Pied (support repliable à l'arrière, plié depuis le haut) ---
 base_foot_width = 50  # largeur du pied, centré sur le rivet
 base_foot_hole_diam = 10  # diamètre du trou du pied, au niveau du rivet
+
+# --- Rabat du dos (découpe en U en bas du panneau arrière) ---
+base_flap_width = 40  # largeur du rabat, centré sur la largeur du présentoir
+base_flap_height = 70  # hauteur du rabat, de son pli à son bord libre
+base_flap_angle = 80  # angle du pli du rabat, qui se redresse vers l'arrière
+base_flap_inset = 20  # distance entre le bas du panneau arrière et le pli du rabat
+base_flap_slit = 1  # largeur de la découpe en U, autour du rabat
 
 dial_travel = 160  # course des cadrans en °, centrée vers le haut
 

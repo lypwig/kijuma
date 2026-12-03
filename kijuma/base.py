@@ -93,6 +93,43 @@ def fold_foot(sheet: BuildSheet) -> None:
     pierce_foot(sheet)
 
 
+def flap_hinge_z() -> float:
+    """Retourne la hauteur du pli du rabat du dos, dans le repère de la tôle."""
+    return -c.base_size / 2 + c.base_flap_inset
+
+
+def cut_flap(sheet: BuildSheet) -> None:
+    """Découpe en U, en bas du panneau arrière, autour du rabat : le pli en est le bas."""
+    # Le rabat à plat est un peu plus long que sa hauteur : le pli en consomme une partie
+    angle = radians(c.base_flap_angle)
+    flat = c.base_flap_height + angle * (c.bend_radius + c.cardboard_thickness / 2)
+    slit = c.base_flap_slit
+    width, height = c.base_flap_width + 2 * slit, flat + slit
+    with (
+        BuildSketch(mode=Mode.PRIVATE) as window,
+        Locations((0, flap_hinge_z() + height / 2)),
+    ):
+        Rectangle(width, height)
+    u.sketch_on(sheet, Plane((0, 0, back_panel_z(sheet))), window.sketch, Mode.SUBTRACT)
+
+
+def fold_flap(sheet: BuildSheet) -> None:
+    """Plie le rabat du dos vers l'arrière, depuis le bas de la découpe en U."""
+    cut_flap(sheet)
+    target = 0, flap_hinge_z(), back_panel_z(sheet)
+    edge = sheet.rims().filter_by(Axis.X).sort_by_distance(target)[0]
+
+    # Le pli ne garde que la largeur du rabat : la découpe laisse `slit` de chaque côté
+    slit = c.base_flap_slit
+    flange(
+        edge,
+        c.base_flap_height,
+        c.base_flap_angle,
+        gaps=(slit, slit),
+        length_from=LengthFrom.TANGENT,
+    )
+
+
 def panel_gap() -> float:
     """Retourne la longueur plane entre les deux pliages, qui écarte les deux panneaux."""
     return len(c.dials) * u.dial_thickness - 2 * c.bend_radius
@@ -510,6 +547,7 @@ def base_sheet() -> tuple[Part, BuildSheet]:
                 cut_strip_window(sheet, wall, angle, width)
 
             fold_tab(sheet)
+            fold_flap(sheet)
             fold_foot(sheet)
         thicken()
 
