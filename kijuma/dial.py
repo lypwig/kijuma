@@ -50,7 +50,7 @@ def dial_sheet(tab_angle: float) -> tuple[Part, BuildSheet]:
 
 def dial_angle(rank: int) -> float:
     """Retourne le décalage de l'onglet du cadran n° `rank`, en °, pour `dial`."""
-    return rank * c.dial_tab_step
+    return rank * u.tab_step_angle
 
 
 def dial(tab_angle: float) -> Part:
@@ -68,7 +68,7 @@ def tab_start(rank: float) -> float:
     Le cadran n° 0 commence à 180° (côté gauche, vu de face), et chaque suivant, un pas
     d'onglet plus loin : un `rank` fractionnaire est une position dans la partie visible.
     """
-    return 180 + rank * c.dial_tab_step
+    return 180 + rank * u.tab_step_angle
 
 
 def smiley_placement(rank: int) -> tuple[tuple[float, float], float]:
@@ -117,7 +117,7 @@ def width_mark_line(rank: int) -> Wire:
     Retourne la ligne du trait de largeur de l'onglet du cadran n° `rank`, dans l'esquisse.
 
     Ce trait va vers le rivet, sur l'onglet, entre le bord du cadran et l'arc gravé. Il est
-    à un pas d'onglet (`dial_tab_step`) du début de l'onglet, après le smiley : il montre
+    à un pas d'onglet (`tab_step_angle`) du début de l'onglet, après le smiley : il montre
     la largeur de la partie visible de l'onglet.
     """
     angle = tab_start(rank + 1)

@@ -133,7 +133,7 @@ dial_disc_diam = 85  # diamètre du disque central
 dial_diam = base_size - 5  # diamètre extérieur du cadran
 
 # --- Onglets ---
-dial_tab_step = 7.4  # décalage de l'angle des onglets d'un cadran au suivant, en °
+dial_tab_step = 13  # espace entre onglets en périphérie du cadran
 dial_tab_height = 5  # largeur des onglets des cadrans
 dial_smiley_size = 5  # taille des smileys gravés sur les onglets
 dial_notch_size = 0.25  # jeu horizontal de l'échancrure du panneau, autour du tenon

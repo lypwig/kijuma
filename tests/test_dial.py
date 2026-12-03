@@ -16,7 +16,7 @@ def test_dial_angle_follows_the_rank() -> None:
     """Chaque cadran décale son onglet d'un pas."""
     assert dial_angle(0) == 0
     last = len(c.dials) - 1
-    assert dial_angle(last) == pytest.approx(last * c.dial_tab_step)
+    assert dial_angle(last) == pytest.approx(last * u.tab_step_angle)
 
 
 @pytest.mark.parametrize("index", range(len(c.dials)))

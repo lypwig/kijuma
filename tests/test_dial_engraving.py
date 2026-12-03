@@ -18,7 +18,7 @@ SAMPLES = 20  # points relevés sur chaque ligne
 
 def tab_angle(rank: int) -> float:
     """Retourne l'angle polaire du centre du smiley du cadran n° `rank`, en °."""
-    return 180 + (rank + 0.5) * c.dial_tab_step
+    return 180 + (rank + 0.5) * u.tab_step_angle
 
 
 def polar_of(shape: Wire | Compound) -> tuple[float, float]:
@@ -72,8 +72,8 @@ def test_smiley_is_inside_the_visible_tab(rank: int) -> None:
     angles = [degrees(atan2(z, x)) % 360 for x, z in box_points]
     assert TAB_RADII[0] < min(radii)
     assert max(radii) < TAB_RADII[1]
-    assert 180 + rank * c.dial_tab_step < min(angles)
-    assert max(angles) < 180 + (rank + 1) * c.dial_tab_step
+    assert 180 + rank * u.tab_step_angle < min(angles)
+    assert max(angles) < 180 + (rank + 1) * u.tab_step_angle
     # Centré sur le pas, au rayon médian de l'onglet
     _, angle = polar_of(Compound(smiley_wires(rank)))
     assert pytest.approx(tab_angle(rank), abs=0.5) == angle
@@ -116,7 +116,7 @@ def test_arc_is_centered_on_the_rivet_at_the_base_of_the_tabs(rank: int) -> None
     # Il va du pied arrondi de l'onglet, avant son bord, au bout du cadran, à 360°
     foot = degrees(asin(c.fillet / (base + c.fillet))) if rank else 0
     angles = [(degrees(atan2(z, x)) - 180) % 360 for x, z in points]
-    assert pytest.approx(rank * c.dial_tab_step - foot, abs=0.1) == min(angles)
+    assert pytest.approx(rank * u.tab_step_angle - foot, abs=0.1) == min(angles)
     assert max(angles) > 179  # noqa: PLR2004
 
 
@@ -154,7 +154,7 @@ def test_width_mark_is_a_radial_line_on_the_tab_at_one_tab_step(rank: int) -> No
     assert min(radii) == pytest.approx(base, abs=TOLERANCE)
     assert max(radii) == pytest.approx(u.dial_radius, abs=TOLERANCE)
     # Radial : tous ses points sont sur le même angle
-    expected = 180 + (rank + 1) * c.dial_tab_step
+    expected = 180 + (rank + 1) * u.tab_step_angle
     for x, z in points:
         assert degrees(atan2(z, x)) % 360 == pytest.approx(expected, abs=TOLERANCE)
     # Il est du même côté du smiley que la suite de l'onglet

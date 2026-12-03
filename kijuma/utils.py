@@ -3,7 +3,7 @@
 import tomllib
 from collections.abc import Iterable as Itr
 from functools import cache
-from math import cos, hypot, radians, sin, tan
+from math import cos, degrees, hypot, radians, sin, tan
 from pathlib import Path
 from typing import NamedTuple, cast
 
@@ -22,6 +22,7 @@ dial_thickness = PAPER_THICKNESS  # épaisseur d'un cadran, qui est en papier
 disc_radius = c.dial_disc_diam / 2  # rayon du disque central
 dial_radius = c.dial_diam / 2  # rayon extérieur du cadran
 tab_base_radius = dial_radius - c.dial_tab_height  # rayon de la base des onglets
+tab_step_angle = degrees(c.dial_tab_step / dial_radius)  # pas des onglets, en °
 
 # Distance du tenon de droite au rivet, le long du bord de la découpe : centrée entre le
 # disque central et le cadran

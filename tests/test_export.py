@@ -381,7 +381,7 @@ def test_paper_pieces_have_the_booklet_pages() -> None:
 
 def test_flat_placement_brings_the_sketch_onto_the_flat_pattern() -> None:
     """Le déplacement trouvé pose l'esquisse d'un cadran exactement sur son développé."""
-    _, sheet = dial_sheet(2 * c.dial_tab_step)
+    _, sheet = dial_sheet(2 * u.tab_step_angle)
     flat, faces = unfold(sheet.sheet_local, sheet_parameters=sheet.sheet_parameters)
     place = flat_placement(flat, faces)
     main_face = max(flat.faces(), key=lambda f: f.area)

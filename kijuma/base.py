@@ -16,7 +16,7 @@ from . import config as c
 from . import utils as u
 from .text import text_strokes
 
-base_view_angle = len(c.dials) * c.dial_tab_step
+base_view_angle = len(c.dials) * u.tab_step_angle
 MIN_BEND_ANGLE = 0.01  # angle minimal d'un pli, en °, car un pli de 0° est refusé
 
 
