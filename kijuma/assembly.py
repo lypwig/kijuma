@@ -25,15 +25,15 @@ def merit_profile() -> Compound:
 
     dials = []
     for i, (_, color) in enumerate(c.dials):
-        dial_part = u.painted(dial(dial_angle(i)), (c.cardboard[0], color))
+        dial_part = u.painted(dial(dial_angle(i)), (c.paper[0], color))
 
         # Rivet : pivot du cadran, sous la tête : jauge, rabat, panneau, cadrans
-        depth = u.rivet_seat + (i + 1) * c.cardboard_thickness
+        depth = u.rivet_seat + c.cardboard_thickness + i * u.dial_thickness
         axis = Axis((0, 0, -depth), (0, 0, 1))
         RevoluteJoint(f"pivot {i + 1}", screw_part, axis=axis)
 
         # Cadran : repère sur sa face avant (y = -épaisseur), axe Z vers -Y
-        RigidJoint("pivot", dial_part, Location((0, -c.cardboard_thickness, 0), (90, 0, 0)))
+        RigidJoint("pivot", dial_part, Location((0, -u.dial_thickness, 0), (90, 0, 0)))
         dials.append(dial_part)
 
     # Les joints sont tous créés avant d'attacher les pièces, qui déplace le rivet

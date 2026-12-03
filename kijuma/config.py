@@ -96,7 +96,7 @@ base_size = 210  # largeur et hauteur du présentoir
 base_view_width = 10  # largeur de la fenêtre en arc de cercle
 
 # --- Texte gravé sur la tranche ---
-base_edge_text_size = 2  # taille du texte de la tranche, qui doit tenir dans sa longueur
+base_edge_text_size = 0.9  # taille du texte de la tranche, qui doit tenir dans sa longueur
 base_edge_date_format = "%d/%m/%y"  # format de la date de l'export dans le texte
 
 # --- Tenons (fixation traversant le carton via une fenêtre) ---
@@ -165,7 +165,7 @@ card_notch_width = 10  # largeur de l'encoche en bas de la jauge
 
 rivet_diam = 5  # diamètre de la tige du rivet, et des trous qui la reçoivent
 rivet_head = 8, 1  # diamètre et épaisseur de la tête du rivet
-rivet_length = 8  # espace entre les 2 têtes du rivet
+rivet_length = 4.7  # espace entre les 2 têtes du rivet
 
 # === Platine de test (pour vérifier les paramètres de découpe) ===
 

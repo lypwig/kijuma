@@ -629,7 +629,7 @@ def base_sheet() -> tuple[Part, BuildSheet]:
     thickness, radius = c.cardboard_thickness, c.bend_radius
 
     # Longueur plane ajoutée entre les deux pliages, pour écarter les deux panneaux
-    spacing = len(c.dials) * c.cardboard_thickness - 2 * radius
+    spacing = len(c.dials) * u.dial_thickness - 2 * radius
 
     with BuildPart() as builder:
         with BuildSheet(Plane.XZ, thickness=thickness, bend_radius=radius) as sheet:

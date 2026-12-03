@@ -33,7 +33,7 @@ def dial_sheet(tab_angle: float) -> tuple[Part, BuildSheet]:
 
     Retourne la pièce épaissie et la tôle de référence, que l'on peut déplier.
     """
-    thickness, radius = c.cardboard_thickness, c.bend_radius
+    thickness, radius = u.dial_thickness, c.bend_radius
     with BuildPart() as builder:
         with (
             BuildSheet(Plane.XZ, thickness=thickness, bend_radius=radius) as sheet,
@@ -194,5 +194,5 @@ def engraving(rank: int) -> Part:
     Comme le cadran, elle est dans son repère local.
     """
     # Le plan XZ a sa normale vers -Y : la face avant du cadran est à y = -épaisseur
-    plane = Plane.XZ.offset(c.cardboard_thickness)
-    return u.engrave(engraving_outlines(rank), plane, c.cardboard_thickness / 10)
+    plane = Plane.XZ.offset(u.dial_thickness)
+    return u.engrave(engraving_outlines(rank), plane, u.dial_thickness / 10)

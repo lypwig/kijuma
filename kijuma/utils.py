@@ -16,6 +16,7 @@ TOLERANCE = 0.1  # distance maximale pour retrouver un sommet par sa position
 FLAT_REACH = 0.75 * c.cardboard_thickness  # écart maximal à la face de référence
 FLAT_NORMAL = 0.99  # composante minimale de la normale d'une face parallèle à un plan
 
+dial_thickness = c.paper_thickness  # épaisseur d'un cadran, qui est en papier
 disc_radius = c.dial_disc_diam / 2  # rayon du disque central
 dial_radius = c.dial_diam / 2  # rayon extérieur du cadran
 tab_base_radius = dial_radius - c.dial_tab_height  # rayon de la base des onglets
@@ -33,7 +34,7 @@ base_right_strip_pos = (c.dial_disc_diam + c.dial_diam) / 4
 base_half_width = c.base_size / 2 + c.cardboard_thickness + c.bend_radius
 # Dos du présentoir : la face arrière du panneau arrière, les deux panneaux étant écartés
 # des cadrans (un carton chacun), et le panneau avant étant à y = 0
-base_back = (len(c.dials) + 2) * c.cardboard_thickness
+base_back = len(c.dials) * dial_thickness + 2 * c.cardboard_thickness
 # Face avant du panneau arrière, où viennent en butée le rabat et les tenons
 back_front = base_back - c.cardboard_thickness
 

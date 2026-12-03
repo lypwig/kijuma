@@ -23,7 +23,7 @@ VOLUME_TOLERANCE = 0.1  # mm³
 # Épaisseur empilée entre les 2 têtes du rivet : jauge, rabat, panneaux, cadrans et
 # plis. Le rivet standard, plus court, serre l'empilement : sa tête arrière mord dans le
 # carton de la différence, ce qui est voulu et n'est pas compté comme un recouvrement.
-STACK = (3 + len(c.dials)) * c.cardboard_thickness + c.paper_thickness
+STACK = 3 * c.cardboard_thickness + (len(c.dials) + 1) * c.paper_thickness
 
 
 def head_squeeze() -> float:

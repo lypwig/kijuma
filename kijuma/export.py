@@ -224,7 +224,7 @@ def calibration_pieces(amount: int | None = None) -> list[Piece]:
 
 def flat_pieces(booklets: int | None = None) -> list[Piece]:
     """
-    Retourne les patrons du présentoir, des cadrans et des couvertures du livret.
+    Retourne les patrons du présentoir et des couvertures du livret, en carton.
 
     Il y a une couverture par exemplaire du livret : `booklets`, sinon
     `export_booklets_amount`.
@@ -233,10 +233,6 @@ def flat_pieces(booklets: int | None = None) -> list[Piece]:
     logger.info("Construction de %s", c.base_group_label)
     _, sheet = base_sheet()
     pieces = [flat_piece(c.base_group_label, sheet, edge_strokes(), wall_placement)]
-    for i, (label, _) in enumerate(c.dials):
-        logger.info("Construction de %s", label)
-        _, sheet = dial_sheet(dial_angle(i))
-        pieces.append(flat_piece(label, sheet, engraving_marks(i)))
     logger.info("Construction de %s", c.booklet_cover_group_label)
     return [*pieces, *(copies(cover_piece(), amount) if amount else [])]
 
@@ -375,21 +371,33 @@ def parse_participants(text: str) -> list[int]:
     return counts
 
 
+def dial_pieces() -> list[Piece]:
+    """Retourne les patrons des cadrans, avec leur gravure."""
+    pieces = []
+    for i, (label, _) in enumerate(c.dials):
+        logger.info("Construction de %s", label)
+        _, sheet = dial_sheet(dial_angle(i))
+        pieces.append(flat_piece(label, sheet, engraving_marks(i)))
+    return pieces
+
+
 def paper_pieces(
     proposals: list[str] | None = None,
     cards: list[int] | None = None,
     booklets: int | None = None,
 ) -> list[Piece]:
     """
-    Retourne les patrons des libellés (un par proposition), jauges (un par effectif), pages.
+    Retourne les patrons des cadrans, libellés, jauges et pages du livret.
 
-    Sans `proposals`, il n'y a qu'un libellé, avec le texte de `proposal_text_content`. Sans
-    `cards`, il n'y a qu'une jauge, avec `PARTICIPANTS_AMOUNT` participants. Il y a les
-    pages de `booklets` exemplaires du livret, ou de `export_booklets_amount`.
+    Il y a un libellé par proposition : sans `proposals`, un seul, avec le texte de
+    `proposal_text_content`. Sans `cards`, il n'y a qu'une jauge, avec `PARTICIPANTS_AMOUNT`
+    participants. Il y a les pages de `booklets` exemplaires du livret, ou de
+    `export_booklets_amount`.
     """
     amount = c.export_booklets_amount if booklets is None else booklets
     texts = proposals or [c.proposal_text_content]
-    pieces = [
+    pieces = dial_pieces()
+    pieces += [
         paper_piece(
             label_outline(),
             f"{c.proposal_group_label} {text}",
@@ -469,7 +477,7 @@ def export_cardboard(
     test_pieces: int | None = None,
 ) -> list[Sheet]:
     """
-    Range les patrons du présentoir, des cadrans et du livret sur du carton, et les écrit.
+    Range les patrons du présentoir et du livret sur du carton, et les écrit.
 
     Les platines de test sont sur la première feuille seulement.
     """
@@ -500,7 +508,7 @@ def export_paper(  # noqa: PLR0913, PLR0917
     test_pieces: int | None = None,
 ) -> list[Sheet]:
     """
-    Range les libellés, jauges et pages sur des feuilles de papier, et les écrit.
+    Range les cadrans, libellés, jauges et pages sur des feuilles de papier, et les écrit.
 
     Les platines de test sont sur la première feuille seulement.
     """

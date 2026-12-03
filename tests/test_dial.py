@@ -24,7 +24,7 @@ def test_dial_is_flat(index: int) -> None:
     """Le cadran est une plaque plane, d'un seul tenant : ni pli ni languette."""
     part = dial(dial_angle(index))
     box = part.bounding_box()
-    assert pytest.approx(c.cardboard_thickness, abs=TOLERANCE) == box.size.Y
+    assert pytest.approx(u.dial_thickness, abs=TOLERANCE) == box.size.Y
     _, sheet = dial_sheet(dial_angle(index))
     flat, faces = unfold(sheet.sheet_local, sheet_parameters=sheet.sheet_parameters)
     assert len(flat.faces()) == 1

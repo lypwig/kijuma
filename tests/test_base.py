@@ -117,7 +117,7 @@ def test_support_end_is_square(outline: list[Edge]) -> None:
 def test_support_length(outline: list[Edge]) -> None:
     """Le bas de la jambe s'étend de la longueur voulue derrière le panneau arrière."""
     near, bottom, _, _ = lines(outline)
-    back = (len(c.dials) + 2) * c.cardboard_thickness + c.bend_radius  # fin du pli
+    back = u.base_back + c.bend_radius  # fin du pli
     # L'arrondi retire `fillet` de chaque côté du coin vif (angle droit)
     reach = (bottom.length + c.fillet) * cos(radians(c.base_support_tilt))
     assert near.center().Y + reach == pytest.approx(
@@ -474,7 +474,7 @@ def test_support_angle_is_configurable(
     body = max(part.solids(), key=lambda s: s.volume)
     rad = radians(max(angle, 0.01))
     normal = -sin(rad), -cos(rad)  # normale extérieure de la jambe
-    back_y = (len(c.dials) + 2) * c.cardboard_thickness
+    back_y = u.base_back
     walls = [
         f
         for f in body.faces()
@@ -567,7 +567,7 @@ def test_wrap_tab_follows_the_cut_and_reaches_the_back_panel(body: Solid) -> Non
     ]
     assert walls, "mur du tenon introuvable"
     # Le mur va du rabat jusqu'à la face arrière du panneau arrière
-    back_face = (len(c.dials) + 2) * c.cardboard_thickness
+    back_face = u.base_back
     assert max(f.bounding_box().max.Y for f in walls) == pytest.approx(back_face)
     assert min(f.bounding_box().min.Y for f in walls) < 0
 

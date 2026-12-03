@@ -126,14 +126,14 @@ def test_smileys_follow_their_dial_and_rest_on_its_front_face() -> None:
     assert [g.label for g in group.children] == [label for label, _ in c.dials]
     for dial_group in group.children:
         dial_part, engraved = dial_group.children
-        assert dial_part.label == c.cardboard[0]
+        assert dial_part.label == c.paper[0]
         assert engraved.label == c.engraving[0]
         # Le cadran n° i est à la profondeur du pivot n° (nombre de cadrans - i)
         rank = [label for label, _ in c.dials].index(dial_group.label)
-        face = (len(c.dials) - rank) * c.cardboard_thickness
+        face = c.cardboard_thickness + (len(c.dials) - 1 - rank) * u.dial_thickness
         box = engraved.bounding_box()
         assert pytest.approx(face, abs=TOLERANCE) == box.max.Y
-        assert pytest.approx(face - c.cardboard_thickness / 10, abs=TOLERANCE) == box.min.Y
+        assert pytest.approx(face - u.dial_thickness / 10, abs=TOLERANCE) == box.min.Y
 
 
 def test_smileys_do_not_cut_into_the_dials_at_rest() -> None:
@@ -144,14 +144,16 @@ def test_smileys_do_not_cut_into_the_dials_at_rest() -> None:
     largeur est sous les onglets des autres cadrans : ils en sont exclus.
     """
     children = {p.label: p for p in merit_profile().children}
+    # Les cadrans et leurs gravures sont décalés de la marge de la course, comme leur groupe
+    rest = Rotation(0, u.travel_margin, 0)
     parts = [
         children[c.base_group_label],
-        *(d for g in children[c.dials_group_label].children for d in g.children[:1]),
+        *(rest * d for g in children[c.dials_group_label].children for d in g.children[:1]),
     ]
     for group in children[c.dials_group_label].children:
         # Les solides du smiley, placés comme la gravure du cadran
         # (dans l'ordre des gravures : smiley, trait de largeur, arc)
-        smiley = list(group.children[1].solids())[:-2]
+        smiley = [rest * s for s in list(group.children[1].solids())[:-2]]
         for part in parts:
             common = part.intersect(Compound(smiley))
             volume = sum(s.volume for s in common.solids()) if common else 0

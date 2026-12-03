@@ -39,6 +39,8 @@ EYES_AND_MOUTH = 3
 TOLERANCE = 1e-3  # mm
 ROTATION_STEP = 90  # pas grossier, pour que le test reste rapide
 SHEET = (1000, 700)  # feuille assez grande pour tout ranger, quelle que soit la config
+DIALS = len(c.dials)  # les patrons des cadrans sont les premiers du papier
+SMALL_SHEET = (250, 160)  # feuille où un cadran tient, mais pas tout le papier
 
 
 @pytest.fixture(scope="module")
@@ -54,10 +56,16 @@ def placed_outlines(placements: list[Placement]) -> list[Face]:
 
 
 def test_every_piece_is_placed(placements: list[Placement]) -> None:
-    """Le présentoir, la couverture du livret et chaque cadran ont un patron."""
+    """Le présentoir et la couverture du livret ont un patron, en carton."""
     labels = sorted(p.piece.label for p in placements)
-    expected = [c.base_group_label, c.booklet_cover_group_label]
-    assert labels == sorted([*expected, *(label for label, _ in c.dials)])
+    assert labels == sorted([c.base_group_label, c.booklet_cover_group_label])
+
+
+def test_dials_are_cut_in_paper() -> None:
+    """Chaque cadran a son patron, en papier, avant les libellés, jauges et pages."""
+    labels = [p.label for p in paper_pieces()]
+    assert labels[:DIALS] == [label for label, _ in c.dials]
+    assert not {label for label, _ in c.dials} & {p.label for p in flat_pieces()}
 
 
 def test_pieces_stay_apart(placements: list[Placement]) -> None:
@@ -213,8 +221,8 @@ def test_parse_proposals_splits_on_commas() -> None:
 
 def test_paper_has_a_label_per_proposal() -> None:
     """Chaque proposition a son libellé, avec son texte, en plus de la jauge."""
-    pieces = paper_pieces(["Pierre", "Paul"])
-    assert len(pieces) == len(paper_pieces()) + 1
+    pieces = paper_pieces(["Pierre", "Paul"])[DIALS:]
+    assert len(pieces) == len(paper_pieces()[DIALS:]) + 1
     assert [p.label for p in pieces[:2]] == [
         f"{c.proposal_group_label} Pierre",
         f"{c.proposal_group_label} Paul",
@@ -222,7 +230,7 @@ def test_paper_has_a_label_per_proposal() -> None:
     # Le texte gravé est celui de la proposition : deux textes différents, deux gravures
     lengths = [sum(w.length for w in p.engravings) for p in pieces[:2]]
     assert lengths[0] != pytest.approx(lengths[1])
-    default = sum(w.length for w in paper_pieces()[0].engravings)
+    default = sum(w.length for w in paper_pieces()[DIALS].engravings)
     assert default != pytest.approx(lengths[0])
 
 
@@ -253,7 +261,7 @@ def test_parse_participants_rejects_invalid_text(text: str) -> None:
 def test_paper_has_a_card_per_participant_count() -> None:
     """Chaque nombre de participants a sa jauge, et la valeur par défaut est conservée."""
     before = card.PARTICIPANTS_AMOUNT
-    pieces = paper_pieces(cards=[8, 20])
+    pieces = paper_pieces(cards=[8, 20])[DIALS:]
     assert [p.label for p in pieces[1:3]] == [
         f"{c.card_group_label} 8",
         f"{c.card_group_label} 20",
@@ -292,7 +300,7 @@ def test_main_writes_one_file_per_sheet(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Quand les pièces ne tiennent pas sur une feuille, chaque feuille a son SVG."""
-    monkeypatch.setattr(c, "export_paper_sheet_size", (160, 80))
+    monkeypatch.setattr(c, "export_paper_sheet_size", SMALL_SHEET)
     main([str(tmp_path), "--paper", "--cards", "5,8"])
     names = sorted(f.name for f in tmp_path.iterdir())
     assert len(names) > 1
@@ -315,14 +323,14 @@ def test_parse_size_rejects_invalid_text(text: str) -> None:
 
 def test_main_paper_size_option_overrides_the_sheet(tmp_path: Path) -> None:
     """Avec `--paper-size`, la feuille de papier a cette taille, pas celle de la config."""
-    main([str(tmp_path), "--paper", "--paper-size", "160x80", "--cards", "5,8"])
+    main([str(tmp_path), "--paper", "--paper-size", "250x160", "--cards", "5,8"])
     small = len(list(tmp_path.iterdir()))
     main([str(tmp_path / "grande"), "--paper", "--cards", "5,8"])
     assert small > len(list((tmp_path / "grande").iterdir()))
 
     # Chaque document SVG a la taille demandée
     first = ET.parse(min(tmp_path.glob("papier-*.svg"))).getroot()  # noqa: S314
-    assert (first.get("width"), first.get("height")) == ("160mm", "80mm")
+    assert (first.get("width"), first.get("height")) == ("250mm", "160mm")
 
 
 def test_main_size_option_rejects_a_bad_size(tmp_path: Path) -> None:
@@ -418,9 +426,9 @@ def test_engravings_are_single_lines() -> None:
         assert not any(wire.is_closed for wire in piece.engravings)
 
 
-def test_cardboard_engravings_have_the_dials_and_the_cover() -> None:
-    """Le carton grave le smiley et l'arc des 5 cadrans, et les smileys de la couverture."""
-    counts = {p.label: len(p.engravings) for p in flat_pieces()}
+def test_engravings_have_the_dials_and_the_cover() -> None:
+    """Les cadrans (papier) gravent smiley et arc, la couverture (carton) ses smileys."""
+    counts = {p.label: len(p.engravings) for p in [*flat_pieces(), *paper_pieces()]}
     for label, _ in c.dials:
         assert counts[label] == EYES_AND_MOUTH + 2
     assert counts[c.booklet_cover_group_label] == EYES_AND_MOUTH * len(c.dials)
