@@ -491,7 +491,7 @@ def paper_pieces(
     # Les pages du livret, une par cadran, sont découpées avec leur trou de rivet
     for i, (label, _) in enumerate(c.dials):
         if amount:
-            page = flat_face(leaf(0, c.paper_thickness, slot=i))
+            page = flat_face(leaf(0, u.PAPER_THICKNESS, slot=i))
             piece = paper_piece(page, f"{c.booklet_pages_group_label} {label}")
             pieces.extend(copies(piece, amount))
     return pieces

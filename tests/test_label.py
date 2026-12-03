@@ -4,6 +4,7 @@ import pytest
 from build123d import *
 
 from kijuma import config as c
+from kijuma import utils as u
 from kijuma.base import base
 from kijuma.label import label_outline, label_text, proposal
 
@@ -28,7 +29,7 @@ def test_label_has_its_paper_size() -> None:
 
 def test_label_is_thin_paper(paper: Solid) -> None:
     """Le libellé a l'épaisseur du papier, et le texte tient dedans."""
-    assert pytest.approx(c.paper_thickness) == paper.bounding_box().size.Y
+    assert pytest.approx(u.PAPER_THICKNESS) == paper.bounding_box().size.Y
     text = Compound(label_text()).bounding_box().size
     size = label_outline().bounding_box().size
     assert text.X < size.X

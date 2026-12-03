@@ -36,7 +36,7 @@ def rivet_position() -> tuple[float, float]:
 
 def pages_thickness() -> float:
     """Retourne l'épaisseur de la pile de pages."""
-    return len(c.dials) * c.paper_thickness
+    return len(c.dials) * u.PAPER_THICKNESS
 
 
 def inner_gap() -> float:
@@ -409,9 +409,9 @@ def booklet() -> Compound:
     depth = -u.base_back + c.cardboard_thickness + c.booklet_clearance
     pages = []
     for label, color in c.dials:
-        page = leaf(depth, c.paper_thickness, slot=len(pages))
+        page = leaf(depth, u.PAPER_THICKNESS, slot=len(pages))
         pages.append(u.painted(page, (label, color)))
-        depth += c.paper_thickness
+        depth += u.PAPER_THICKNESS
     depth += c.booklet_clearance + c.cardboard_thickness
 
     # La tête arrière est derrière la couverture arrière, la tête avant devant l'autre

@@ -24,7 +24,7 @@ VOLUME_TOLERANCE = 0.1  # mm³
 # avant), cadrans et plis. Le rivet standard, plus court, serre l'empilement : sa tête
 # arrière mord dans le carton de la différence, ce qui est voulu et n'est pas compté comme
 # un recouvrement.
-STACK = 2 * c.cardboard_thickness + (len(c.dials) + 1) * c.paper_thickness
+STACK = 2 * c.cardboard_thickness + (len(c.dials) + 1) * u.PAPER_THICKNESS
 
 
 def head_squeeze() -> float:

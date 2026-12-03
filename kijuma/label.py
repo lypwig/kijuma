@@ -43,7 +43,7 @@ def proposal() -> Compound:
     paper = u.paper_sheet(label_outline())
 
     # Le texte est lu depuis l'avant, tracé d'un trait, sans épaisseur
-    text = u.engrave(label_text(), Plane.XZ.offset(c.paper_thickness))
+    text = u.engrave(label_text(), Plane.XZ.offset(u.PAPER_THICKNESS))
 
     group = Compound(label=c.proposal_group_label, children=[paper, text])
     group.locate(label_location())

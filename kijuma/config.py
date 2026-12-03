@@ -51,7 +51,7 @@ export_end_line = 0.001, "black", ""  # ligne verticale où le rangement des pi�
 # === Global ===
 
 cardboard_thickness = 1  # épaisseur du carton
-paper_thickness = 0.3  # épaisseur du papier
+paper_weight = 270  # grammage du papier, en g/m²
 fillet = 2.5  # rayon des arrondis des angles
 light_fillet = 0.75  # rayon des petits arrondis
 bend_radius = 0.5  # rayon de courbure intérieur des pliages

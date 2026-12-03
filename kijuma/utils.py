@@ -15,8 +15,10 @@ from . import config as c
 TOLERANCE = 0.1  # distance maximale pour retrouver un sommet par sa position
 FLAT_REACH = 0.75 * c.cardboard_thickness  # écart maximal à la face de référence
 FLAT_NORMAL = 0.99  # composante minimale de la normale d'une face parallèle à un plan
+PAPER_DENSITY = 800  # masse volumique du papier, en kg/m³
+PAPER_THICKNESS = c.paper_weight / PAPER_DENSITY  # épaisseur du papier, en mm
 
-dial_thickness = c.paper_thickness  # épaisseur d'un cadran, qui est en papier
+dial_thickness = PAPER_THICKNESS  # épaisseur d'un cadran, qui est en papier
 disc_radius = c.dial_disc_diam / 2  # rayon du disque central
 dial_radius = c.dial_diam / 2  # rayon extérieur du cadran
 tab_base_radius = dial_radius - c.dial_tab_height  # rayon de la base des onglets
@@ -64,7 +66,7 @@ base_right_strip_drop = c.cardboard_thickness + c.bend_radius + min_gap
 
 # Distance de la face avant du panneau avant (le rabat) à celle de la jauge, où la tête du
 # rivet se pose
-rivet_seat = c.paper_thickness
+rivet_seat = PAPER_THICKNESS
 
 
 def notch_half(strip_width: float) -> float:
@@ -163,9 +165,9 @@ def paper_sheet(outline: Face) -> Part:
     Le plan XZ a sa normale vers -Y, vers l'avant : le papier va de y = -épaisseur à 0.
     """
     with BuildPart() as builder:
-        with BuildSketch(Plane.XZ.offset(c.paper_thickness)):
+        with BuildSketch(Plane.XZ.offset(PAPER_THICKNESS)):
             insert(outline)
-        extrude(amount=-c.paper_thickness)
+        extrude(amount=-PAPER_THICKNESS)
     return painted(builder.part, c.paper)
 
 

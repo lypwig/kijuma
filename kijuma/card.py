@@ -243,7 +243,7 @@ def card() -> Compound:
     paper = u.paper_sheet(card_outline())
 
     # Chaque trait et chaque chiffre est une ligne seule, sans épaisseur
-    ticks = u.engrave([*card_ticks(), *card_digits()], Plane.XZ.offset(c.paper_thickness))
+    ticks = u.engrave([*card_ticks(), *card_digits()], Plane.XZ.offset(u.PAPER_THICKNESS))
 
     group = Compound(label=c.card_group_label, children=[paper, ticks])
     group.locate(card_location())

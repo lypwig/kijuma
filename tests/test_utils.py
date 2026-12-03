@@ -49,7 +49,7 @@ def test_paper_sheet_is_thin_paper_in_front_of_the_xz_plane() -> None:
     sheet = u.paper_sheet(Face.make_rect(10, 20))
     box = sheet.bounding_box()
     assert pytest.approx((10, 20)) == (box.size.X, box.size.Z)
-    assert pytest.approx((-c.paper_thickness, 0)) == (box.min.Y, box.max.Y)
+    assert pytest.approx((-u.PAPER_THICKNESS, 0)) == (box.min.Y, box.max.Y)
     assert sheet.label == c.paper[0]
 
 
@@ -81,3 +81,10 @@ def test_project_info_is_read_from_the_pyproject() -> None:
 def test_back_front_is_one_board_in_front_of_the_back() -> None:
     """La face avant du panneau arrière est à une épaisseur de carton de son dos."""
     assert u.base_back - u.back_front == pytest.approx(c.cardboard_thickness)
+
+
+def test_paper_thickness_comes_from_its_weight_and_density() -> None:
+    """L'épaisseur du papier (mm) est son grammage (g/m²) sur sa masse volumique (kg/m³)."""
+    assert pytest.approx(c.paper_weight / u.PAPER_DENSITY) == u.PAPER_THICKNESS
+    # 240 g/m² à 800 kg/m³ : 0,3 mm
+    assert pytest.approx(0.3) == u.PAPER_THICKNESS
