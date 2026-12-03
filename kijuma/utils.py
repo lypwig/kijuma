@@ -24,9 +24,9 @@ slot_radii = (
     disc_radius - c.dial_slot_width,
 )  # rayons de la fente, ext. et int.
 
-# Position horiz. du tenon de droite : centrée entre le disque central et le cadran
+# Distance du tenon de droite au rivet, le long du bord de la découpe : centrée entre le
+# disque central et le cadran
 base_right_strip_pos = (c.dial_disc_diam + c.dial_diam) / 4
-base_right_strip_drop = (c.cardboard_thickness + c.bend_radius) / 2  # abaissement tenon
 
 # Demi-largeur du présentoir, et distance de son bas à l'axe des cadrans : l'épaisseur du
 # pli est comprise
@@ -64,6 +64,11 @@ min_gap = 0.001
 
 # Distance de la face avant du panneau avant à la face arrière du rabat, une fois replié
 wrap_offset = min_gap
+
+# Abaissement du bord libre du tenon de droite sous le bord de la découpe, que le bord plat
+# des cadrans longe en fin de course : le pli du tenon, de l'épaisseur du carton et du rayon
+# de pliage, reste sous ce bord
+base_right_strip_drop = c.cardboard_thickness + c.bend_radius + min_gap
 
 # Distance de la face avant du panneau avant à celle de la jauge, où la tête du rivet se
 # pose (le jeu symbolique du rabat est ignoré : la tête mord de 0,001 mm dans la jauge)

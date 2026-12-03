@@ -537,10 +537,17 @@ def test_cut_has_a_slot_for_the_wrap_tab(body: Solid) -> None:
 
 
 def test_base_has_a_single_strip() -> None:
-    """Le présentoir n'a plus que le tenon de droite, sous l'axe du cadran."""
+    """Le présentoir n'a que le tenon de droite, qui épouse la fin de course des cadrans."""
     (strip,) = strips()
-    assert strip.x == pytest.approx(u.base_right_strip_pos)
+    assert strip.angle == pytest.approx(u.travel_margin)
     assert strip.width == c.base_right_strip_width
+    # Son bord libre est sous le bord de la découpe en V, à `drop` perpendiculairement, à la
+    # distance du rivet voulue le long de ce bord
+    x, z = strip.center
+    along = u.polar_point(1, u.travel_margin)
+    across = -along[1], along[0]
+    assert x * along[0] + z * along[1] == pytest.approx(u.base_right_strip_pos)
+    assert x * across[0] + z * across[1] == pytest.approx(-u.base_right_strip_drop)
 
 
 def test_wrap_tab_follows_the_cut_and_reaches_the_back_panel(body: Solid) -> None:

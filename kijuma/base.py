@@ -540,33 +540,34 @@ def front_corners(vertices: ShapeList[Vertex]) -> list[Vertex]:
 
 
 class Strip(NamedTuple):
-    """Tenon : abscisse du centre, ordonnée du bord, échancrure et largeur."""
+    """Tenon : centre et angle de son bord libre, profondeur de l'échancrure, largeur."""
 
-    x: float
-    edge_y: float
-    notch_height: float
+    center: tuple[float, float]
+    angle: float
+    depth: float
     width: float
 
 
 def strips() -> list[Strip]:
     """Retourne les tenons du présentoir."""
-    # Une seule, à droite, sous le bord de la découpe en V : l'échancrure descend du bord
-    # (au-dessus de lui, elle est dans le vide) jusqu'à `drop` sous l'axe du cadran
+    # Une seule, à droite : elle épouse le bord de la découpe en V, celui que longe le bord
+    # plat des cadrans en fin de course. L'échancrure abaisse son bord libre de `drop` sous
+    # ce bord, perpendiculairement.
+    angle = u.travel_margin
     drop = u.base_right_strip_drop
-    x, width = u.base_right_strip_pos, c.base_right_strip_width
-    top = u.cut_height(x + u.notch_half(width)) + 1
-    return [Strip(x, -drop, drop + top, width)]
+    x, y = u.polar_point(u.base_right_strip_pos, angle)
+    normal = -sin(radians(angle)), cos(radians(angle))
+    center = x - drop * normal[0], y - drop * normal[1]
+    return [Strip(center, angle, drop, c.base_right_strip_width)]
 
 
-def strip_fit(edge: Edge, x: float, width: float) -> tuple[float, float]:
+def strip_fit(edge: Edge, center: tuple[float, float], width: float) -> tuple[float, float]:
     """Retourne le retrait des deux bouts du pli, pour la largeur et la position."""
-    # Le pli ne garde que la largeur voulue, centrée en x sur le bord libre
-    start, end = edge.position_at(0).X, edge.position_at(1).X
-    low, high = (
-        max(0, x - width / 2 - min(start, end)),
-        max(0, max(start, end) - x - width / 2),
-    )
-    return (low, high) if start < end else (high, low)
+    # Le pli ne garde que la largeur voulue, centrée sur le bord libre, oblique ou non
+    start, end = edge.position_at(0), edge.position_at(1)
+    along = (end - start).normalized()
+    offset = (Vector(*center, start.Z) - start).dot(along)
+    return max(0, offset - width / 2), max(0, edge.length - offset - width / 2)
 
 
 def shape_strip_head(
@@ -671,33 +672,48 @@ def base_sheet() -> tuple[Part, BuildSheet]:
             with BuildSketch(mode=Mode.SUBTRACT):
                 insert(wrap_tab_slot())
 
-            for x, edge_y, notch_height, width in strips():
-                # Le panneau avant est échancré pour abaisser la bande sous son bord
-                if notch_height:
-                    notch_pos = x, edge_y + notch_height / 2
+            for center, angle, depth, width in strips():
+                along = cos(radians(angle)), sin(radians(angle))
+                normal = -along[1], along[0]
 
-                    # Même largeur que l'entaille des cadrans, pour aligner les arrondis
-                    half = u.notch_half(width)
-                    with BuildSketch(mode=Mode.SUBTRACT), Locations(notch_pos):
-                        Rectangle(2 * half, notch_height)
+                # Le panneau avant est échancré pour abaisser la bande sous son bord,
+                # l'échancrure dépassant d'un millimètre dans le vide
+                over = 1
+                notch = depth + over
+                notch_pos = (
+                    center[0] + normal[0] * notch / 2,
+                    center[1] + normal[1] * notch / 2,
+                )
 
-                    # Arrondis des coins du panneau qui bordent l'entrée de l'échancrure
-                    mouth = [(x + s * half, u.cut_height(x + s * half)) for s in (-1, 1)]
-                    fillet(u.point_vertices(sheet.vertices(), mouth), c.light_fillet)
+                # Même largeur que l'entaille des cadrans, pour aligner les arrondis
+                half = u.notch_half(width)
+                with BuildSketch(mode=Mode.SUBTRACT), Locations(notch_pos):
+                    Rectangle(2 * half, notch, rotation=angle)
+
+                # Arrondis des coins du panneau qui bordent l'entrée de l'échancrure
+                mouth = [
+                    (
+                        center[0] + normal[0] * depth + s * half * along[0],
+                        center[1] + normal[1] * depth + s * half * along[1],
+                    )
+                    for s in (-1, 1)
+                ]
+                fillet(u.point_vertices(sheet.vertices(), mouth), c.light_fillet)
 
                 # Bande pliée vers l'arrière depuis le bord libre.
                 # Sa base vient en butée contre le panneau arrière, son bec traverse la
                 # fenêtre de la tôle arrière, qui retient la base du tenon.
-                edge = sheet.rims().filter_by(Axis.X).sort_by_distance((x, edge_y, 0))[0]
+                edge = sheet.rims().sort_by_distance((*center, 0))[0]
 
                 # Elle se prolonge d'une épaisseur, pour traverser la fenêtre du panneau
                 # arrière, sans que son bout soit dans le plan de la face arrière
                 length = radius + spacing + thickness - u.min_gap
-                flange(edge, length, -90, gaps=strip_fit(edge, x, width))
+                flange(edge, length, -90, gaps=strip_fit(edge, center, width))
 
-                wall = x, edge_y + radius + thickness / 2
-                shape_strip_head(sheet, wall, 0, width)
-                cut_strip_window(sheet, wall, 0, width)
+                reach = radius + thickness / 2
+                wall = center[0] + normal[0] * reach, center[1] + normal[1] * reach
+                shape_strip_head(sheet, wall, angle, width)
+                cut_strip_window(sheet, wall, angle, width)
 
             fold_sides(sheet)
         thicken()
