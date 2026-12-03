@@ -7,6 +7,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import replace
 from math import atan2, degrees, pi
 from pathlib import Path
+from typing import cast
 from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
@@ -16,7 +17,7 @@ from build123d.topology.shape_core import Shape
 
 from . import card as card_module
 from . import config as c
-from .base import base_sheet, edge_strokes
+from .base import base_sheet, edge_strokes, wrap_plane, wrap_slits
 from .booklet import bend_length, flat_cover, flat_face, leaf, spine_width
 from .card import card_digits, card_outline, card_ticks
 from .dial import dial_angle, dial_sheet, engraving_marks
@@ -109,6 +110,37 @@ def wall_placement(flat: Shape, faces: FaceMap[UnfoldedFace]) -> Location:
     return Location((center.X, center.Y, 0), (0, 0, 0 if upright else 180))
 
 
+def wrap_placement(flat: Shape, faces: FaceMap[UnfoldedFace]) -> Location:
+    """
+    Retourne le déplacement de l'esquisse du rabat à son développé.
+
+    Comme `flat_placement`, on le déduit du rivet et du centre de la face du rabat, avant
+    et après dépliage.
+    """
+    plane = wrap_plane()
+
+    def local(point: Vector) -> Vector:
+        return cast("Vector", plane.to_local_coords(point))
+
+    # La face de la tôle est celle du rabat, à une demi-épaisseur de son plan moyen
+    half = c.cardboard_thickness / 2
+    face = next(
+        f
+        for f in flat.faces()
+        if not faces[f].is_bend
+        and abs(local(faces[f].sheet_face.center()).Z - half) < TOLERANCE
+        and any(abs(w.length - pi * c.rivet_diam) < TOLERANCE for w in f.inner_wires())
+    )
+    hole = next(
+        w for w in face.inner_wires() if abs(w.length - pi * c.rivet_diam) < TOLERANCE
+    )
+    origin = hole.edges()[0].arc_center
+    sketch = local(faces[face].sheet_face.center())
+    offset = face.center() - origin
+    angle = degrees(atan2(offset.Y, offset.X) - atan2(sketch.Y, sketch.X))
+    return Location((origin.X, origin.Y, 0), (0, 0, angle))
+
+
 def wire_of(shape: Face | Wire) -> Wire:
     """Retourne le trait à graver : le contour d'une face, ou la ligne elle-même."""
     return shape if isinstance(shape, Wire) else shape.outer_wire()
@@ -119,11 +151,14 @@ def flat_piece(
     sheet: BuildSheet,
     engravings: Sequence[Face | Wire] | None = None,
     locate: Callable[[Shape, FaceMap[UnfoldedFace]], Location] = flat_placement,
+    slits: Sequence[Wire] | None = None,
 ) -> Piece:
     """
     Déplie la tôle, et retourne son patron : surface, traits de découpe et pliages.
 
     `engravings` sont les faces ou lignes à graver, dans le plan de l'esquisse de la tôle.
+    `slits` sont des fentes sans épaisseur, tracées dans l'esquisse du rabat : de simples
+    traits de découpe.
     """
     logger.info("Dépliage de %s", label)
     flat, faces = unfold(sheet.sheet_local, sheet_parameters=sheet.sheet_parameters)
@@ -136,10 +171,11 @@ def flat_piece(
     box = outline.bounding_box()
     shift = Location((-box.min.X, -box.min.Y, 0))
     place = shift * locate(flat, faces) if engravings else shift
+    slit_place = shift * wrap_placement(flat, faces) if slits else shift
     return Piece(
         label,
         outline.moved(shift),
-        [cut.moved(shift) for cut in cuts],
+        [cut.moved(shift) for cut in cuts] + [s.moved(slit_place) for s in slits or []],
         [fold.moved(shift) for fold in folds],
         [wire_of(shape).moved(place) for shape in engravings or []],
     )
@@ -232,7 +268,15 @@ def flat_pieces(booklets: int | None = None) -> list[Piece]:
     amount = c.export_booklets_amount if booklets is None else booklets
     logger.info("Construction de %s", c.base_group_label)
     _, sheet = base_sheet()
-    pieces = [flat_piece(c.base_group_label, sheet, edge_strokes(), wall_placement)]
+    pieces = [
+        flat_piece(
+            c.base_group_label,
+            sheet,
+            edge_strokes(),
+            wall_placement,
+            wrap_slits(),
+        ),
+    ]
     logger.info("Construction de %s", c.booklet_cover_group_label)
     return [*pieces, *(copies(cover_piece(), amount) if amount else [])]
 

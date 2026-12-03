@@ -279,13 +279,14 @@ def wrap_slot_height() -> float:
 
 def wrap_slot_vertical(side: int) -> Wire:
     """
-    Retourne l'axe de la fente verticale du côté `side` (-1 gauche, 1 droite) du rabat.
+    Retourne le trait de la fente verticale du côté `side` (-1 gauche, 1 droite) du rabat.
 
-    C'est un trait vertical dont chaque bout se recourbe d'un quart de cercle vers le
-    centre, où il finit à l'horizontale. La hauteur de l'axe de la fente est
-    `wrap_slot_height()` : l'épaisseur du trait dépasse un peu de chaque côté.
+    La fente n'a pas d'épaisseur : c'est un simple trait de découpe, vertical, dont chaque
+    bout se recourbe d'un quart de cercle, du rayon `fillet`, vers le centre, puis se
+    prolonge de `base_wrap_slot_v_tail` à l'horizontale. Il a la hauteur de
+    `wrap_slot_height()`. Il est donné dans le repère de l'esquisse du rabat.
     """
-    radius = c.base_wrap_slot_v_radius
+    radius = c.fillet
     x = side * c.base_wrap_slot_spacing / 2
     middle = -c.base_size / 2 + c.base_wrap_slot_v_height
     reach = wrap_slot_height() / 2 - radius
@@ -303,7 +304,32 @@ def wrap_slot_vertical(side: int) -> Wire:
                 (x + inward * radius, z + sign * radius),
             ),
         )
+        end = x + inward * (radius + c.base_wrap_slot_v_tail)
+        edges.append(
+            Edge.make_line(
+                (x + inward * radius, z + sign * radius),
+                (end, z + sign * radius),
+            ),
+        )
     return Wire(edges)
+
+
+def wrap_slits() -> list[Wire]:
+    """Retourne les traits des fentes verticales, dans le repère de l'esquisse du rabat."""
+    return [wrap_slot_vertical(side) for side in (-1, 1)]
+
+
+def wrap_lines() -> Compound:
+    """
+    Retourne les fentes verticales en traits fins, sur les 2 faces du rabat replié.
+
+    Sans épaisseur, elles ne sont pas évidées : ce ne sont que des lignes, pour la vue.
+    """
+    wires = []
+    for offset in (u.wrap_offset, u.wrap_offset + c.cardboard_thickness):
+        location = wrap_fold() * Plane.XZ.offset(offset).location
+        wires += [slit.moved(location) for slit in wrap_slits()]
+    return u.painted(Compound(wires), c.cut_line)
 
 
 def wrap_plane() -> Plane:
@@ -351,14 +377,11 @@ def shape_wrap(sheet: BuildSheet) -> None:
     """Taille le rabat sous la découpe en V, y ajoute le disque et perce ses trous."""
     mid = wrap_plane()
 
-    # Fentes verticales centrées sur le rivet, à `base_wrap_slot_v_height` du bas du rabat
     with BuildSketch(mode=Mode.PRIVATE) as disc:
         Circle(u.disc_radius)
     with BuildSketch(mode=Mode.PRIVATE) as holes:
         Circle(c.rivet_diam / 2)
         SlotCurve(wrap_slot_arc(), c.base_wrap_slot_width)
-        for side in (-1, 1):
-            SlotCurve(wrap_slot_vertical(side), c.base_wrap_slot_width)
     reach = 2 * c.base_size
     x, y = reach * cos(radians(u.travel_margin)), reach * sin(radians(u.travel_margin))
     with BuildSketch(mode=Mode.PRIVATE) as cut:

@@ -65,6 +65,7 @@ text_font = "futural"  # police Hershey du texte du libellé
 cardboard = "Carton", (0.7, 0.7, 0.7)  # label et couleur par défaut des éléments en carton
 paper = "Papier", (0.96, 0.94, 0.86)  # label et couleur par défaut des éléments en papier
 engraving = "Gravure", (0.15, 0.15, 0.15)  # label et couleur de toutes les gravures
+cut_line = "Fentes", (0.5, 0.5, 0.5)  # label et couleur des fentes sans épaisseur
 rivet = "Rivet", (0.3, 0.3, 0.3)  # label et couleur du rivet
 
 # --- Cadrans ---
@@ -114,10 +115,12 @@ dial_travel = 160  # course des cadrans en °, centrée vers le haut
 # --- Rabat (contourne la tranche droite, recouvre la face avant) ---
 base_wrap_length = 180  # longueur du rabat replié sur la face avant, après la tranche
 base_wrap_chamfer = 18  # côté du chanfrein à 45° du coin haut gauche du rabat
-base_wrap_slot_width = 2  # largeur des fentes verticales et circulaires (arrondis exclus)
-base_wrap_slot_spacing = 110  # écart entre les fentes verticales
+base_wrap_slot_width = 2  # largeur de la fente circulaire (arrondis exclus)
+base_wrap_slot_spacing = 110  # écart entre les fentes verticales, simples traits de découpe
 base_wrap_slot_v_height = 50  # hauteur du centre des fentes verticales en partant du bas
-base_wrap_slot_v_radius = 10  # rayon des arcs aux extrémités des fentes verticales
+base_wrap_slot_v_tail = (
+    15  # longueur des traits horizontaux qui prolongent les fentes verticales
+)
 base_wrap_slot_arc_diam = 50  # diamètre de la fente circulaire
 base_wrap_slot_arc_angle = dial_travel + 20  # angle de la fente circulaire, centrée en haut
 

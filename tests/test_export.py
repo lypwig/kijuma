@@ -559,3 +559,19 @@ def test_main_test_pieces_option_sets_the_number_of_copies(tmp_path: Path) -> No
         root = ET.parse(tmp_path / name).getroot()  # noqa: S314
         layers = svg_layers(root)
         assert len(layers["Decoupe"]) == cut_count(pieces)
+
+
+def test_wrap_slits_are_cut_lines_on_the_wrap() -> None:
+    """Les fentes verticales sont des traits de découpe, placés sur le rabat développé."""
+    piece = flat_pieces(0)[0]
+    slits = piece.cuts[-2:]
+    assert [len(w.edges()) for w in slits] == [5, 5]
+    assert all(not w.is_closed for w in slits)
+
+    # Elles sont écartées comme dans le rabat, leurs queues face à face
+    boxes = [w.bounding_box() for w in slits]
+    assert all(piece.outline.is_inside(b.center()) for b in boxes)
+    assert (boxes[0].center() - boxes[1].center()).length == pytest.approx(
+        c.base_wrap_slot_spacing - (c.fillet + c.base_wrap_slot_v_tail),
+        abs=0.01,
+    )
