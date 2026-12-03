@@ -1,6 +1,6 @@
 """Le livret : une couverture en carton pliée et des pages en papier, fermées au rivet."""
 
-from math import hypot, pi, sqrt
+from math import pi
 from typing import cast
 
 from build123d import *
@@ -49,9 +49,36 @@ def fold_height() -> float:
     return center_z() - c.booklet_size / 2 + c.cardboard_thickness + c.bend_radius
 
 
-def notch_width() -> float:
-    """Retourne la largeur de l'encoche, celle sur laquelle se répartissent les onglets."""
-    return c.booklet_size - c.booklet_notch_inset
+def leaf_height() -> float:
+    """Retourne la hauteur d'un feuillet : celle du livret, moins le pli."""
+    return c.booklet_size - c.cardboard_thickness - c.bend_radius
+
+
+def tabs_length() -> float:
+    """Retourne la longueur du bord gauche que se répartissent les onglets, jusqu'au pli."""
+    return leaf_height() - c.booklet_notch_inset
+
+
+def notch_radius() -> float:
+    """Retourne le rayon des encoches des couvertures, qui sont des demi-cercles."""
+    return (tab_pitch() - c.booklet_notch_rib) / 2
+
+
+def mouth_radius() -> float:
+    """
+    Retourne le rayon de l'arrondi de l'entrée des encoches : de quoi consommer le bord.
+
+    Entre deux encoches, le bord droit fait `booklet_notch_rib`, soit deux moitiés. Un
+    arrondi de la moitié de cet espace laisse un petit bout droit, car l'encoche, ronde,
+    s'écarte du bord : le rayon qui rejoint exactement le milieu est un peu plus grand.
+    """
+    half = c.booklet_notch_rib / 2
+    return half + half**2 / (2 * notch_radius())
+
+
+def tab_pitch() -> float:
+    """Retourne la hauteur d'un onglet : la longueur des onglets, divisée par page."""
+    return tabs_length() / len(c.dials)
 
 
 def spine_width() -> float:
@@ -59,121 +86,47 @@ def spine_width() -> float:
     return inner_gap() - 2 * c.bend_radius
 
 
-def extend_arc(left: float, top: float, notch_start: float, notch_bottom: float) -> None:
-    """
-    Retire de l'esquisse en cours ce qui dépasse de l'arc du coin haut gauche, prolongé.
-
-    L'arc est centré sur le rivet (l'origine) et de rayon `booklet_rivet_inset`. À gauche
-    du rivet, il part de la hauteur du rivet, tangent au bord ; à droite, il descend
-    jusqu'au bas de l'encoche, `notch_bottom`, avant `notch_start`, le début de l'encoche.
-    """
-    for west, east, low in ((left - 1, 0, 0), (0, notch_start, notch_bottom)):
-        zone = Pos((west + east) / 2, (low + top + 1) / 2) * Rectangle(
-            east - west,
-            top + 1 - low,
-            mode=Mode.PRIVATE,
-        )
-        insert(zone - Circle(c.booklet_rivet_inset, mode=Mode.PRIVATE), mode=Mode.SUBTRACT)
-
-
-def foot_corner(notch_start: float, notch_bottom: float) -> Vector:
-    """
-    Retourne l'angle entre l'arc du rivet et le congé du pied de l'onglet n° 0.
-
-    C'est l'intersection du cercle du rivet (l'origine, de rayon `booklet_rivet_inset`) et
-    de celui du congé (de rayon `fillet`), la plus à droite des deux.
-    """
-    big, small = c.booklet_rivet_inset, c.fillet
-    cx, cz = notch_start - small, notch_bottom + small
-    dist = hypot(cx, cz)
-    along = (big**2 - small**2 + dist**2) / (2 * dist)
-    half = sqrt(big**2 - along**2)
-    ux, uz = cx / dist, cz / dist
-    points = [
-        Vector(along * ux - sign * half * uz, along * uz + sign * half * ux)
-        for sign in (1, -1)
-    ]
-    return max(points, key=lambda point: point.X)
-
-
-def round_foot(notch_start: float, notch_bottom: float) -> None:
-    """
-    Ajoute à l'esquisse en cours le congé du pied de l'onglet n° 0, du côté de l'arc.
-
-    Il est de `fillet` de rayon, comme celui de l'autre côté de l'onglet : il part du côté
-    de l'onglet, à `fillet` au-dessus du bas de l'encoche. Le bas de l'encoche étant plus
-    court que ce rayon, le congé coupe l'arc du rivet au lieu de rejoindre le bas.
-    """
-    radius = c.fillet
-    corner = Pos(notch_start - radius / 2, notch_bottom + radius / 2) * Rectangle(
-        radius,
-        radius,
-        mode=Mode.PRIVATE,
-    )
-    disc = Pos(notch_start - radius, notch_bottom + radius) * Circle(
-        radius,
-        mode=Mode.PRIVATE,
-    )
-    insert(corner - disc, mode=Mode.ADD)
-
-
-def round_corners(
-    sketch: BuildSketch,
-    edges: dict[str, float],
-    slot: int | None,
-    *,
-    rounded: bool,
-) -> None:
+def round_corners(sketch: BuildSketch, edges: dict[str, float], slot: int | None) -> None:
     """
     Arrondit les coins de l'esquisse d'un feuillet, bordée par `edges` (left, top, etc.).
 
     Les sommets de l'esquisse sont dans le plan : (x, z) devient (x, y). Le coin haut gauche
-    a son propre rayon, sauf s'il est `rounded` : l'arc, prolongé, touche alors le bord
-    gauche sans angle. Le bas de la couverture reste vif : il se prolonge par le pli.
+    a son propre rayon, `booklet_rivet_inset`, pour être concentrique au rivet. Le bas de la
+    couverture reste vif : il se prolonge par le pli.
     """
-    left, top, right, bottom = (edges[k] for k in ("left", "top", "right", "bottom"))
-    notch_start = right - notch_width()
-    notch_bottom = top - c.booklet_notch_height
-    top_left = Vector(left, 0 if rounded else top)
+    left, top, bottom = (edges[k] for k in ("left", "top", "bottom"))
+    tabs_end = left + c.booklet_tab_depth
+    tabs_top = top - c.booklet_notch_inset
+    top_left = Vector(left, top)
 
     vertices = sketch.vertices().filter_by(
         lambda v: Vector(v.X, v.Y).sub(top_left).length > EPSILON,
     )
     if slot is None:
+        # Le bas reste vif. L'entrée des encoches, sur le bord gauche, est arrondie : il ne
+        # reste du bord que des arcs
         vertices = vertices.filter_by(lambda v: bottom + EPSILON < v.Y)
+        mouths = vertices.filter_by(lambda v: abs(v.X - left) < EPSILON)
+        vertices = ShapeList(v for v in vertices if v not in mouths)
+        if mouths:
+            fillet(mouths, mouth_radius())
+            vertices = ShapeList(sketch.vertices().sort_by_distance(v)[0] for v in vertices)
     else:
         # Le bas de la page rejoint l'arc de la découpe en le touchant : pas d'angle
         vertices = vertices.filter_by(
             lambda v: Vector(v).sub(Vector(0, bottom)).length > EPSILON,
         )
 
-        # Le congé du pied de l'onglet n° 0 est déjà dessiné, et ne s'arrondit pas de
-        # nouveau : ni ses bouts, ni son angle avec l'arc
-        if slot == 0:
-            vertices = vertices.filter_by(
-                lambda v: (
-                    not (
-                        0 < v.X < notch_start + EPSILON
-                        and notch_bottom - EPSILON < v.Y < notch_bottom + c.fillet + EPSILON
-                    )
-                ),
-            )
-
         # Les onglets sont arrondis à part : leurs coins ne dépendent pas des autres
         tabs = vertices.filter_by(
-            lambda v: notch_bottom - EPSILON < v.Y and notch_start - EPSILON < v.X,
+            lambda v: tabs_end + EPSILON > v.X and tabs_top + EPSILON > v.Y,
         )
         vertices = ShapeList(v for v in vertices if v not in tabs)
         if tabs:
             fillet(tabs, c.fillet)
             vertices = ShapeList(sketch.vertices().sort_by_distance(v)[0] for v in vertices)
     fillet(vertices, c.fillet)
-
-    if slot == 0:
-        corner = foot_corner(notch_start, notch_bottom)
-        fillet(sketch.vertices().sort_by_distance(corner)[:1], c.light_fillet)
-    if not rounded:
-        fillet(sketch.vertices().sort_by_distance(top_left)[:1], c.booklet_rivet_inset)
+    fillet(sketch.vertices().sort_by_distance(top_left)[:1], c.booklet_rivet_inset)
 
 
 def leaf(
@@ -189,15 +142,17 @@ def leaf(
     Le coin haut gauche, autour du rivet, est arrondi de `booklet_rivet_inset`.
 
     Sans `slot`, le feuillet est la couverture avant ou arrière : son bas, qui se prolonge
-    par le pli, est droit et à la hauteur de son axe. Avec `notched`, une encoche
-    rectangulaire coupe son coin haut droit, sur toute sa largeur sauf
-    `booklet_notch_inset`.
+    par le pli, est droit et à la hauteur de son axe. Avec `notched`, une encoche en
+    demi-cercle coupe son bord gauche devant chaque onglet, à `booklet_notch_rib` de la
+    suivante. Les arrondis des entrées (`mouth_radius`) consomment cet espace : il ne
+    reste que des arcs de cercle.
 
     Avec `slot`, c'est une page : aussi haute que la couverture, elle repose sur le pli sans
     la traverser. Son bas gauche est découpé en arc de cercle autour du rivet, pour passer
-    sans toucher le pli quand elle pivote. Sous l'encoche, elle est coupée, sauf son
-    onglet n° `slot`. Les onglets se répartissent à égale largeur sur l'encoche, pour que
-    toutes les pages se voient.
+    sans toucher le pli quand elle pivote. Sur la longueur des onglets, son bord gauche est
+    coupé sur `booklet_tab_depth`, sauf son onglet n° `slot`. Les onglets se répartissent
+    à égale hauteur sur le bord gauche, depuis `booklet_notch_inset` sous le haut jusqu'au
+    pli, pour que toutes les pages se voient.
 
     `depth` est la distance de sa face arrière au plan XZ, vers l'avant (-Y). Le feuillet
     est dessiné autour de l'axe du rivet, qui est l'origine de son repère, puis placé
@@ -206,7 +161,11 @@ def leaf(
     x, z = rivet_position()
     top = center_z() - z + c.booklet_size / 2
     bottom = fold_height() - z
-    right = center_x() - x + c.booklet_size / 2
+    left = center_x() - x - c.booklet_size / 2
+    right = left + c.booklet_size
+    reach = c.booklet_tab_depth
+    pitch = tab_pitch()
+    tabs_top = top - c.booklet_notch_inset
 
     with BuildPart() as builder:
         # Le plan XZ a sa normale vers -Y : l'extrusion va de la face arrière vers l'avant
@@ -214,22 +173,20 @@ def leaf(
             with Locations((center_x() - x, (top + bottom) / 2)):
                 Rectangle(c.booklet_size, top - bottom)
             if slot is not None:
-                tab_width = notch_width() / len(c.dials)
-                start = right - notch_width()
-
-                # Avant et après l'onglet, la page est coupée sur la hauteur de l'encoche
-                for left, end in (
-                    (start, start + slot * tab_width),
-                    (start + (slot + 1) * tab_width, right),
+                # Au-dessus et au-dessous de l'onglet, la page est coupée sur la profondeur
+                # des onglets, depuis son bord gauche
+                for high, low in (
+                    (tabs_top, tabs_top - slot * pitch),
+                    (tabs_top - (slot + 1) * pitch, bottom),
                 ):
-                    if end - left > EPSILON:
-                        # La coupe déborde en haut, et à droite au bord de la page
-                        reach = 1 if end == right else 0
-                        with Locations((end + reach, top + 1)):
+                    if high - low > EPSILON:
+                        # La coupe déborde à gauche, et en bas au pli
+                        below = 1 if low == bottom else 0
+                        with Locations((left - 1, low - below)):
                             Rectangle(
-                                end - left + reach,
-                                c.booklet_notch_height + 1,
-                                align=(Align.MAX, Align.MAX),
+                                reach + 1,
+                                high - low + below,
+                                align=(Align.MIN, Align.MIN),
                                 mode=Mode.SUBTRACT,
                             )
 
@@ -237,7 +194,7 @@ def leaf(
                 # arc de cercle centré sur le rivet, tangent au bas de la page, pour ne pas
                 # toucher le pli. La découpe déborde à gauche et en bas
                 swing = -bottom
-                side = center_x() - x - c.booklet_size / 2 - 1
+                side = left - 1
                 zone = Pos(side / 2, (bottom - 1) / 2) * Rectangle(
                     -side,
                     -bottom + 1,
@@ -246,26 +203,13 @@ def leaf(
                 insert(zone - Circle(swing, mode=Mode.PRIVATE), mode=Mode.SUBTRACT)
 
             if notched:
-                # L'encoche déborde du feuillet, pour ne laisser aucune arête au bord
-                over = 1
-                with Locations((right + over, top + over)):
-                    Rectangle(
-                        notch_width() + over,
-                        c.booklet_notch_height + over,
-                        align=(Align.MAX, Align.MAX),
-                        mode=Mode.SUBTRACT,
-                    )
+                # Une encoche en demi-cercle devant chaque onglet, sur le bord gauche
+                for rank in range(len(c.dials)):
+                    with Locations((left, tabs_top - (rank + 0.5) * pitch)):
+                        Circle(notch_radius(), mode=Mode.SUBTRACT)
 
-            # Sous l'encoche, le coin haut gauche, concentrique au rivet, se prolonge par
-            # son arc de cercle jusqu'au bas de l'encoche, au lieu de rejoindre le haut
-            # de la page par un congé
-            left = center_x() - x - c.booklet_size / 2
             edges = {"left": left, "top": top, "right": right, "bottom": bottom}
-            if notched or slot is not None:
-                extend_arc(left, top, right - notch_width(), top - c.booklet_notch_height)
-            if slot == 0:
-                round_foot(right - notch_width(), top - c.booklet_notch_height)
-            round_corners(sketch, edges, slot, rounded=notched or slot is not None)
+            round_corners(sketch, edges, slot)
             Circle(c.rivet_diam / 2, mode=Mode.SUBTRACT)
         extrude(amount=thickness)
 
@@ -315,8 +259,11 @@ def cover() -> Part:
     depth = -u.base_back
     front_depth = depth + stack_thickness() - thickness
 
-    # Seule la couverture avant est encochée : les pages se voient de face
-    flaps = [leaf(depth, thickness), leaf(front_depth, thickness, notched=True)]
+    # Les deux côtés sont encochés : les onglets des pages se voient de chaque côté
+    flaps = [
+        leaf(depth, thickness, notched=True),
+        leaf(front_depth, thickness, notched=True),
+    ]
     with BuildPart() as builder:
         for piece in (*flaps, fold()):
             insert(piece)
@@ -325,14 +272,10 @@ def cover() -> Part:
 
 def smiley_centers() -> list[tuple[float, float]]:
     """Retourne les centres des smileys de la couverture avant, dans le plan (X, Z)."""
-    count = len(c.dials)
-    width = notch_width() / count
-    start = center_x() + c.booklet_size / 2 - notch_width()
-    top = center_z() + c.booklet_size / 2 - c.booklet_notch_height - c.booklet_smiley_gap
-    return [
-        (start + (rank + 0.5) * width, top - c.booklet_smiley_size / 2)
-        for rank in range(count)
-    ]
+    left = center_x() - c.booklet_size / 2
+    x = left + notch_radius() + c.booklet_smiley_gap + c.booklet_smiley_size / 2
+    top = center_z() + c.booklet_size / 2 - c.booklet_notch_inset
+    return [(x, top - (rank + 0.5) * tab_pitch()) for rank in range(len(c.dials))]
 
 
 def smiley_wires() -> list[Wire]:
@@ -369,7 +312,7 @@ def flat_cover() -> tuple[Face, list[Wire]]:
     total = 2 * bend + spine  # des bas des côtés, de l'un à l'autre
     thickness = c.cardboard_thickness
     shift = Location((0, -fold_height(), 0))
-    back = flat_face(leaf(0, thickness)).moved(shift)
+    back = flat_face(leaf(0, thickness, notched=True)).moved(shift)
     front = flat_face(leaf(0, thickness, notched=True)).moved(shift)
 
     # Le côté avant est retourné autour du bas du livret, puis descendu au bout de la bande
@@ -389,7 +332,7 @@ def flat_cover() -> tuple[Face, list[Wire]]:
 
 
 def smileys() -> Compound:
-    """Construit les smileys gravés sur la couverture avant, sous chaque onglet."""
+    """Construit les smileys gravés sur la couverture avant, à côté de chaque onglet."""
     # Le plan XZ a sa normale vers -Y : la gravure ressort de la face avant, vers l'avant
     front = u.base_back - stack_thickness()
     return u.engrave(smiley_wires(), Plane.XZ.offset(-front))
@@ -401,9 +344,9 @@ def booklet() -> Compound:
 
     Son dos est dans le plan du dos du présentoir, son bas à la hauteur du bas du
     présentoir, et son bord gauche à `booklet_distance` du bord droit du présentoir. Sa
-    couverture, pliée en bas et dont la couverture avant est encochée en haut à droite,
-    enferme les pages, une par cadran et du même nom. Le rivet est dans le coin haut gauche,
-    tête avant contre la couverture avant.
+    couverture, pliée en bas et dont les deux côtés sont encochés à gauche devant chaque
+    onglet, enferme les pages, une par cadran et du même nom. Le rivet est dans le coin
+    haut gauche, tête avant contre la couverture avant.
     """
     # Le plan XZ a sa normale vers -Y : l'avant est à une profondeur positive
     depth = -u.base_back + c.cardboard_thickness + c.booklet_clearance

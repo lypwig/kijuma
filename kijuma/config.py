@@ -143,12 +143,13 @@ dial_notch_size = 0.25  # jeu horizontal de l'échancrure du panneau, autour du 
 
 booklet_size = 52.5  # largeur et hauteur des couvertures et des pages
 booklet_distance = 30  # espace entre le présentoir et le livret
-booklet_notch_height = 5  # hauteur de l'encoche des couvertures, en haut à droite
-booklet_notch_inset = 20  # largeur de l'encoche : celle du livret, moins cette valeur
+booklet_tab_depth = 5  # profondeur des onglets : le bord gauche que les pages perdent
+booklet_notch_inset = 15  # distance entre le haut du livret et le 1er onglet, à gauche
+booklet_notch_rib = 1  # carton laissé entre deux encoches, en mm
 booklet_smiley_size = 6  # taille des smileys
 booklet_smiley_gap = 2  # écart entre l'encoche et les smileys
 booklet_clearance = 0.25  # jeu entre la couverture et les feuillets, de chaque côté
-booklet_rivet_inset = 10  # distance du rivet à chaque bord du coin haut gauche
+booklet_rivet_inset = 10  # distance du rivet au coin haut gauche
 
 # === Papier de proposition ===
 

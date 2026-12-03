@@ -248,7 +248,7 @@ def test_paper_svg_has_cuts_and_text(tmp_path: Path) -> None:
 def test_main_paper_only(tmp_path: Path) -> None:
     """Avec `--paper`, seul le SVG du papier est écrit, dans le dossier créé au besoin."""
     folder = tmp_path / "sortie"
-    main([str(folder), "--paper"])
+    main([str(folder), "--paper", "--no-pdf"])
     assert [f.name for f in folder.iterdir()] == [PAPER_FILE]
 
 
@@ -340,7 +340,7 @@ def test_main_writes_one_file_per_sheet(
 ) -> None:
     """Quand les pièces ne tiennent pas sur une feuille, chaque feuille a son SVG."""
     monkeypatch.setattr(c, "export_paper_sheet_size", SMALL_SHEET)
-    main([str(tmp_path), "--paper", "--cards", "5,8"])
+    main([str(tmp_path), "--paper", "--no-pdf", "--cards", "5,8"])
     names = sorted(f.name for f in tmp_path.iterdir())
     assert len(names) > 1
     assert names == [f"papier-{i}.svg" for i in range(1, len(names) + 1)]
@@ -400,10 +400,7 @@ def test_cover_is_one_strip_with_two_folds() -> None:
 def test_cover_area_is_the_one_of_the_cover() -> None:
     """La bande a l'aire des deux côtés, plus celle des plis et de la tranche."""
     area = cover_piece().outline.area
-    flaps = (
-        leaf(0, 1).faces().sort_by(Axis.Y)[0].area
-        + leaf(0, 1, notched=True).faces().sort_by(Axis.Y)[0].area
-    )
+    flaps = leaf(0, 1, notched=True).faces().sort_by(Axis.Y)[0].area * 2
     assert area == pytest.approx(
         flaps + c.booklet_size * (2 * bend_length() + spine_width()),
     )

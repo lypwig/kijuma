@@ -1,7 +1,7 @@
 """Vérifie le livret : ses feuillets, son rivet et sa place sur l'axe du présentoir."""
 
 from itertools import combinations, pairwise
-from math import asin, hypot, pi, sqrt, tan
+from math import asin, pi, sqrt, tan
 
 import pytest
 from build123d import *
@@ -16,11 +16,12 @@ from kijuma.booklet import (
     center_x,
     center_z,
     fold_height,
-    foot_corner,
-    notch_width,
+    mouth_radius,
+    notch_radius,
     rivet_position,
     spine_width,
     stack_thickness,
+    tab_pitch,
 )
 
 TOLERANCE = 0.01  # mm
@@ -69,48 +70,34 @@ def volume(part: Shape) -> float:
     return sum(s.volume for s in part.solids())
 
 
-def arc_extension(fillet: float = c.fillet) -> float:
+def tabs_top() -> float:
+    """Retourne la hauteur du haut du 1er onglet, sur le bord gauche du livret."""
+    return center_z() + c.booklet_size / 2 - c.booklet_notch_inset
+
+
+def tab_z(rank: int) -> float:
+    """Retourne la hauteur du milieu de l'onglet n° `rank`, sur le bord gauche du livret."""
+    return tabs_top() - (rank + 0.5) * tab_pitch()
+
+
+def swing_sliver(reach: float) -> float:
     """
-    Retourne l'aire que retire à un feuillet encoché le prolongement de l'arc du rivet.
+    Retourne l'aire du bas gauche d'une page, coupé sous l'arc du rivet, sur `reach`.
 
-    L'arc descend jusqu'au bas de l'encoche, au lieu de rejoindre le haut du feuillet par
-    un congé : on retire ce qui est hors du cercle, entre le haut et le bas de l'encoche,
-    et on rend l'aire du congé de `fillet`, entre l'arc et le bas de l'encoche.
+    L'arc, de rayon `swing` centré sur le rivet, touche le bas de la page sous le rivet : on
+    mesure ce qui est entre eux, jusqu'à `reach` de là, le long du bas de la page.
     """
-    radius, height = c.booklet_rivet_inset, c.booklet_notch_height
-    wall = notch_start_x()
-    reach = sqrt(radius**2 - (radius - height) ** 2)  # où l'arc touche le bas de l'encoche
-    inside = reach / 2 * (radius - height) + radius**2 / 2 * asin(reach / radius)
-    inside -= (radius - height) * reach
-    angle = pi / 2 + asin((radius - height) / radius)
-    return wall * height - inside - fillet**2 * (1 / tan(angle / 2) - (pi - angle) / 2)
-
-
-def notch_start_x() -> float:
-    """Retourne le début de l'encoche, depuis le rivet."""
-    return c.booklet_size - c.booklet_rivet_inset - notch_width()
-
-
-def foot_fillet_area(steps: int = 2000) -> float:
-    """
-    Retourne l'aire que le congé du pied de l'onglet n° 0 ajoute, hors du cercle du rivet.
-
-    Le congé remplit le coin entre l'onglet et le bas de l'encoche, sous un disque de
-    `fillet` de rayon. Ce qui est dans le cercle du rivet existe déjà : on intègre le reste.
-    """
-    radius, wall = c.fillet, notch_start_x()
-    center_x_, center_z_ = (
-        wall - radius,
-        c.booklet_rivet_inset - c.booklet_notch_height + radius,
+    swing = rivet_position()[1] - fold_height()
+    return reach * swing - (
+        reach / 2 * sqrt(swing**2 - reach**2) + swing**2 / 2 * asin(reach / swing)
     )
-    bottom = center_z_ - radius
-    total, width = 0.0, radius / steps
-    for i in range(steps):
-        x = center_x_ + (i + 0.5) * width
-        top = center_z_ - sqrt(radius**2 - (x - center_x_) ** 2)  # bas du disque
-        circle = sqrt(max(c.booklet_rivet_inset**2 - x**2, 0))  # haut du cercle du rivet
-        total += max(0, top - max(bottom, circle)) * width
-    return total
+
+
+def foot_corner_area(reach: float) -> float:
+    """Retourne l'aire que retire à une page le congé du coin du bord et de l'arc du bas."""
+    swing = rivet_position()[1] - fold_height()
+    angle = pi / 2 + asin(reach / swing)  # l'angle est obtus
+    return c.fillet**2 * (1 / tan(angle / 2) - (pi - angle) / 2)
 
 
 def corners(radius: float) -> float:
@@ -134,28 +121,20 @@ def test_pages_are_squarish_with_rounded_corners(pages: list[Shape]) -> None:
     """Les pages sont à coins ronds, `booklet_size` de large, et reposent sur le pli."""
     height = c.booklet_size - fold_top()
     hole = pi * (c.rivet_diam / 2) ** 2
-    area = c.booklet_size * height - hole - corners(c.fillet)  # coin bas droit
+    # Les coins haut droit et bas droit sont arrondis, et le haut gauche autour du rivet.
+    # Les autres coins de l'onglet se compensent, convexes comme concaves
+    area = c.booklet_size * height - hole - 2 * corners(c.fillet)
     area -= corners(c.booklet_rivet_inset)
-    # Sous l'encoche, il ne reste que l'onglet. Les arrondis de ses coins (au plus 7 par
-    # page, de moins de 0,6 mm² chacun) restent dans la tolérance
-    area -= (len(c.dials) - 1) / len(c.dials) * notch_width() * c.booklet_notch_height
-    # Le bas gauche est coupé sous l'arc centré sur le rivet, de rayon `swing`
-    swing, side = rivet_position()[1] - fold_height(), c.booklet_rivet_inset
-    area -= side * swing - (
-        side / 2 * sqrt(swing**2 - side**2) + swing**2 / 2 * asin(side / swing)
-    )
-    # Le coin entre le bord gauche et l'arc, aigu, est arrondi lui aussi
-    angle = pi / 2 - asin(side / swing)
-    area -= c.fillet**2 * (1 / tan(angle / 2) - (pi - angle) / 2)
+    # Sur la longueur des onglets, il ne reste que l'onglet sur leur profondeur
+    area -= (len(c.dials) - 1) * tab_pitch() * c.booklet_tab_depth
     for slot, page in enumerate(pages):
         box = page.bounding_box()
         assert pytest.approx(c.booklet_size, abs=TOLERANCE) == box.size.X
         assert pytest.approx(height, abs=TOLERANCE) == box.size.Z
-        expected = area - arc_extension()
-        if slot == 0:
-            # Le coin haut gauche de l'onglet n° 0, qui n'est plus dans le haut de la page,
-            # est arrondi lui aussi, et son pied l'est du côté de l'arc, comme de l'autre
-            expected = area - arc_extension(0) + foot_fillet_area() - corners(c.fillet)
+        # Le bas gauche est coupé sous l'arc du rivet. Il est déjà coupé, sur la profondeur
+        # des onglets, sauf pour la dernière page : son onglet est en bas, le long de l'arc
+        reach = c.booklet_rivet_inset if slot == len(pages) - 1 else c.booklet_tab_depth
+        expected = area - swing_sliver(reach) - foot_corner_area(reach)
         assert volume(page) / box.size.Y == pytest.approx(expected, abs=1), f"page {slot}"
 
 
@@ -177,16 +156,17 @@ def test_cover_is_two_flaps_joined_by_a_fold(cover: Shape) -> None:
     assert pytest.approx(c.booklet_size, abs=TOLERANCE) == box.size.X
     assert pytest.approx(c.booklet_size, abs=TOLERANCE) == box.size.Z
     hole = pi * (c.rivet_diam / 2) ** 2
-    notch = c.booklet_notch_height * (c.booklet_size - c.booklet_notch_inset)
-    # La couverture arrière a un coin haut droit de plus. L'avant a l'encoche : avec
-    # le haut gauche, 3 coins convexes et 1 concave, soit 1 petit net
+    # Les deux côtés ont les coins haut gauche et droit arrondis, et leur bas se prolonge
+    # par le pli. Chacun a une encoche en demi-cercle par onglet
+    notch = pi * notch_radius() ** 2 / 2
     back = c.booklet_size * (c.booklet_size - fold_top()) - hole
     back -= corners(c.fillet) + corners(c.booklet_rivet_inset)
-    flap = back - notch - arc_extension()
+    # Les entrées des encoches sont arrondies, 2 par encoche
+    flap = back - len(c.dials) * (notch + 2 * corners(mouth_radius()))
     reach = c.bend_radius + c.cardboard_thickness
     bends = pi / 2 * (reach**2 - c.bend_radius**2)  # 2 quarts de tube
     fold = (bends + spine_width() * c.cardboard_thickness) * c.booklet_size
-    expected = c.cardboard_thickness * (back + flap) + fold
+    expected = c.cardboard_thickness * 2 * flap + fold
     assert volume(cover) == pytest.approx(expected, abs=1)
 
 
@@ -217,7 +197,12 @@ def test_fold_is_bent_like_the_base(cover: Shape) -> None:
     assert {round(a.arc_center.Z, 3) for a in arcs} == {round(fold_height(), 3)}
     assert spine_width() > 0
     box = cover.bounding_box()
-    spine = [f for f in cover.faces() if f.normal_at().Z < -FLAT]
+    # Les encoches ont aussi des faces tournées vers le bas : on garde celle du bas
+    spine = [
+        f
+        for f in cover.faces()
+        if f.normal_at().Z < -FLAT and f.center().Z < box.min.Z + TOLERANCE
+    ]
     assert len(spine) == 1
     assert spine[0].area == pytest.approx(spine_width() * c.booklet_size, abs=TOLERANCE)
     assert pytest.approx(box.min.Z, abs=TOLERANCE) == spine[0].center().Z
@@ -228,41 +213,74 @@ def inside(part: Shape, x: float, y: float, z: float) -> bool:
     return part.solids()[0].is_inside(Vector(x, y, z))
 
 
-def test_front_flap_is_notched_to_show_the_pages(cover: Shape, pages: list[Shape]) -> None:
-    """La couverture avant a une encoche en haut à droite, qui laisse voir les pages."""
+def test_flaps_are_notched_on_the_left_to_show_the_pages(
+    cover: Shape,
+    pages: list[Shape],
+) -> None:
+    """Les deux côtés de la couverture ont une encoche à gauche devant chaque onglet."""
     box = cover.bounding_box()
-    # Au milieu de l'encoche, à égale distance de ses côtés
-    x = box.max.X - (c.booklet_size - c.booklet_notch_inset) / 2
-    z = box.max.Z - c.booklet_notch_height / 2
-    back = box.max.Y - c.cardboard_thickness / 2
-    front = box.min.Y + c.cardboard_thickness / 2
-    assert inside(cover, x, back, z)  # la couverture arrière est entière
-    assert not inside(cover, x, front, z)
-    # L'encoche s'arrête à `booklet_notch_inset` du bord gauche, et à sa hauteur du haut
-    assert inside(cover, box.min.X + c.booklet_notch_inset / 2, front, box.max.Z - 1)
-    assert inside(cover, x, front, box.max.Z - c.booklet_notch_height - 1)
-    # Les pages se voient par l'encoche : leurs onglets en occupent la largeur
-    seen = [p for p in pages if inside(p, x, p.bounding_box().center().Y, z)]
-    assert len(seen) == 1
+    x = box.min.X + notch_radius() / 2
+    flaps = box.max.Y - c.cardboard_thickness / 2, box.min.Y + c.cardboard_thickness / 2
+    for rank in range(len(c.dials)):
+        for y in flaps:
+            assert not inside(cover, x, y, tab_z(rank)), f"encoche {rank}"
+            # Plus profond que l'encoche, la couverture est entière
+            assert inside(cover, box.min.X + notch_radius() + 1, y, tab_z(rank))
+            # Entre deux encoches, le carton est entier à peine plus loin que le bord
+            assert inside(cover, box.min.X + 1, y, tab_z(rank) + tab_pitch() / 2)
+        # Les pages se voient par l'encoche : seul l'onglet de la page du rang y arrive
+        seen = [p for p in pages if inside(p, x, p.bounding_box().center().Y, tab_z(rank))]
+        assert len(seen) == 1
+    # Au-dessus du 1er onglet, et au bout du dernier, le bord gauche est entier
+    for y in flaps:
+        assert inside(cover, x, y, tabs_top() + 1)
+        assert inside(cover, x, y, fold_height() + 0.1)
 
 
-def test_pages_have_tabs_spread_over_the_notch(cover: Shape, pages: list[Shape]) -> None:
-    """Chaque page a un onglet sous l'encoche, à égale largeur : toutes se voient."""
+def test_notches_are_only_arcs_down_to_the_fold(cover: Shape) -> None:
+    """Entre les encoches, et jusqu'au pli, il ne reste aucune ligne droite sur le bord."""
     box = cover.bounding_box()
-    width = notch_width() / len(pages)
-    left = box.max.X - notch_width()
-    z = box.max.Z - c.booklet_notch_height / 2
+    edge_lines = [
+        e
+        for e in cover.edges()
+        if e.geom_type == GeomType.LINE
+        and abs(e.tangent_at(0.5).Z) > 0.5  # noqa: PLR2004 - plutôt vertical que horizontal
+        and e.center().X < box.min.X + 1
+        and fold_height() < e.center().Z < tabs_top()
+    ]
+    assert not edge_lines
+    # Chaque entrée d'encoche a son arrondi, sur chaque face des deux côtés
+    mouths = [
+        e
+        for e in cover.edges()
+        if e.geom_type == GeomType.CIRCLE
+        and e.radius == pytest.approx(mouth_radius(), abs=TOLERANCE)
+        and e.center().X < box.min.X + 1
+        and fold_height() < e.center().Z
+    ]
+    # 2 côtés, 2 faces : un arc entre deux encoches (ses deux arrondis se touchent), et un
+    # à chaque bout, sous le 1er onglet et au pli
+    assert len(mouths) == 4 * (len(c.dials) + 1)
+
+
+def test_pages_have_tabs_spread_over_the_left_edge(
+    pages: list[Shape],
+    cover: Shape,
+) -> None:
+    """Chaque page a un onglet sur le bord gauche, à égale hauteur : toutes se voient."""
+    x = cover.bounding_box().min.X + c.booklet_tab_depth / 2
     for rank, page in enumerate(pages):
         y = page.bounding_box().center().Y
         for slot in range(len(pages)):
-            x = left + (slot + 0.5) * width
-            assert inside(page, x, y, z) == (slot == rank), f"{page.label} / onglet {slot}"
-        # Sous l'encoche, la page est entière
-        assert inside(page, left + width / 2, y, box.max.Z - c.booklet_notch_height - 1)
-        # Sa largeur d'onglet est celle de la répartition
-        assert inside(page, left + rank * width + 1, y, z)
+            assert inside(page, x, y, tab_z(slot)) == (slot == rank), (
+                f"{page.label} / {slot}"
+            )
+        # Au-dessus du 1er onglet, la page est entière, et sa hauteur d'onglet est celle de
+        # la répartition
+        assert inside(page, x, y, tabs_top() + 1)
+        assert inside(page, x, y, tab_z(rank) + tab_pitch() / 2 - 1)
         if rank:
-            assert not inside(page, left + rank * width - 1, y, z)
+            assert not inside(page, x, y, tab_z(rank) + tab_pitch() / 2 + 1)
 
 
 def test_pages_are_stacked_inside_the_cover_with_a_clearance(
@@ -438,58 +456,10 @@ def test_top_left_corner_is_rounded_around_the_rivet(
             assert pytest.approx(center.Z, abs=TOLERANCE) == arc.arc_center.Z
 
 
-def test_top_left_arc_goes_down_to_the_bottom_of_the_notch(
-    cover: Shape,
-    pages: list[Shape],
-    pin: Shape,
-) -> None:
-    """Sous l'encoche, l'arc du coin haut gauche descend jusqu'au bas des onglets."""
-    center = pin.bounding_box().center()
-    notch_bottom = center.Z + c.booklet_rivet_inset - c.booklet_notch_height
-    # La couverture arrière n'est pas encochée : son arc s'arrête au haut du livret
-    for part, faces in [(cover, 2), *((page, 2) for page in pages)]:
-        arcs = [
-            e
-            for e in part.edges()
-            if e.geom_type == GeomType.CIRCLE
-            and e.radius == pytest.approx(c.booklet_rivet_inset, abs=TOLERANCE)
-            and pytest.approx(center.X, abs=TOLERANCE) == e.arc_center.X
-        ]
-        ends = [max(arc.vertices(), key=lambda v: v.X).Z for arc in arcs]
-        # Un congé raccourcit un peu l'arc (sauf devant le 1er onglet)
-        assert (
-            sum(notch_bottom - TOLERANCE <= z < notch_bottom + c.fillet for z in ends)
-            == faces
-        )
-
-
-def test_foot_of_first_tab_has_a_mini_fillet_against_the_arc(
-    pages: list[Shape],
-    pin: Shape,
-) -> None:
-    """L'angle entre l'arc et le congé de l'onglet n° 0 a un congé de `light_fillet`."""
-    center = pin.bounding_box().center()
-    meeting = foot_corner(notch_start_x(), c.booklet_rivet_inset - c.booklet_notch_height)
-    minis = [
-        e
-        for e in pages[0].edges()
-        if e.geom_type == GeomType.CIRCLE
-        and e.radius == pytest.approx(c.light_fillet, abs=TOLERANCE)
-    ]
-    assert len(minis) == len(PAGE_FACES)
-    for mini in minis:
-        gap = hypot(
-            mini.arc_center.X - center.X - meeting.X,
-            mini.arc_center.Z - center.Z - meeting.Y,
-        )
-        assert gap < 3 * c.light_fillet
-
-
 def smiley_wires(engraving: Shape, rank: int) -> list[Wire]:
-    """Retourne les 3 lignes (2 yeux, la bouche) du smiley n° `rank`, sous l'onglet."""
-    width = notch_width() / len(c.dials)
-    left = center_x() + c.booklet_size / 2 - notch_width() + rank * width
-    return [w for w in engraving.wires() if left < w.center().X < left + width]
+    """Retourne les 3 lignes (2 yeux, la bouche) du smiley n° `rank`, à côté de l'onglet."""
+    half = tab_pitch() / 2
+    return [w for w in engraving.wires() if abs(w.center().Z - tab_z(rank)) < half]
 
 
 def test_smileys_are_engraved_on_the_front_of_the_cover(
@@ -503,18 +473,17 @@ def test_smileys_are_engraved_on_the_front_of_the_cover(
     assert len(engraving.wires()) == 3 * len(c.dials)
 
 
-def test_each_smiley_is_below_its_tab(engraving: Shape) -> None:
-    """Chaque smiley est centré sous son onglet, sous l'encoche, à `booklet_smiley_gap`."""
-    width = notch_width() / len(c.dials)
-    left = center_x() + c.booklet_size / 2 - notch_width()
-    notch_bottom = center_z() + c.booklet_size / 2 - c.booklet_notch_height
+def test_each_smiley_is_beside_its_tab(engraving: Shape) -> None:
+    """Chaque smiley est centré sur son onglet, à `booklet_smiley_gap` de l'encoche."""
+    left = center_x() - c.booklet_size / 2
+    start = left + notch_radius() + c.booklet_smiley_gap
     for rank in range(len(c.dials)):
         wires = smiley_wires(engraving, rank)
         assert len(wires) == 3  # noqa: PLR2004 - 2 yeux, 1 bouche
         box = Compound(wires).bounding_box()
-        assert pytest.approx(left + (rank + 0.5) * width, abs=TOLERANCE) == box.center().X
-        assert notch_bottom - c.booklet_smiley_gap + TOLERANCE >= box.max.Z
-        assert min(width, c.booklet_smiley_size) + TOLERANCE >= box.size.X
+        assert start - TOLERANCE <= box.min.X
+        assert min(tab_pitch(), c.booklet_smiley_size) + TOLERANCE >= box.size.Z
+        assert pytest.approx(tab_z(rank), abs=c.booklet_smiley_size / 2) == box.center().Z
 
 
 def test_smiley_moods_go_from_big_smile_to_big_frown(engraving: Shape) -> None:
@@ -530,13 +499,13 @@ def test_smiley_moods_go_from_big_smile_to_big_frown(engraving: Shape) -> None:
     assert abs(bends[len(bends) // 2]) < TOLERANCE
 
 
-def test_smiley_mouths_are_aligned_vertically(engraving: Shape) -> None:
-    """Les bouches sont centrées à la même hauteur, quelle que soit leur courbure."""
-    heights = []
+def test_smiley_mouths_are_aligned_in_a_column(engraving: Shape) -> None:
+    """Les bouches sont centrées sur la même abscisse, quelle que soit leur courbure."""
+    abscissas = []
     for rank in range(len(c.dials)):
         mouth = max(smiley_wires(engraving, rank), key=lambda w: w.bounding_box().size.X)
-        heights.append(mouth.bounding_box().center().Z)
-    assert heights == pytest.approx([heights[0]] * len(heights), abs=TOLERANCE)
+        abscissas.append(mouth.bounding_box().center().X)
+    assert abscissas == pytest.approx([abscissas[0]] * len(abscissas), abs=TOLERANCE)
 
 
 def test_smiley_eyes_are_vertical_lines_and_symmetric(engraving: Shape) -> None:
