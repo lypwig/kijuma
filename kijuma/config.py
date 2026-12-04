@@ -108,6 +108,7 @@ base_strip_barb = 1  # élargissement du bec dans la fenêtre, puis rétrécisse
 base_strip_overhang = 1  # dépassement du bec derrière le panneau arrière
 
 # --- Pied (support repliable à l'arrière, plié depuis le haut) ---
+base_foot_strip = 5  # longueur plane entre les 2 plis du pied
 base_foot_width = 50  # largeur du pied, centré sur le rivet
 base_foot_hole_diam = 10  # diamètre du trou du pied, au niveau du rivet
 base_foot_notch_width = 20  # largeur de l'encoche horizontale, en bas du pied

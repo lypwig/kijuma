@@ -8,8 +8,8 @@ créé dans la même fonction que lui.
 
 import re
 from datetime import date, datetime
-from math import atan2, cos, degrees, hypot, radians, sin, sqrt
-from typing import NamedTuple
+from math import atan2, cos, degrees, hypot, pi, radians, sin, sqrt
+from typing import NamedTuple, cast
 
 from build123d import *
 
@@ -18,6 +18,7 @@ from . import utils as u
 from .text import text_strokes
 
 base_view_angle = len(c.dials) * u.tab_step_angle
+BISECTIONS = 60  # itérations de la dichotomie des angles du pied
 
 
 def back_panel_z(sheet: BuildSheet) -> float:
@@ -59,58 +60,94 @@ def wedge_tab_center() -> float:
     return c.base_wedge_height + c.base_wedge_tab_depth / 2
 
 
-def fold_angles() -> tuple[float, float]:
+def fold_plane(center: tuple[float, float], angle: float) -> Plane:
     """
-    Retourne les angles de pli du pied et du cale-pied, en radians.
+    Retourne le plan moyen d'un rabat plié vers l'arrière, autour de l'axe `center`.
 
-    Le milieu du tenon du cale-pied traverse le pied au centre de son encoche. Le pied et
-    le cale-pied partent du dos, au niveau de leurs plis : ce centre est à une distance
-    connue de chacun des 2 plis, et le point d'intersection des 2 cercles donne les angles.
+    `center` est la position (y, z) de l'axe du pliage, `angle` l'angle total du rabat en
+    radians : à 0, le rabat prolonge le panneau vers le haut, à 90° il part à l'horizontale,
+    à 180° il le longe vers le bas. L'axe x du plan est le long du rabat, y est horizontal,
+    vers la droite, et son origine est à la fin du pli, sur le plan moyen du rabat : c'est
+    de là que est mesurée sa longueur, ce qui reste valable de 0° à 180°.
     """
-    # Un point à `reach` du pli, sur la normale du pied, et à `along` le long de lui, est à
-    # `hypot(reach, along)` du centre du pliage, dans la direction de l'angle moins
-    # `atan2(reach, along)`
+    # `outward` est la normale extérieure du rabat
+    along = 0, sin(angle), cos(angle)
+    outward = 0, -cos(angle), sin(angle)
     reach = c.bend_radius + c.cardboard_thickness / 2
-    foot, wedge = foot_notch_center(), wedge_tab_center()
-    foot_dist, wedge_dist = hypot(reach, foot), hypot(reach, wedge)
-
-    # Les 2 centres de pliage sont l'un au-dessus de l'autre, à `gap` ; le point cherché est
-    # derrière le dos, à `side` du plan vertical, et `drop` sous le centre du haut
-    gap = c.base_size / 2 - wedge_hinge_z()
-    drop = (foot_dist**2 - wedge_dist**2 + gap**2) / (2 * gap)
-    side = sqrt(foot_dist**2 - drop**2)
-    return (
-        atan2(side, -drop) + atan2(reach, foot),
-        atan2(side, gap - drop) + atan2(reach, wedge),
-    )
+    origin = 0, center[0] + reach * outward[1], center[1] + reach * outward[2]
+    return Plane(origin, x_dir=along, z_dir=tuple(-n for n in outward))
 
 
 def bend_plane(top: float, angle: float) -> Plane:
     """
     Retourne le plan moyen d'un rabat plié vers l'arrière depuis un bord horizontal.
 
-    `top` est la hauteur du bord, `angle` l'angle du pli en radians : à 0, le rabat prolonge
-    le panneau vers le haut, à 90° il part à l'horizontale, à 180° il le longe vers le bas.
-    L'axe x du plan est le long du rabat, y est horizontal, vers la droite.
+    `top` est la hauteur du bord, `angle` l'angle du pli en radians. Le centre du pliage est
+    derrière la face arrière du panneau arrière, au niveau de son bord.
     """
-    thickness, radius = c.cardboard_thickness, c.bend_radius
+    return fold_plane((u.base_back + c.bend_radius, top), angle)
 
-    # `outward` est la normale extérieure du rabat. Le centre du pliage est derrière la face
-    # arrière du panneau arrière, au niveau de son bord.
-    along = 0, sin(angle), cos(angle)
-    outward = 0, -cos(angle), sin(angle)
-    center = 0, u.base_back + radius, top
 
-    # L'origine est à la fin du pli, sur le plan moyen du rabat : c'est de là que
-    # est mesurée sa longueur, ce qui reste valable de 0° à 180°.
-    reach = radius + thickness / 2
-    origin = tuple(p + reach * n for p, n in zip(center, outward, strict=True))
-    return Plane(origin, x_dir=along, z_dir=tuple(-n for n in outward))
+def foot_planes(bend: float) -> tuple[Plane, Plane]:
+    """
+    Retourne les plans moyens de la bande du pied, puis du pied, pour des plis de `bend`.
+
+    Le pied est plié 2 fois du même angle `bend`, séparés par la bande plane de
+    `base_foot_strip` : il est donc tourné de `2 * bend`. Le 2e pliage est du même côté
+    que le 1er, à une épaisseur et demie de rayon du bout de la bande.
+    """
+    strip = bend_plane(c.base_size / 2, bend)
+
+    # Le centre du pliage est du côté de la normale intérieure de la bande, à `reach`
+    reach = c.bend_radius + c.cardboard_thickness / 2
+    y = strip.origin.Y + c.base_foot_strip * strip.x_dir.Y + reach * strip.z_dir.Y
+    z = strip.origin.Z + c.base_foot_strip * strip.x_dir.Z + reach * strip.z_dir.Z
+    return strip, fold_plane((y, z), 2 * bend)
+
+
+def fold_angles() -> tuple[float, float]:
+    """
+    Retourne l'angle de chaque pli du pied et celui du cale-pied, en radians.
+
+    Le milieu du tenon du cale-pied traverse le pied au centre de son encoche. Le centre de
+    l'encoche est à une distance connue du pli du cale-pied, ce qui donne l'équation de
+    l'angle des plis du pied, résolue par dichotomie ; celui du cale-pied s'en déduit.
+    """
+    # Un point à `reach` du pli, sur la normale du cale-pied, et à `along` le long de lui,
+    # est à `hypot(reach, along)` du centre du pliage, dans la direction de l'angle moins
+    # `atan2(reach, along)`
+    reach = c.bend_radius + c.cardboard_thickness / 2
+    wedge = wedge_tab_center()
+    hinge = u.base_back + c.bend_radius, wedge_hinge_z()
+
+    def notch(bend: float) -> tuple[float, float]:
+        """Retourne la position (y, z) du centre de l'encoche, par rapport au pli."""
+        local = Vector(foot_notch_center(), 0, 0)
+        point = cast("Vector", foot_planes(bend)[1].from_local_coords(local))
+        return point.Y - hinge[0], point.Z - hinge[1]
+
+    def error(bend: float) -> float:
+        return hypot(*notch(bend)) - hypot(reach, wedge)
+
+    # Le pied pend derrière le dos : son angle total est entre 90° et 180°
+    low, high = pi / 4, pi / 2
+    if error(low) * error(high) > 0:
+        msg = "Le tenon du cale-pied ne peut pas traverser l'encoche du pied"
+        raise ValueError(msg)
+    for _ in range(BISECTIONS):
+        middle = (low + high) / 2
+        if error(low) * error(middle) > 0:
+            low = middle
+        else:
+            high = middle
+    bend = (low + high) / 2
+    y, z = notch(bend)
+    return bend, atan2(y, z) + atan2(reach, wedge)
 
 
 def foot_plane() -> Plane:
     """Retourne le plan moyen du pied : x le long du pied, y horizontal, vers la droite."""
-    return bend_plane(c.base_size / 2, fold_angles()[0])
+    return foot_planes(fold_angles()[0])[1]
 
 
 def wedge_plane() -> Plane:
@@ -149,19 +186,30 @@ def trim_foot(sheet: BuildSheet) -> None:
 
 
 def fold_foot(sheet: BuildSheet) -> None:
-    """Plie le haut du panneau arrière, au-dessus du rivet, vers l'arrière : le pied."""
+    """
+    Plie le haut du panneau arrière, au-dessus du rivet, vers l'arrière : le pied.
+
+    Il est plié en 2 fois, du même angle : une bande plane de `base_foot_strip` les sépare.
+    """
     target = 0, c.base_size / 2, back_panel_z(sheet)
     edge = sheet.rims().filter_by(Axis.X).sort_by_distance(target)[0]
 
     # Le pli ne garde que la largeur du pied, centrée sur le rivet
     gap = (edge.length - c.base_foot_width) / 2
+    bend = degrees(fold_angles()[0])
     flange(
         edge,
-        c.base_size,
-        degrees(fold_angles()[0]),
+        c.base_foot_strip,
+        bend,
         gaps=(gap, gap),
         length_from=LengthFrom.TANGENT,
     )
+
+    # Le 2e pli part du bout de la bande, dont le bord est dans le plan de son bout
+    strip, _ = foot_planes(fold_angles()[0])
+    end = strip.origin + strip.x_dir * c.base_foot_strip
+    edge = sheet.rims().filter_by(Axis.X).sort_by_distance(u.to_sheet(Plane(end)).origin)[0]
+    flange(edge, c.base_size, bend, length_from=LengthFrom.TANGENT)
     trim_foot(sheet)
 
 

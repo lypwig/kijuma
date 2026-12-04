@@ -2,6 +2,7 @@
 
 from datetime import date
 from math import acos, asin, atan2, cos, degrees, hypot, pi, radians, sin, sqrt
+from typing import cast
 
 import pytest
 from build123d import *
@@ -17,6 +18,7 @@ from kijuma.base import (
     foot_inner_plane,
     foot_notch_center,
     foot_plane,
+    foot_planes,
     foot_strokes,
     foot_text,
     strips,
@@ -83,8 +85,8 @@ def foot(body: Solid) -> Face:
 
 
 def test_foot_is_folded_from_the_top_edge(foot: Face) -> None:
-    """Le pli du pied est en haut du panneau arrière : il part du haut, vers l'arrière."""
-    origin = foot_plane().origin
+    """Le 1er pli du pied est en haut du panneau arrière, et part vers l'arrière."""
+    origin = foot_planes(fold_angles()[0])[0].origin
     # Le pli finit au-dessus du bord haut, derrière le dos
     assert (
         pytest.approx(c.base_size / 2, abs=c.bend_radius + c.cardboard_thickness)
@@ -92,6 +94,36 @@ def test_foot_is_folded_from_the_top_edge(foot: Face) -> None:
     )
     assert pytest.approx(u.base_back + c.bend_radius, abs=c.bend_radius + 1) == origin.Y
     assert pytest.approx(0, abs=TOLERANCE) == foot.bounding_box().min.X
+
+
+def test_foot_is_folded_twice_by_the_same_angle() -> None:
+    """Les 2 plis du pied sont égaux, et le pied est tourné du double du premier."""
+    bend = fold_angles()[0]
+    strip, foot_mid = foot_planes(bend)
+    back = Vector(0, 0, 1)  # le panneau arrière, vers le haut
+    assert back.get_angle(strip.x_dir) == pytest.approx(degrees(bend), abs=TOLERANCE)
+    assert strip.x_dir.get_angle(foot_mid.x_dir) == pytest.approx(
+        degrees(bend),
+        abs=TOLERANCE,
+    )
+    assert back.get_angle(foot_mid.x_dir) == pytest.approx(degrees(2 * bend), abs=TOLERANCE)
+
+
+def test_foot_folds_are_apart_by_the_strip(body: Solid) -> None:
+    """Une bande plane de `base_foot_strip` sépare les 2 plis, aussi large que le pied."""
+    strip, _ = foot_planes(fold_angles()[0])
+    faces = [
+        f
+        for f in body.faces()
+        if f.geom_type == GeomType.PLANE
+        and f.normal_at().dot(-strip.z_dir) > FLAT_NORMAL
+        and pytest.approx(-c.cardboard_thickness / 2, abs=TOLERANCE)
+        == cast("Vector", strip.to_local_coords(f.center())).Z
+    ]
+    assert len(faces) == 1, "bande introuvable"
+    box = cast("Face", strip.to_local_coords(faces[0])).bounding_box()
+    assert pytest.approx(c.base_foot_strip, abs=TOLERANCE) == box.size.X
+    assert pytest.approx(c.base_foot_width, abs=TOLERANCE) == box.size.Y
 
 
 def test_foot_is_as_long_as_the_display_is_high(foot: Face) -> None:
@@ -580,8 +612,10 @@ def test_strip_head_widens_in_the_window_then_narrows_behind_the_panel(body: Sol
 def test_foot_text_gathers_the_project_values_and_the_date() -> None:
     """Le texte du pied suit le gabarit : description, nom, version, date, adresse."""
     version = u.project_info().version
-    expected = f"Kit de jugement majoritaire\nKijuma v{version} - 01/12/26\n"
-    assert foot_text(date(2026, 12, 1)) == expected + "codeberg.org/lipwig/kijuma"
+    expected = f"Kit de jugement majoritaire\nKijuma v{version}\n"
+    assert (
+        foot_text(date(2026, 12, 1)) == expected + "codeberg.org/lipwig/kijuma\n01/12/2026"
+    )
 
 
 def test_foot_text_follows_the_template(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -781,9 +815,9 @@ def test_angles_adjust_to_the_wedge_height(
 ) -> None:
     """Les angles du pied et du cale-pied suivent la hauteur du cale-pied."""
     monkeypatch.setattr(c, "base_wedge_height", height)
-    foot_angle, wedge_angle = fold_angles()
+    bend, wedge_angle = fold_angles()
     assert 0 < wedge_angle < pi
-    assert pi / 2 < foot_angle < pi  # le pied pend derrière le dos
+    assert pi / 2 < 2 * bend < pi  # le pied pend derrière le dos
     test_tab_goes_through_the_notch_of_the_foot()
 
 
