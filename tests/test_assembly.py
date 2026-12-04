@@ -25,7 +25,7 @@ VOLUME_TOLERANCE = 0.1  # mm³
 # avant), cadrans et plis. Le rivet standard, plus court, serre l'empilement : sa tête
 # arrière mord dans le carton de la différence, ce qui est voulu et n'est pas compté comme
 # un recouvrement.
-STACK = 2 * c.cardboard_thickness + (len(c.dials) + 1) * u.PAPER_THICKNESS
+STACK = 2 * c.cardboard_thickness + (len(c.dials_labels) + 1) * u.PAPER_THICKNESS
 
 
 def head_squeeze() -> float:
@@ -64,7 +64,7 @@ def parts() -> list[Shape]:
         dial_part = group.children[0]
         dial_part.label = group.label
         dials.append(dial_part)
-    return [base_part, children[c.rivet[0]], *dials]
+    return [base_part, children[c.rivet_label], *dials]
 
 
 def overlaps(parts: list[Shape], angles: tuple[float, ...]) -> list[str]:
@@ -81,7 +81,7 @@ def overlaps(parts: list[Shape], angles: tuple[float, ...]) -> list[str]:
     found = []
     for first, second in combinations(moved, 2):
         volume = sum(solid.volume for solid in (first & second).solids())
-        if {first.label, second.label} == {c.base_group_label, c.rivet[0]}:
+        if {first.label, second.label} == {c.base_group_label, c.rivet_label}:
             volume -= head_squeeze()
         if volume > VOLUME_TOLERANCE:
             found.append(f"{first.label} / {second.label} : {volume:.3f} mm³")
@@ -141,7 +141,7 @@ def test_every_engraving_is_labelled_the_same() -> None:
     """Toutes les gravures, du dos au livret, portent le même nom."""
     labels = [*leaf_labels(merit_profile()), *leaf_labels(booklet())]
     # Les cadrans et les pages du livret, le dos, la jauge et le libellé
-    assert labels.count(c.engraving[0]) == 2 * len(c.dials) + 3
+    assert labels.count(c.engraving_label) == 2 * len(c.dials_labels) + 3
     assert not {"Graduations", "Smileys", "Texte"} & set(labels)
 
 
@@ -149,7 +149,7 @@ def test_other_proposals_are_on_the_floor_left_of_the_display(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """La 1ère proposition est sur le rabat, les autres sont posées au sol, une chacune."""
-    monkeypatch.setattr(c, "proposal_text_content", "A, B, C")
+    monkeypatch.setattr(c, "proposal_text_content", ("A", "B", "C"))
     labels = [p.label for p in merit_profile().children]
     prefix = c.proposal_group_label
     assert labels.count(prefix) == 1  # celui du rabat
@@ -163,8 +163,8 @@ def test_other_cards_are_between_the_display_and_the_proposals(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """La 1ère jauge est sur le rabat, les autres au sol, avant les libellés."""
-    monkeypatch.setattr(c, "card_participants", "5, 8-9")
-    monkeypatch.setattr(c, "proposal_text_content", "A, B")
+    monkeypatch.setattr(c, "card_participants", (5, 8, 9))
+    monkeypatch.setattr(c, "proposal_text_content", ("A", "B"))
     children = {p.label: p for p in merit_profile().children}
     assert c.card_group_label in children  # celle du rabat
     cards = [children[f"{c.card_group_label} {count}"] for count in (8, 9)]

@@ -17,7 +17,7 @@ from . import config as c
 from . import utils as u
 from .text import text_strokes
 
-base_view_angle = len(c.dials) * u.tab_step_angle
+base_view_angle = len(c.dials_labels) * u.tab_step_angle
 BISECTIONS = 60  # itérations de la dichotomie des angles du pied
 
 
@@ -273,7 +273,7 @@ def fold_wedge(sheet: BuildSheet) -> None:
 
 def panel_gap() -> float:
     """Retourne la longueur plane entre les deux pliages, qui écarte les deux panneaux."""
-    return len(c.dials) * u.dial_thickness - 2 * c.bend_radius
+    return len(c.dials_labels) * u.dial_thickness - 2 * c.bend_radius
 
 
 def wrap_slot_arc() -> Edge:
@@ -363,7 +363,7 @@ def wrap_lines() -> Compound:
     for offset in (0, -c.cardboard_thickness):
         location = Plane.XZ.offset(offset).location
         wires += [slit.moved(location) for slit in wrap_cuts()]
-    return u.painted(Compound(wires), c.cut_line)
+    return u.painted(Compound(wires), c.cut_line_label, c.cut_line_color)
 
 
 def wrap_arc_start() -> tuple[float, float]:
@@ -723,7 +723,7 @@ def base_sheet() -> tuple[Part, BuildSheet]:
 def base() -> Part:
     """Construit la pièce correspondant au présentoir."""
     part, _ = base_sheet()
-    return u.painted(part, c.cardboard)
+    return u.painted(part, c.cardboard_label, c.cardboard_color)
 
 
 def foot_text(today: date | None = None) -> str:

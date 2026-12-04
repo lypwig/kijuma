@@ -12,14 +12,14 @@ TOLERANCE = 1e-6  # degrés
 
 def test_there_is_one_vote_count_per_dial_and_they_make_the_participants() -> None:
     """Un nombre de participants par cadran, dont la somme est celle de la jauge."""
-    assert len(c.animated_votes) == len(c.dials)
+    assert len(c.animated_votes) == len(c.dials_labels)
     assert sum(c.animated_votes) == PARTICIPANTS_AMOUNT
 
 
 def test_moves_start_with_the_first_alone_and_end_with_every_dial() -> None:
     """Chaque déplacement entraîne un cadran de plus, en commençant par le 1er seul."""
     counts = [count for count, _ in dial_moves()]
-    assert counts == list(range(1, len(c.dials) + 1))
+    assert counts == list(range(1, len(c.dials_labels) + 1))
 
 
 def test_each_move_is_the_vote_count_of_the_dial_left_behind() -> None:

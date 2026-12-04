@@ -19,4 +19,4 @@ def rivet(length: float) -> Part:
             fillet(free_face.edges().filter_by(GeomType.CIRCLE), c.light_fillet)
         Cylinder(c.rivet_diam / 2, length, align=(*center, Align.MAX))
 
-    return u.painted(builder.part, c.rivet)
+    return u.painted(builder.part, c.rivet_label, c.rivet_color)

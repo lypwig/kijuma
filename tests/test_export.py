@@ -41,7 +41,7 @@ EYES_AND_MOUTH = 3
 TOLERANCE = 1e-3  # mm
 ROTATION_STEP = 90  # pas grossier, pour que le test reste rapide
 SHEET = (1000, 700)  # feuille assez grande pour tout ranger, quelle que soit la config
-DIALS = len(c.dials)  # les patrons des cadrans sont les premiers du papier
+DIALS = len(c.dials_labels)  # les patrons des cadrans sont les premiers du papier
 SMALL_SHEET = (250, 160)  # feuille où un cadran tient, mais pas tout le papier
 
 
@@ -66,8 +66,8 @@ def test_every_piece_is_placed(placements: list[Placement]) -> None:
 def test_dials_are_cut_in_paper() -> None:
     """Chaque cadran a son patron, en papier, avant les libellés, jauges et pages."""
     labels = [p.label for p in paper_pieces()]
-    assert labels[:DIALS] == [label for label, _ in c.dials]
-    assert not {label for label, _ in c.dials} & {p.label for p in flat_pieces()}
+    assert labels[:DIALS] == list(c.dials_labels)
+    assert not set(c.dials_labels) & {p.label for p in flat_pieces()}
 
 
 def test_pieces_stay_apart(placements: list[Placement]) -> None:
@@ -535,7 +535,7 @@ def test_cover_area_is_the_one_of_the_cover() -> None:
 def test_paper_pieces_have_the_booklet_pages() -> None:
     """Les pages du livret, une par cadran, ont leur patron sur le papier."""
     pages = [p for p in paper_pieces() if p.label.startswith(c.booklet_pages_group_label)]
-    assert [p.label.split(" ", 1)[1] for p in pages] == [label for label, _ in c.dials]
+    assert [p.label.split(" ", 1)[1] for p in pages] == list(c.dials_labels)
     for page in pages:
         assert len(page.cuts) == 2  # le contour et le trou du rivet  # noqa: PLR2004
 
@@ -553,7 +553,7 @@ def test_flat_placement_brings_the_sketch_onto_the_flat_pattern() -> None:
     )
 
 
-@pytest.mark.parametrize("rank", range(len(c.dials)))
+@pytest.mark.parametrize("rank", range(len(c.dials_labels)))
 def test_dial_pattern_has_its_engraving(rank: int) -> None:
     """Le patron d'un cadran a son smiley et son trait de largeur sur l'onglet, et l'arc."""
     _, sheet = dial_sheet(dial_angle(rank))
@@ -591,10 +591,10 @@ def test_engravings_are_single_lines() -> None:
 def test_engravings_have_the_dials_and_the_cover() -> None:
     """Les cadrans gravent smiley et arc, les pages leur smiley, et la couverture rien."""
     counts = {p.label: len(p.engravings) for p in [*flat_pieces(), *paper_pieces()]}
-    for label, _ in c.dials:
+    for label in c.dials_labels:
         assert counts[label] == EYES_AND_MOUTH + 2
     assert counts[c.booklet_cover_group_label] == 0
-    for label, _ in c.dials:
+    for label in c.dials_labels:
         assert counts[f"{c.booklet_pages_group_label} {label}"] == EYES_AND_MOUTH
     # Le texte du pied est gravé sur le présentoir
     assert counts[c.base_group_label] > 0
@@ -610,7 +610,7 @@ def test_booklets_amount_gives_one_cover_and_one_set_of_pages_per_copy() -> None
     cover = c.booklet_cover_group_label
     assert labelled(flat_pieces(3), cover) == [f"{cover} {n}" for n in (1, 2, 3)]
     pages = labelled(paper_pieces(booklets=2), c.booklet_pages_group_label)
-    assert len(pages) == 2 * len(c.dials)
+    assert len(pages) == 2 * len(c.dials_labels)
     assert len(set(pages)) == len(pages)  # les exemplaires sont numérotés
 
 

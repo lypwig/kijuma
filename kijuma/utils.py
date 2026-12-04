@@ -1,5 +1,6 @@
 """Valeurs dérivées et fonctions utilitaires."""
 
+import re
 import tomllib
 from collections.abc import Iterable as Itr
 from functools import cache
@@ -9,8 +10,16 @@ from typing import NamedTuple, cast
 
 from build123d import *
 from build123d.topology.shape_core import Shape
+from PIL import ImageColor
 
 from . import config as c
+
+if len(c.dials_labels) != len(c.dials_colors):
+    msg = (
+        f"dials_labels ({len(c.dials_labels)}) et dials_colors ({len(c.dials_colors)}) "
+        "doivent avoir la même taille"
+    )
+    raise ValueError(msg)
 
 TOLERANCE = 0.1  # distance maximale pour retrouver un sommet par sa position
 FLAT_REACH = 0.75 * c.cardboard_thickness  # écart maximal à la face de référence
@@ -34,7 +43,7 @@ base_half_width = c.base_size / 2 + c.cardboard_thickness + c.bend_radius
 base_right = c.base_size / 2
 # Dos du présentoir : la face arrière du panneau arrière, les deux panneaux étant écartés
 # des cadrans (un carton chacun), et le panneau avant étant à y = 0
-base_back = len(c.dials) * dial_thickness + 2 * c.cardboard_thickness
+base_back = len(c.dials_labels) * dial_thickness + 2 * c.cardboard_thickness
 # Face avant du panneau arrière, où viennent en butée les tenons
 back_front = base_back - c.cardboard_thickness
 
@@ -149,12 +158,29 @@ def engrave(lines: Itr[Wire], plane: Plane) -> Compound:
     La gravure n'a pas d'épaisseur : ce sont des lignes, comme dans l'export. Elle a le
     label et la couleur de `engraving`.
     """
-    return painted(Compound([line.moved(Location(plane)) for line in lines]), c.engraving)
+    return painted(
+        Compound([line.moved(Location(plane)) for line in lines]),
+        c.engraving_label,
+        c.engraving_color,
+    )
 
 
-def painted[T: Shape](part: T, style: tuple[str, tuple[float, float, float]]) -> T:
-    """Donne à la pièce le label et la couleur de `style`, comme `cardboard` ou `paper`."""
-    part.label, part.color = style[0], Color(*style[1])
+def rgb(color: str) -> Color:
+    """Retourne la couleur écrite en hexa, avec ou sans `#` : "aaa" ou "b3b3b3"."""
+    text = color.strip()
+    if re.fullmatch(r"[0-9a-fA-F]{3}|[0-9a-fA-F]{6}", text):
+        text = f"#{text}"
+    try:
+        red, green, blue = ImageColor.getrgb(text)[:3]
+    except ValueError:
+        msg = f"couleur invalide : {color!r} (en hexa, comme 'aaa' ou 'b3b3b3')"
+        raise ValueError(msg) from None
+    return Color(red / 255, green / 255, blue / 255)
+
+
+def painted[T: Shape](part: T, label: str, color: str) -> T:
+    """Donne à la pièce ce label et cette couleur, comme `cardboard_label` et `_color`."""
+    part.label, part.color = label, rgb(color)
     return part
 
 
@@ -168,7 +194,7 @@ def paper_sheet(outline: Face) -> Part:
         with BuildSketch(Plane.XZ.offset(PAPER_THICKNESS)):
             insert(outline)
         extrude(amount=-PAPER_THICKNESS)
-    return painted(builder.part, c.paper)
+    return painted(builder.part, c.paper_label, c.paper_color)
 
 
 class ProjectInfo(NamedTuple):

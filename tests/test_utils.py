@@ -1,5 +1,7 @@
 """Vérifie les fonctions utilitaires : points polaires, pièces peintes, projet."""
 
+import subprocess
+import sys
 import tomllib
 from math import hypot
 from pathlib import Path
@@ -38,10 +40,10 @@ def test_polar_vertices_are_found_at_the_polar_points() -> None:
 def test_painted_gives_the_label_and_the_color() -> None:
     """La pièce peinte a le label et la couleur du style, et c'est la même pièce."""
     part = Part(Box(1, 1, 1))
-    assert u.painted(part, c.rivet) is part
-    assert part.label == c.rivet[0]
+    assert u.painted(part, c.rivet_label, c.rivet_color) is part
+    assert part.label == c.rivet_label
     assert part.color is not None
-    assert tuple(part.color) == tuple(Color(*c.rivet[1]))
+    assert tuple(part.color) == tuple(u.rgb(c.rivet_color))
 
 
 def test_paper_sheet_is_thin_paper_in_front_of_the_xz_plane() -> None:
@@ -50,7 +52,7 @@ def test_paper_sheet_is_thin_paper_in_front_of_the_xz_plane() -> None:
     box = sheet.bounding_box()
     assert pytest.approx((10, 20)) == (box.size.X, box.size.Z)
     assert pytest.approx((-u.PAPER_THICKNESS, 0)) == (box.min.Y, box.max.Y)
-    assert sheet.label == c.paper[0]
+    assert sheet.label == c.paper_label
 
 
 def test_engrave_gives_lines_the_engraving_style() -> None:
@@ -63,7 +65,7 @@ def test_engrave_gives_lines_the_engraving_style() -> None:
     box = engraving.bounding_box()
     # Le plan XZ a sa normale vers -Y : les lignes sont à y = -1
     assert pytest.approx((-1, -1)) == (box.min.Y, box.max.Y)
-    assert engraving.label == c.engraving[0]
+    assert engraving.label == c.engraving_label
 
 
 def test_project_info_is_read_from_the_pyproject() -> None:
@@ -88,3 +90,43 @@ def test_paper_thickness_comes_from_its_weight_and_density() -> None:
     assert pytest.approx(c.paper_weight / u.PAPER_DENSITY) == u.PAPER_THICKNESS
     # 240 g/m² à 800 kg/m³ : 0,3 mm
     assert pytest.approx(0.3) == u.PAPER_THICKNESS
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("aaa", (2 / 3,) * 3),
+        ("#ff0000", (1, 0, 0)),
+        ("00FF00", (0, 1, 0)),
+        ("red", (1, 0, 0)),
+    ],
+)
+def test_rgb_reads_hexadecimal_colors(
+    text: str,
+    expected: tuple[float, float, float],
+) -> None:
+    """Une couleur s'écrit en hexa de 3 ou 6 chiffres, avec ou sans `#`."""
+    assert tuple(u.rgb(text))[:3] == pytest.approx(expected)
+
+
+def test_rgb_rejects_an_invalid_color() -> None:
+    """Une couleur invalide est refusée avec un message."""
+    with pytest.raises(ValueError, match="couleur invalide"):
+        u.rgb("zzz")
+
+
+def test_dials_labels_and_colors_must_have_the_same_size() -> None:
+    """Des labels et des couleurs de cadrans en nombres différents sont refusés."""
+    code = (
+        "from kijuma import options\n"
+        "options.set_overrides({'dials_labels': ('A',)})\n"
+        "import kijuma.utils"
+    )
+    result = subprocess.run(  # noqa: S603
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode != 0
+    assert "dials_labels (1) et dials_colors (5)" in result.stderr

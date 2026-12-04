@@ -9,8 +9,8 @@ from .assembly import assembly
 show(assembly(), theme=c.viewer_theme)
 
 scrutin = ",".join([str(v) for v in c.animated_votes])
-assert len(c.animated_votes) == len(c.dials), (
-    f"Le scrutin ({scrutin}) est incompatible avec le nombre de cadrans ({len(c.dials)})."
+assert len(c.animated_votes) == len(c.dials_labels), (
+    f"Le scrutin ({scrutin}) est incompatible avec les {len(c.dials_labels)} cadrans."
 )
 
 anim = Animation()

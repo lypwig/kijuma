@@ -86,7 +86,7 @@ def dial_tracks() -> dict[str, Track]:
     moves = dial_moves()
     count = len(moves)
     tracks = {}
-    for i, (label, _) in enumerate(c.dials):
+    for i, label in enumerate(c.dials_labels):
         track: Track = [0.0], [0.0]
 
         # Le dépliage : chaque déplacement entraîne les cadrans de rang inférieur à `moving`
@@ -127,7 +127,7 @@ def page_tracks() -> dict[str, Track]:
     pause entre deux feuillets. Ils se partagent la durée du dépliage du présentoir : les
     deux finissent donc ensemble. Ils ne bougent plus ensuite.
     """
-    count, pause = len(c.dials), c.animated_step_pause
+    count, pause = len(c.dials_labels), c.animated_step_pause
 
     # Chaque feuillet a une part égale, pause suivante comprise ; le dernier n'en a pas
     period = (unfold_duration() + pause) / count
@@ -135,7 +135,7 @@ def page_tracks() -> dict[str, Track]:
     # Le feuillet s'ouvre, reste ouvert pendant la pause, puis se referme
     swing = (period - 2 * pause) / 2
     tracks = {}
-    for i, (label, _) in enumerate(c.dials):
+    for i, label in enumerate(c.dials_labels):
         track: Track = [0.0], [0.0]
         start = i * period
         move_to(track, start, start + swing, -c.animated_page_angle)

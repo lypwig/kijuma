@@ -38,7 +38,7 @@ def cover_group() -> Shape:
 @pytest.fixture(scope="module")
 def cover() -> Shape:
     """Retourne la couverture du livret."""
-    return next(p for p in cover_group().children if p.label == c.cardboard[0])
+    return next(p for p in cover_group().children if p.label == c.cardboard_label)
 
 
 @pytest.fixture(scope="module")
@@ -62,7 +62,7 @@ def engraving() -> Shape:
 @pytest.fixture(scope="module")
 def pin() -> Shape:
     """Retourne le rivet du livret."""
-    return next(p for p in booklet().children if p.label == c.rivet[0])
+    return next(p for p in booklet().children if p.label == c.rivet_label)
 
 
 def fold_top() -> float:
@@ -116,9 +116,12 @@ def test_booklet_has_a_single_cover_around_the_pages(
 ) -> None:
     """Le livret a une couverture en carton d'un seul morceau, et une page par cadran."""
     assert len(cover.solids()) == 1
-    assert len(pages) == len(c.dials)
+    assert len(pages) == len(c.dials_labels)
     thicknesses = [p.bounding_box().size.Y for p in pages]
-    assert thicknesses == pytest.approx([u.PAPER_THICKNESS] * len(c.dials), abs=TOLERANCE)
+    assert thicknesses == pytest.approx(
+        [u.PAPER_THICKNESS] * len(c.dials_labels),
+        abs=TOLERANCE,
+    )
     assert pytest.approx(stack_thickness(), abs=TOLERANCE) == cover.bounding_box().size.Y
 
 
@@ -131,7 +134,7 @@ def test_pages_are_squarish_with_rounded_corners(pages: list[Shape]) -> None:
     area = c.booklet_size * height - hole - 2 * corners(c.fillet)
     area -= corners(c.booklet_rivet_inset)
     # Sur la longueur des onglets, il ne reste que l'onglet sur leur profondeur
-    area -= (len(c.dials) - 1) * tab_pitch() * c.booklet_tab_depth
+    area -= (len(c.dials_labels) - 1) * tab_pitch() * c.booklet_tab_depth
     for slot, page in enumerate(pages):
         box = page.bounding_box()
         assert pytest.approx(c.booklet_size, abs=TOLERANCE) == box.size.X
@@ -167,7 +170,7 @@ def test_cover_is_two_flaps_joined_by_a_fold(cover: Shape) -> None:
     back = c.booklet_size * (c.booklet_size - fold_top()) - hole
     back -= corners(c.fillet) + corners(c.booklet_rivet_inset)
     # Les entrées des encoches sont arrondies, 2 par encoche
-    flap = back - len(c.dials) * (notch + 2 * corners(mouth_radius()))
+    flap = back - len(c.dials_labels) * (notch + 2 * corners(mouth_radius()))
     reach = c.bend_radius + c.cardboard_thickness
     bends = pi / 2 * (reach**2 - c.bend_radius**2)  # 2 quarts de tube
     fold = (bends + spine_width() * c.cardboard_thickness) * c.booklet_size
@@ -226,7 +229,7 @@ def test_flaps_are_notched_on_the_left_to_show_the_pages(
     box = cover.bounding_box()
     x = box.min.X + notch_radius() / 2
     flaps = box.max.Y - c.cardboard_thickness / 2, box.min.Y + c.cardboard_thickness / 2
-    for rank in range(len(c.dials)):
+    for rank in range(len(c.dials_labels)):
         for y in flaps:
             assert not inside(cover, x, y, tab_z(rank)), f"encoche {rank}"
             # Plus profond que l'encoche, la couverture est entière
@@ -265,7 +268,7 @@ def test_notches_are_only_arcs_down_to_the_fold(cover: Shape) -> None:
     ]
     # 2 côtés, 2 faces : un arc entre deux encoches (ses deux arrondis se touchent), et un
     # à chaque bout, sous le 1er onglet et au pli
-    assert len(mouths) == 4 * (len(c.dials) + 1)
+    assert len(mouths) == 4 * (len(c.dials_labels) + 1)
 
 
 def test_pages_have_tabs_spread_over_the_left_edge(
@@ -407,8 +410,8 @@ def test_cover_is_cardboard_colored_and_pages_have_the_dial_colors(
     pages: list[Shape],
 ) -> None:
     """La couverture a la couleur du présentoir, et les pages celles des cadrans."""
-    assert rgba(cover) == tuple(Color(*c.cardboard[1]))
-    assert [rgba(p) for p in pages] == [tuple(Color(*color)) for _, color in c.dials]
+    assert rgba(cover) == tuple(u.rgb(c.cardboard_color))
+    assert [rgba(p) for p in pages] == [tuple(u.rgb(color)) for color in c.dials_colors]
 
 
 def test_pages_are_in_their_own_group() -> None:
@@ -417,18 +420,18 @@ def test_pages_are_in_their_own_group() -> None:
     assert [p.label for p in children] == [
         c.booklet_cover_group_label,
         c.booklet_pages_group_label,
-        c.rivet[0],
+        c.rivet_label,
     ]
-    assert [p.label for p in children[0].children] == [c.cardboard[0]]
-    assert len(children[1].children) == len(c.dials)
+    assert [p.label for p in children[0].children] == [c.cardboard_label]
+    assert len(children[1].children) == len(c.dials_labels)
     # Chaque page est un groupe : son papier, puis son smiley
     for group in children[1].children:
-        assert [p.label for p in group.children] == [group.label, c.engraving[0]]
+        assert [p.label for p in group.children] == [group.label, c.engraving_label]
 
 
 def test_pages_are_named_like_the_dials(pages: list[Shape]) -> None:
     """Chaque page porte le label du cadran de même rang, de l'arrière à l'avant."""
-    assert [p.label for p in pages] == [label for label, _ in c.dials]
+    assert [p.label for p in pages] == list(c.dials_labels)
 
 
 def test_pages_pivot_around_the_rivet(pages: list[Shape], pin: Shape) -> None:
@@ -482,7 +485,7 @@ def test_smileys_are_engraved_on_the_front_of_their_page() -> None:
 def test_each_smiley_is_on_the_tab_seen_through_its_notch(engraving: Shape) -> None:
     """Chaque smiley est sur son onglet, à `booklet_smiley_gap` du bord, dans l'encoche."""
     left = center_x() - c.booklet_size / 2
-    for rank in range(len(c.dials)):
+    for rank in range(len(c.dials_labels)):
         wires = smiley_wires(engraving, rank)
         assert len(wires) == 3  # noqa: PLR2004 - 2 yeux, 1 bouche
         box = Compound(wires).bounding_box()
@@ -498,7 +501,7 @@ def test_each_smiley_is_on_the_tab_seen_through_its_notch(engraving: Shape) -> N
 def test_smiley_moods_go_from_big_smile_to_big_frown(engraving: Shape) -> None:
     """La bouche passe du grand sourire à la grande moue, en étant droite au milieu."""
     bends = []
-    for rank in range(len(c.dials)):
+    for rank in range(len(c.dials_labels)):
         mouth = max(smiley_wires(engraving, rank), key=lambda w: w.bounding_box().size.X)
         # Le milieu d'un sourire est plus bas que les bouts, donc sa masse aussi
         bends.append(mouth.bounding_box().center().Z - mouth.center().Z)
@@ -511,7 +514,7 @@ def test_smiley_moods_go_from_big_smile_to_big_frown(engraving: Shape) -> None:
 def test_smiley_mouths_are_aligned_in_a_column(engraving: Shape) -> None:
     """Les bouches sont centrées sur la même abscisse, quelle que soit leur courbure."""
     abscissas = []
-    for rank in range(len(c.dials)):
+    for rank in range(len(c.dials_labels)):
         mouth = max(smiley_wires(engraving, rank), key=lambda w: w.bounding_box().size.X)
         abscissas.append(mouth.bounding_box().center().X)
     assert abscissas == pytest.approx([abscissas[0]] * len(abscissas), abs=TOLERANCE)
@@ -519,7 +522,7 @@ def test_smiley_mouths_are_aligned_in_a_column(engraving: Shape) -> None:
 
 def test_smiley_eyes_are_vertical_lines_and_symmetric(engraving: Shape) -> None:
     """Les deux yeux sont de petits traits verticaux, à la même hauteur, symétriques."""
-    for rank in range(len(c.dials)):
+    for rank in range(len(c.dials_labels)):
         wires = smiley_wires(engraving, rank)
         eyes = sorted(wires, key=lambda w: w.length)[:2]
         left, right = sorted(eyes, key=lambda w: w.center().X)

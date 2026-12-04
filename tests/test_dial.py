@@ -15,11 +15,11 @@ TOLERANCE = 0.01  # mm
 def test_dial_angle_follows_the_rank() -> None:
     """Chaque cadran décale son onglet d'un pas."""
     assert dial_angle(0) == 0
-    last = len(c.dials) - 1
+    last = len(c.dials_labels) - 1
     assert dial_angle(last) == pytest.approx(last * u.tab_step_angle)
 
 
-@pytest.mark.parametrize("index", range(len(c.dials)))
+@pytest.mark.parametrize("index", range(len(c.dials_labels)))
 def test_dial_is_flat(index: int) -> None:
     """Le cadran est une plaque plane, d'un seul tenant : ni pli ni languette."""
     part = dial(dial_angle(index))
@@ -31,7 +31,7 @@ def test_dial_is_flat(index: int) -> None:
     assert not any(f.is_bend for f in faces.values())
 
 
-@pytest.mark.parametrize("index", range(len(c.dials)))
+@pytest.mark.parametrize("index", range(len(c.dials_labels)))
 def test_dial_has_only_the_rivet_hole(index: int) -> None:
     """Le cadran n'a ni fente, ni encoche, ni butée : son seul trou est celui du rivet."""
     _, sheet = dial_sheet(dial_angle(index))
@@ -74,7 +74,7 @@ def front_arcs(index: int, radius: float) -> list[Edge]:
 def test_outer_corners_of_the_flat_edge_are_rounded() -> None:
     """Les coins du bord plat, au départ de l'onglet et au bout de l'arc, sont arrondis."""
     radius = c.fillet
-    index = len(c.dials) // 2
+    index = len(c.dials_labels) // 2
     inner = u.tab_base_radius
     # Le centre d'un arrondi est à `radius` sous le bord plat, à `rayon - radius` du rivet
     left = -sqrt((inner - radius) ** 2 - radius**2), -radius
@@ -84,7 +84,7 @@ def test_outer_corners_of_the_flat_edge_are_rounded() -> None:
         assert any(center == pytest.approx(expected, abs=TOLERANCE) for center in centers)
 
 
-@pytest.mark.parametrize("index", range(len(c.dials)))
+@pytest.mark.parametrize("index", range(len(c.dials_labels)))
 def test_corner_left_of_the_disc_is_sharp(index: int) -> None:
     """Le coin à gauche du disque, où le bord plat le rejoint, n'est pas arrondi."""
     part = dial(dial_angle(index))

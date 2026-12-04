@@ -24,8 +24,8 @@ def merit_profile() -> Compound:
     RigidJoint("seat", screw_part, Location((0, 0, 0)))
 
     dials = []
-    for i, (_, color) in enumerate(c.dials):
-        dial_part = u.painted(dial(dial_angle(i)), (c.paper[0], color))
+    for i, color in enumerate(c.dials_colors):
+        dial_part = u.painted(dial(dial_angle(i)), c.paper_label, color)
 
         # Rivet : pivot du cadran, sous la tête : jauge, rabat (le panneau avant), cadrans
         depth = u.rivet_seat + c.cardboard_thickness + i * u.dial_thickness
@@ -46,7 +46,9 @@ def merit_profile() -> Compound:
     for i, dial_part in enumerate(dials):
         engraving_part = engraving(i)
         engraving_part.location = dial_part.location
-        groups.append(Compound(label=c.dials[i][0], children=[dial_part, engraving_part]))
+        groups.append(
+            Compound(label=c.dials_labels[i], children=[dial_part, engraving_part]),
+        )
     dials_group = Compound(label=c.dials_group_label, children=groups)
 
     # Au repos, les cadrans sont au 0 de la jauge, à la marge de la course du bout gauche

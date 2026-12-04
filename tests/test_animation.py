@@ -32,7 +32,7 @@ def moving_spans(times: list[float], values: list[float]) -> list[tuple[float, f
 def test_dials_reach_their_final_angles_then_go_back_to_zero() -> None:
     """Chaque cadran atteint son angle de fin, puis revient à 0."""
     tracks = dial_tracks()
-    peaks = [max(tracks[label][1]) for label, _ in c.dials]
+    peaks = [max(tracks[label][1]) for label in c.dials_labels]
     assert peaks == pytest.approx(dial_angles())
     for _, values in tracks.values():
         assert values[0] == 0
@@ -62,7 +62,7 @@ def test_there_is_a_pause_between_dial_steps_when_unfolding_only() -> None:
     """Le dépliage a une petite pause entre deux déplacements, le repliement aucune."""
     times, values = next(iter(dial_tracks().values()))
     spans = moving_spans(times, values)
-    count = len(c.dials)
+    count = len(c.dials_labels)
     assert len(spans) == 2 * count  # le dépliage, puis le retour
     for (_, end), (start, _) in pairwise(spans[:count]):
         assert start - end == pytest.approx(c.animated_step_pause, abs=TOLERANCE)
@@ -88,7 +88,7 @@ def test_there_is_a_pause_between_pages() -> None:
         moves = moving_spans(times, values)
         spans.append((moves[0][0], moves[-1][1]))
     spans.sort()
-    assert len(spans) == len(c.dials)
+    assert len(spans) == len(c.dials_labels)
     for (_, end), (start, _) in pairwise(spans):
         assert start - end == pytest.approx(c.animated_step_pause, abs=TOLERANCE)
 
@@ -96,8 +96,8 @@ def test_there_is_a_pause_between_pages() -> None:
 def test_pages_unfold_starting_with_the_first_dial() -> None:
     """Le premier feuillet à s'ouvrir est celui du premier cadran, le vert foncé."""
     starts = {label: moving_spans(*track)[0][0] for label, track in page_tracks().items()}
-    assert starts[c.dials[0][0]] == 0
-    assert sorted(starts, key=starts.__getitem__) == [label for label, _ in c.dials]
+    assert starts[c.dials_labels[0]] == 0
+    assert sorted(starts, key=starts.__getitem__) == list(c.dials_labels)
 
 
 def test_each_page_opens_to_the_animated_angle_and_closes() -> None:
@@ -110,7 +110,7 @@ def test_each_page_opens_to_the_animated_angle_and_closes() -> None:
 def test_final_pause_then_dials_go_back_in_the_reverse_order() -> None:
     """Après la longue pause, tous les cadrans repartent, puis tous sauf le dernier, etc."""
     assert reset_start() - unfold_duration() == pytest.approx(c.animated_final_pause)
-    count = len(c.dials)
+    count = len(c.dials_labels)
     for i, (times, values) in enumerate(dial_tracks().values()):
         # Un cadran se déplie en autant de déplacements qu'il revient d'étapes
         back = moving_spans(times, values)[count - i :]

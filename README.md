@@ -91,7 +91,8 @@ Chaque valeur de `kijuma/config.py` est aussi une option de `kijuma show` et `ki
 - Les tuples s'écrivent avec des tirets, ou des `x` pour les nombres : `--animated-votes=5-5-5-5-5`, `--export-paper-sheet-size=700x500`.
 - Un tiret dans un texte s'écrit `\-` : `--proposal-text-content=Pizza-Burger-Sushis`.
 - Une valeur de longueur libre se déclare par son type dans la config : `proposal_text_content: tuple[str, ...] = "Pizza", "Burger", "Sushis"`.
-- Les valeurs imbriquées (`--dials`) s'écrivent comme en Python, entre parenthèses.
+- Les couleurs s'écrivent en hexa, avec ou sans `#` : `--cardboard-color=aaa`, `--dials-colors=00661a-80cc4d-ffe61a-ff8c00-d91a1a` (autant que de `--dials-labels`).
+- Une valeur qui n'est pas un tuple simple s'écrit comme en Python, entre parenthèses.
 - Les booléens s'activent avec `--nom` et se désactivent avec `--no-nom`.
 
 ## Développement

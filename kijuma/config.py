@@ -25,7 +25,7 @@ animated_page_angle = 90  # course des feuillets du livret
 
 # --- Scrutin ---
 animated_votes: tuple[int, ...] = 5, 5, 5, 5, 5  # participants par mention
-proposal_text_content: tuple[str, ...] = "Pizza", "Burger", "Sushis"  # propositions
+proposal_text_content: tuple[str, ...] = ("Pizza", "Burger", "Sushis")  # propositions
 
 # === Export SVG ===
 
@@ -68,21 +68,27 @@ text_font = "futural"  # police Hershey du texte du libellé
 # === Labels et couleurs ===
 
 # --- Général ---
-cardboard = "Carton", (0.7, 0.7, 0.7)  # label et couleur par défaut des éléments en carton
-paper = "Papier", (0.96, 0.94, 0.86)  # label et couleur par défaut des éléments en papier
-engraving = "Gravure", (0.3, 0.3, 0.3)  # label et couleur de toutes les gravures
-cut_line = "Trait de découpe", (0.6, 0.6, 0.6)  # label et couleur des fentes sans épaisseur
-rivet = "Rivet", (0.3, 0.3, 0.3)  # label et couleur du rivet
+cardboard_label = "Carton"  # label par défaut des éléments en carton
+cardboard_color = "bbb"  # couleur par défaut du carton, en hexa ("aaa" ou "b3b3b3")
+paper_label = "Papier"  # label par défaut des éléments en papier
+paper_color = "ffd"  # couleur par défaut du papier
+engraving_label = "Gravure"  # label de toutes les gravures
+engraving_color = "555"  # couleur de toutes les gravures
+cut_line_label = "Trait de découpe"  # label des fentes sans épaisseur
+cut_line_color = "999"  # couleur des fentes sans épaisseur
+rivet_label = "Rivet"  # label du rivet
+rivet_color = "444"  # couleur du rivet
 
 # --- Cadrans ---
 dials_group_label = "Cadrans"  # label du groupe contenant les cadrans
-dials: tuple[tuple, ...] = (  # label et couleur de chaque cadran, de l'arrière à l'avant
-    ("Excellent", (0.0, 0.4, 0.1)),
-    ("Bien", (0.5, 0.8, 0.3)),
-    ("Passable", (1.0, 0.9, 0.1)),
-    ("Mauvais", (1.0, 0.55, 0.0)),
-    ("À rejeter", (0.85, 0.1, 0.1)),
-)
+dials_labels: tuple[str, ...] = (
+    "Excellent",
+    "Bien",
+    "Passable",
+    "Mauvais",
+    "À rejeter",
+)  # labels
+dials_colors: tuple[str, ...] = "061", "8c4", "fe1", "f80", "d11"  # couleurs
 
 # --- Livret ---
 booklet_group_label = "Livret"  # label du groupe du livret
@@ -141,7 +147,7 @@ base_wrap_slot_v_height = 50  # hauteur du centre des fentes verticales en parta
 base_wrap_slot_v_tail = 15  # longueur des traits horizontaux prolongeant les fentes
 base_wrap_slot_arc_diam = 50  # diamètre de la fente circulaire, simple trait de découpe
 base_wrap_slot_arc_tail = 10  # longueur des prolongements verticaux de la fente
-base_wrap_slot_arc_angle = dial_travel + 20  # angle de la fente circulaire, centrée en haut
+base_wrap_slot_arc_angle = 180  # angle de la fente circulaire, centrée en haut
 
 # === Cadran ===
 

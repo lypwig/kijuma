@@ -457,9 +457,9 @@ def test_wrap_lines_lie_on_both_faces_of_the_wrap(body: Solid) -> None:
     for wire in lines.wires():
         assert all(v.distance_to(body) < TOLERANCE for v in wire.vertices())
     # Ce sont des traits de découpe, à leur style
-    assert lines.label == c.cut_line[0]
+    assert lines.label == c.cut_line_label
     assert lines.color is not None
-    assert tuple(lines.color) == tuple(Color(*c.cut_line[1]))
+    assert tuple(lines.color) == tuple(u.rgb(c.cut_line_color))
     ys = {round(v.Y, 3) for v in lines.vertices()}
     assert ys == {0, round(c.cardboard_thickness, 3)}
 
@@ -509,7 +509,7 @@ def test_tab_hinge_extends_the_last_dial_engraving_line(body: Solid) -> None:
     angle = abs(degrees(atan2(direction.Z, direction.X))) % 180
     # Le trait de gravure du dernier cadran, au repos, est à la fin de la zone des onglets
     assert angle == pytest.approx(
-        (tab_start(len(c.dials)) - u.travel_margin) % 180,
+        (tab_start(len(c.dials_labels)) - u.travel_margin) % 180,
         abs=0.01,
     )
     # La charnière est en retrait du trait, qui passe par le rivet, du pli et de l'épaisseur
@@ -566,7 +566,7 @@ def test_wrap_tab_follows_the_cut_and_reaches_the_back_panel(body: Solid) -> Non
     middle = Vector((x1 + x2) / 2, 0, (z1 + z2) / 2)
     # Faces planes parallèles au bord radial (normale dans le plan XZ) qui bordent la
     # charnière, côté vide
-    angle = radians(tab_start(len(c.dials)) - u.travel_margin)
+    angle = radians(tab_start(len(c.dials_labels)) - u.travel_margin)
     walls = [
         f
         for f in body.faces()

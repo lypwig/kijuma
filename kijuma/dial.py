@@ -89,7 +89,12 @@ def smiley_placement(rank: int) -> tuple[tuple[float, float], float]:
 def smiley_lines(rank: int) -> list[Wire]:
     """Retourne les lignes du smiley du cadran n° `rank` : ses yeux, puis sa bouche."""
     center, angle = smiley_placement(rank)
-    return smiley_lines_at(center, mood(rank, len(c.dials)), c.dial_smiley_size, angle)
+    return smiley_lines_at(
+        center,
+        mood(rank, len(c.dials_labels)),
+        c.dial_smiley_size,
+        angle,
+    )
 
 
 def arc_start(rank: int) -> float:

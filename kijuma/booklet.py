@@ -36,7 +36,7 @@ def rivet_position() -> tuple[float, float]:
 
 def pages_thickness() -> float:
     """Retourne l'épaisseur de la pile de pages."""
-    return len(c.dials) * u.PAPER_THICKNESS
+    return len(c.dials_labels) * u.PAPER_THICKNESS
 
 
 def inner_gap() -> float:
@@ -78,7 +78,7 @@ def mouth_radius() -> float:
 
 def tab_pitch() -> float:
     """Retourne la hauteur d'un onglet : la longueur des onglets, divisée par page."""
-    return tabs_length() / len(c.dials)
+    return tabs_length() / len(c.dials_labels)
 
 
 def spine_width() -> float:
@@ -204,7 +204,7 @@ def leaf(
 
             if notched:
                 # Une encoche en demi-cercle devant chaque onglet, sur le bord gauche
-                for rank in range(len(c.dials)):
+                for rank in range(len(c.dials_labels)):
                     with Locations((left, tabs_top - (rank + 0.5) * pitch)):
                         Circle(notch_radius(), mode=Mode.SUBTRACT)
 
@@ -267,7 +267,7 @@ def cover() -> Part:
     with BuildPart() as builder:
         for piece in (*flaps, fold()):
             insert(piece)
-    return u.painted(builder.part, c.cardboard)
+    return u.painted(builder.part, c.cardboard_label, c.cardboard_color)
 
 
 def smiley_center(rank: int) -> tuple[float, float]:
@@ -280,7 +280,7 @@ def smiley_center(rank: int) -> tuple[float, float]:
 
 def smiley_wires(rank: int) -> list[Wire]:
     """Retourne les lignes du smiley de la page n° `rank`, dans le plan (X, Z)."""
-    mood_of_rank = mood(rank, len(c.dials))
+    mood_of_rank = mood(rank, len(c.dials_labels))
     return smiley_lines(smiley_center(rank), mood_of_rank, c.booklet_smiley_size)
 
 
@@ -351,9 +351,9 @@ def booklet() -> Compound:
     # exprimées dans ce repère, et le groupe est placé sur le livret.
     pivot = Location((x, 0, z))
     pages = []
-    for label, color in c.dials:
+    for label, color in zip(c.dials_labels, c.dials_colors, strict=True):
         rank = len(pages)
-        page = u.painted(leaf(depth, u.PAPER_THICKNESS, slot=rank), (label, color))
+        page = u.painted(leaf(depth, u.PAPER_THICKNESS, slot=rank), label, color)
         parts = [page, smiley(rank, depth)]
         group = Compound(
             label=label,

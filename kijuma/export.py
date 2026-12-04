@@ -456,7 +456,7 @@ def paper_piece(outline: Face, label: str, engravings: list[Wire] | None = None)
 def dial_pieces() -> list[Piece]:
     """Retourne les patrons des cadrans, avec leur gravure."""
     pieces = []
-    for i, (label, _) in enumerate(c.dials):
+    for i, label in enumerate(c.dials_labels):
         logger.info("Construction de %s", label)
         _, sheet = dial_sheet(dial_angle(i))
         pieces.append(flat_piece(label, sheet, engraving_marks(i)))
@@ -495,7 +495,7 @@ def paper_pieces(
             pieces.append(piece)
 
     # Les pages du livret, une par cadran, sont découpées avec leur trou de rivet
-    for i, (label, _) in enumerate(c.dials):
+    for i, label in enumerate(c.dials_labels):
         if amount:
             page = flat_face(leaf(0, u.PAPER_THICKNESS, slot=i))
             name = f"{c.booklet_pages_group_label} {label}"

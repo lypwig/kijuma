@@ -67,13 +67,12 @@ def test_tuples_of_text_and_mixed_values() -> None:
     )
     assert parsed("--proposal-text-content=A\\-B-C").proposal_text_content == ("A-B", "C")
     assert parsed("--export-cut-line=0.5-red-1 1").export_cut_line == (0.5, "red", "1 1")
-    assert parsed("--cardboard=Carton-1-0-0").cardboard == ("Carton", (1, 0, 0))
+    assert parsed("--dials-colors=aaa-0f0").dials_colors == ("aaa", "0f0")
 
 
 def test_nested_values_are_read_like_python() -> None:
     """Un tuple de tuples de longueur libre s'écrit comme en Python."""
-    value = parsed("--dials=(('A', (0, 0, 0)),)").dials
-    assert value == (("A", (0, 0, 0)),)
+    assert parse("(('A', (0, 0, 0)),)", None) == (("A", (0, 0, 0)),)
 
 
 def test_flags_have_a_negative_form() -> None:
