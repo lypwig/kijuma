@@ -15,9 +15,14 @@ from kijuma.base import (
     back_strokes,
     back_text,
     base,
-    flap_hinge_z,
+    fold_angles,
+    foot_notch_center,
+    foot_plane,
     strips,
     top_arc_radius,
+    wedge_hinge_z,
+    wedge_plane,
+    wedge_tab_center,
     wrap_arc_end,
     wrap_arc_start,
     wrap_lines,
@@ -35,74 +40,109 @@ def body() -> Solid:
     return max(base().solids(), key=lambda s: s.volume)
 
 
+def corner_loss(radius: float) -> float:
+    """Retourne l'aire que retire à un rectangle l'arrondi d'un de ses coins droits."""
+    return radius**2 * (1 - pi / 4)
+
+
 def foot_area() -> float:
     """Retourne l'aire attendue de la face extérieure du pied : un rectangle, percé."""
     hole = pi * (c.base_foot_hole_diam / 2) ** 2
-    return c.base_foot_width * c.base_size - hole
+    notch = c.base_foot_notch_width * c.base_foot_notch_height - 4 * corner_loss(
+        c.light_fillet,
+    )
+    ends = 2 * corner_loss(c.fillet)
+    return c.base_foot_width * c.base_size - hole - notch - ends
 
 
-def foot_face(part: Part) -> Face:
-    """Retourne la face extérieure du pied, quel que soit son pli."""
-    rad = radians(max(c.base_foot_angle, 0.01))
-    normal = -cos(rad), sin(rad)  # normale extérieure du pied, dans le plan (y, z)
-    body = max(part.solids(), key=lambda s: s.volume)
+def leg_face(body: Solid, plane: Plane, minimum: float) -> Face:
+    """Retourne la face extérieure du pied ou du cale-pied, de plan moyen `plane`."""
+    outward = -plane.z_dir
     faces = [
         f
         for f in body.faces()
         if f.geom_type == GeomType.PLANE
-        and pytest.approx(0, abs=TOLERANCE) == f.normal_at().X
-        and f.normal_at().Y * normal[0] + f.normal_at().Z * normal[1] > FLAT_NORMAL
-        # Hors du bout des tenons, qui dépassent derrière, et des panneaux eux-mêmes
-        and f.area > foot_area() / 2
-        and (
-            c.base_size / 2 + 1 < f.bounding_box().max.Z
-            or u.base_back + 1 < f.bounding_box().max.Y
-        )
+        and f.normal_at().dot(outward) > FLAT_NORMAL
+        # La face extérieure est à une demi-épaisseur du plan moyen, côté extérieur
+        and pytest.approx(-c.cardboard_thickness / 2, abs=TOLERANCE)
+        == plane.to_local_coords(f.center()).Z
+        and f.area > minimum
     ]
-    assert len(faces) == 1, "face extérieure du pied introuvable"
-    return faces[0]
+    assert len(faces) == 1, "face extérieure introuvable"
+    return plane.to_local_coords(faces[0])
 
 
 @pytest.fixture(scope="module")
-def foot() -> Face:
-    """Retourne la face extérieure du pied, plié à 90° : à l'horizontale vers l'arrière."""
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(c, "base_foot_angle", 90)
-        return foot_face(base())
+def foot(body: Solid) -> Face:
+    """Retourne la face extérieure du pied, dans son repère : x le long du pied."""
+    return leg_face(body, foot_plane(), foot_area() / 2)
 
 
 def test_foot_is_folded_from_the_top_edge(foot: Face) -> None:
     """Le pli du pied est en haut du panneau arrière : il part du haut, vers l'arrière."""
-    box = foot.bounding_box()
-    # Plié à 90°, le pied est horizontal, au-dessus du panneau arrière
-    assert c.base_size / 2 < box.min.Z
-    assert u.base_back + c.bend_radius + c.cardboard_thickness > box.min.Y
-    assert foot.normal_at().Z > FLAT_NORMAL  # face extérieure, vers le haut
+    origin = foot_plane().origin
+    # Le pli finit au-dessus du bord haut, derrière le dos
+    assert (
+        pytest.approx(c.base_size / 2, abs=c.bend_radius + c.cardboard_thickness)
+        == origin.Z
+    )
+    assert pytest.approx(u.base_back + c.bend_radius, abs=c.bend_radius + 1) == origin.Y
+    assert pytest.approx(0, abs=TOLERANCE) == foot.bounding_box().min.X
 
 
 def test_foot_is_as_long_as_the_display_is_high(foot: Face) -> None:
     """Le pied mesure la hauteur du présentoir, de la fin de son pli à son bout."""
-    box = foot.bounding_box()
-    assert pytest.approx(c.base_size, abs=TOLERANCE) == box.size.Y
-    # Il commence à la fin du pli, derrière le panneau arrière
-    assert pytest.approx(u.base_back + c.bend_radius, abs=TOLERANCE) == box.min.Y
+    assert pytest.approx(c.base_size, abs=TOLERANCE) == foot.bounding_box().size.X
 
 
 def test_foot_is_centered_on_the_rivet(foot: Face) -> None:
     """Le pied a la largeur voulue, centrée sur l'axe vertical du rivet."""
     box = foot.bounding_box()
-    assert pytest.approx(c.base_foot_width, abs=TOLERANCE) == box.size.X
-    assert pytest.approx(0, abs=TOLERANCE) == box.center().X
+    assert pytest.approx(c.base_foot_width, abs=TOLERANCE) == box.size.Y
+    assert pytest.approx(0, abs=TOLERANCE) == box.center().Y
 
 
 def test_foot_has_a_hole_at_the_rivet(foot: Face) -> None:
     """Le pied est percé d'un trou circulaire, à mi-longueur, centré sur le rivet."""
-    holes = [e for e in foot.edges() if e.geom_type == GeomType.CIRCLE]
+    holes = [
+        e
+        for e in foot.edges()
+        if e.geom_type == GeomType.CIRCLE
+        and pytest.approx(c.base_foot_hole_diam / 2, abs=TOLERANCE) == e.radius
+    ]
     assert len(holes) == 1
     assert holes[0].radius == pytest.approx(c.base_foot_hole_diam / 2, abs=TOLERANCE)
-    assert pytest.approx(0, abs=TOLERANCE) == holes[0].arc_center.X
-    start = u.base_back + c.bend_radius
-    assert pytest.approx(start + c.base_size / 2, abs=TOLERANCE) == holes[0].arc_center.Y
+    assert pytest.approx(c.base_size / 2, abs=TOLERANCE) == holes[0].arc_center.X
+    assert pytest.approx(0, abs=TOLERANCE) == holes[0].arc_center.Y
+
+
+def test_foot_has_a_horizontal_notch_near_its_end(foot: Face) -> None:
+    """Le pied a une encoche horizontale, large de 20 et épaisse de 5, près de son bout."""
+    notches = [w for w in foot.inner_wires() if len(w.edges()) == 8]  # noqa: PLR2004
+    assert len(notches) == 1
+    box = notches[0].bounding_box()
+    assert pytest.approx(c.base_foot_notch_width, abs=TOLERANCE) == box.size.Y
+    assert pytest.approx(c.base_foot_notch_height, abs=TOLERANCE) == box.size.X
+    assert pytest.approx(0, abs=TOLERANCE) == box.center().Y
+    # Elle est à `base_foot_notch_inset` du bout du pied
+    assert pytest.approx(c.base_size - c.base_foot_notch_inset, abs=TOLERANCE) == box.max.X
+    arcs = [e for e in notches[0].edges() if e.geom_type == GeomType.CIRCLE]
+    assert len(arcs) == 4  # noqa: PLR2004
+    for arc in arcs:
+        assert pytest.approx(c.light_fillet, abs=TOLERANCE) == arc.radius
+
+
+def test_foot_end_corners_are_rounded(foot: Face) -> None:
+    """Les 2 coins du bout du pied sont arrondis, avec le rayon des angles."""
+    arcs = [
+        e
+        for e in foot.outer_wire().edges()
+        if e.geom_type == GeomType.CIRCLE and c.base_size - 2 * c.fillet < e.center().X
+    ]
+    assert len(arcs) == 2  # noqa: PLR2004
+    for arc in arcs:
+        assert pytest.approx(c.fillet, abs=TOLERANCE) == arc.radius
+    assert pytest.approx(foot_area(), abs=0.1) == foot.area
 
 
 def wrap_outer_y() -> float:
@@ -387,32 +427,6 @@ def test_wrap_inner_corner_above_the_tab_is_rounded(body: Solid) -> None:
     assert ends[1] == pytest.approx((center[0] * scale, center[1] * scale), abs=TOLERANCE)
 
 
-@pytest.mark.parametrize("angle", [0, 45, 90, 175, 180])
-def test_foot_angle_is_configurable(angle: float, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Le pied garde le même contour dans son plan, quel que soit l'angle de pli."""
-    monkeypatch.setattr(c, "base_foot_angle", angle)
-    # Un pied qui pend derrière le dos serait traversé par le rabat : on le met à plat
-    monkeypatch.setattr(c, "base_flap_angle", 1)
-    part = base()
-    assert part.is_valid
-    assert pytest.approx(foot_area(), abs=0.1) == foot_face(part).area
-
-
-def test_foot_at_rest_lies_along_the_back_panel(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Plié à 180°, le pied longe le panneau arrière sur toute sa hauteur, centré."""
-    monkeypatch.setattr(c, "base_foot_angle", 180)
-    monkeypatch.setattr(
-        c,
-        "base_flap_angle",
-        1,
-    )  # à plat : le rabat ne traverse pas le pied
-    face = foot_face(base())
-    box = face.bounding_box()
-    assert pytest.approx(-c.base_size / 2, abs=TOLERANCE) == box.min.Z
-    assert pytest.approx(c.base_size / 2, abs=TOLERANCE) == box.max.Z
-    assert u.base_back < box.min.Y
-
-
 def test_tab_hinge_is_at_45_degrees_to_the_left_side(body: Solid) -> None:
     """Le bord du rabat où se plie le tenon gauche va à 45°, vers la gauche."""
     (x1, z1), (x2, z2) = wrap_tab_hinge()
@@ -601,19 +615,24 @@ def test_top_corners_follow_an_arc_around_the_rivet(body: Solid) -> None:
     assert reach - 2 * c.fillet <= max(v.Z for v in uprights) <= reach + TOLERANCE
 
 
-def flap_faces(body: Solid) -> list[Face]:
-    """Retourne les 2 faces du rabat du dos, qui ont sa largeur et sa hauteur."""
-    area = c.base_flap_width * c.base_flap_height
-    return [
-        f
-        for f in body.faces()
-        if f.geom_type == GeomType.PLANE and pytest.approx(area, abs=0.1) == f.area
-    ]
+def wedge_area() -> float:
+    """Retourne l'aire attendue de la face du cale-pied : le corps, plus le tenon."""
+    body = c.base_wedge_width * c.base_wedge_height
+    tab = c.base_wedge_tab_width * c.base_wedge_tab_depth
+    # Les arrondis du bout du corps retirent de la matière ; sur le tenon, ceux du bout en
+    # retirent et ceux des épaulements, rentrants, en ajoutent autant
+    return body + tab - 2 * corner_loss(c.fillet)
 
 
-def test_back_has_a_flap_cut_in_a_u_at_the_bottom(body: Solid) -> None:
+@pytest.fixture(scope="module")
+def wedge(body: Solid) -> Face:
+    """Retourne la face extérieure du cale-pied, dans son repère : x le long de lui."""
+    return leg_face(body, wedge_plane(), wedge_area() / 2)
+
+
+def test_back_has_a_wedge_cut_in_a_u_at_the_bottom(body: Solid) -> None:
     """Le panneau arrière a une découpe en U, centrée, dont le pli est en bas."""
-    slit = c.base_flap_slit
+    slit = c.base_wedge_slit
     holes = [
         w.bounding_box()
         for w in back_face(body).inner_wires()
@@ -622,31 +641,74 @@ def test_back_has_a_flap_cut_in_a_u_at_the_bottom(body: Solid) -> None:
     ]
     assert len(holes) == 1
     box = holes[0]
-    assert pytest.approx(c.base_flap_width + 2 * slit, abs=TOLERANCE) == box.size.X
+    assert pytest.approx(c.base_wedge_width + 2 * slit, abs=TOLERANCE) == box.size.X
     assert pytest.approx(0, abs=TOLERANCE) == box.center().X
-    # Le pli est au bas de la découpe, à `base_flap_inset` du bas du panneau
-    assert pytest.approx(flap_hinge_z(), abs=TOLERANCE) == box.min.Z
-    assert flap_hinge_z() == pytest.approx(-c.base_size / 2 + c.base_flap_inset)
+    # Le pli est au bas de la découpe, à `base_wedge_inset` du bas du panneau
+    assert pytest.approx(wedge_hinge_z(), abs=TOLERANCE) == box.min.Z
+    assert wedge_hinge_z() == pytest.approx(-c.base_size / 2 + c.base_wedge_inset)
 
 
-def test_flap_has_the_wanted_size(body: Solid) -> None:
-    """Le rabat est centré, large et haut de la taille voulue, sans les arrondis du pli."""
-    faces = flap_faces(body)
-    assert len(faces) == 2  # noqa: PLR2004 - les 2 faces du carton
-    for face in faces:
-        box = face.bounding_box()
-        assert pytest.approx(c.base_flap_width, abs=TOLERANCE) == box.size.X
-        assert pytest.approx(0, abs=TOLERANCE) == box.center().X
-        # Il est dans la découpe, au-dessus de son pli
-        assert flap_hinge_z() - TOLERANCE <= box.min.Z
+def test_wedge_is_a_wide_body_with_a_narrow_tab(wedge: Face) -> None:
+    """Le cale-pied est large sur sa hauteur, puis un tenon plus étroit le prolonge."""
+    box = wedge.bounding_box()
+    body, depth = c.base_wedge_height, c.base_wedge_tab_depth
+    assert pytest.approx(body + depth, abs=TOLERANCE) == box.max.X
+    assert pytest.approx(c.base_wedge_width, abs=TOLERANCE) == box.size.Y
+    assert pytest.approx(0, abs=TOLERANCE) == box.center().Y
+    tab = [v for v in wedge.vertices() if body + TOLERANCE < v.X]
+    assert tab
+    assert max(abs(v.Y) for v in tab) <= c.base_wedge_tab_width / 2 + TOLERANCE
+    assert pytest.approx(c.base_wedge_tab_width / 2, abs=TOLERANCE) == max(
+        abs(v.Y) for v in tab
+    )
+    assert pytest.approx(wedge_area(), abs=0.1) == wedge.area
 
 
-def test_flap_is_folded_backward_at_the_wanted_angle(body: Solid) -> None:
-    """Le rabat part de son pli vers l'arrière, à l'angle voulu avec le panneau arrière."""
-    for face in flap_faces(body):
-        normal = face.normal_at()
-        # L'angle entre le rabat et le panneau est celui de leurs normales
-        assert degrees(acos(abs(normal.Y))) == pytest.approx(c.base_flap_angle, abs=0.1)
-        reach = u.base_back + c.base_flap_height * sin(radians(c.base_flap_angle))
-        assert pytest.approx(reach, abs=2) == face.bounding_box().max.Y
-        assert u.base_back < face.bounding_box().min.Y
+def test_wedge_corners_are_rounded(wedge: Face) -> None:
+    """Le bout du corps a les arrondis des angles, le tenon et ses épaulements de petits."""
+    arcs = [e for e in wedge.outer_wire().edges() if e.geom_type == GeomType.CIRCLE]
+    radii = sorted(round(e.radius, 3) for e in arcs)
+    assert radii == sorted([c.light_fillet] * 4 + [c.fillet] * 2)
+
+
+def test_wedge_is_folded_backward(wedge: Face) -> None:
+    """Le cale-pied part de son pli vers l'arrière : son bout est derrière le dos."""
+    plane = wedge_plane()
+    tip = plane.from_local_coords(Vector(wedge.bounding_box().max.X, 0, 0))
+    assert u.base_back < tip.Y
+    assert pytest.approx(wedge_hinge_z(), abs=c.bend_radius + 1) == plane.origin.Z
+
+
+def test_tab_goes_through_the_notch_of_the_foot() -> None:
+    """Le milieu du tenon traverse le pied au centre de son encoche."""
+    notch = foot_plane().from_local_coords(Vector(foot_notch_center(), 0, 0))
+    tab = wedge_plane().from_local_coords(Vector(wedge_tab_center(), 0, 0))
+    assert (notch - tab).length == pytest.approx(0, abs=TOLERANCE)
+
+
+@pytest.mark.parametrize("height", [60, 70, 80])
+def test_angles_adjust_to_the_wedge_height(
+    height: float,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Les angles du pied et du cale-pied suivent la hauteur du cale-pied."""
+    monkeypatch.setattr(c, "base_wedge_height", height)
+    foot_angle, wedge_angle = fold_angles()
+    assert 0 < wedge_angle < pi
+    assert pi / 2 < foot_angle < pi  # le pied pend derrière le dos
+    test_tab_goes_through_the_notch_of_the_foot()
+
+
+def test_tab_crosses_the_foot_only_through_its_notch() -> None:
+    """Le corps du cale-pied s'arrête avant le pied, et son tenon le traverse."""
+    plane = foot_plane()
+    near = wedge_plane().from_local_coords(Vector(c.base_wedge_height, 0, 0))
+    tip = wedge_plane().from_local_coords(
+        Vector(c.base_wedge_height + c.base_wedge_tab_depth, 0, 0),
+    )
+    # De part et d'autre du pied, l'épaisseur du carton comprise
+    assert c.cardboard_thickness / 2 < plane.to_local_coords(near).Z
+    assert -c.cardboard_thickness / 2 > plane.to_local_coords(tip).Z
+    # La largeur du tenon tient dans celle de l'encoche
+    assert c.base_wedge_tab_width <= c.base_foot_notch_width
+    assert c.base_wedge_tab_depth <= c.base_foot_notch_height

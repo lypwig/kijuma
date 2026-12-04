@@ -16,9 +16,6 @@ animated_final_pause = 2  # pause en position finale, avant le retour des cadran
 animated_end_pause = 2  # toute dernière pause, à la fin de l'animation
 animated_page_angle = 90  # course des feuillets du livret
 
-# --- Plis ---
-base_foot_angle = 150  # angle du pli du pied
-
 # --- Scrutin ---
 animated_votes = (5, 5, 5, 5, 5)  # participants par mention, de la 1ère à la dernière
 proposal_text_content = "Proposition"  # Contenu du texte par défaut à graver sur le libellé
@@ -111,13 +108,17 @@ base_strip_overhang = 1  # dépassement du bec derrière le panneau arrière
 # --- Pied (support repliable à l'arrière, plié depuis le haut) ---
 base_foot_width = 50  # largeur du pied, centré sur le rivet
 base_foot_hole_diam = 10  # diamètre du trou du pied, au niveau du rivet
+base_foot_notch_width = 20  # largeur de l'encoche horizontale, en bas du pied
+base_foot_notch_height = 5  # épaisseur de l'encoche, selon la longueur du pied
+base_foot_notch_inset = 10  # distance entre le bout du pied et son encoche
 
-# --- Rabat du dos (découpe en U en bas du panneau arrière) ---
-base_flap_width = 40  # largeur du rabat, centré sur la largeur du présentoir
-base_flap_height = 70  # hauteur du rabat, de son pli à son bord libre
-base_flap_angle = 80  # angle du pli du rabat, qui se redresse vers l'arrière
-base_flap_inset = 20  # distance entre le bas du panneau arrière et le pli du rabat
-base_flap_slit = 1  # largeur de la découpe en U, autour du rabat
+# --- Cale-pied (découpe en U en bas du panneau arrière, plié vers l'arrière) ---
+base_wedge_width = 40  # largeur du cale-pied, centré sur la largeur du présentoir
+base_wedge_height = 70  # hauteur du cale-pied, de son pli à son tenon
+base_wedge_tab_width = 20  # largeur du tenon, qui se loge dans l'encoche du pied
+base_wedge_tab_depth = 5  # profondeur du tenon, au-delà de la hauteur du cale-pied
+base_wedge_inset = 20  # distance entre le bas du panneau arrière et le pli du cale-pied
+base_wedge_slit = 1  # largeur de la découpe en U, autour du cale-pied
 
 dial_travel = 160  # course des cadrans en °, centrée vers le haut
 

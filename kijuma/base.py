@@ -17,7 +17,6 @@ from . import utils as u
 from .text import text_strokes
 
 base_view_angle = len(c.dials) * u.tab_step_angle
-MIN_BEND_ANGLE = 0.01  # angle minimal d'un pli, en °, car un pli de 0° est refusé
 
 
 def back_panel_z(sheet: BuildSheet) -> float:
@@ -43,37 +42,108 @@ def tab_line_end() -> tuple[float, float]:
     return -c.base_size / 2, y - (x + c.base_size / 2)
 
 
-def foot_angle() -> float:
-    """Retourne l'angle du pli du pied en radians, jamais nul (0° est refusé)."""
-    return radians(max(c.base_foot_angle, MIN_BEND_ANGLE))
+def wedge_hinge_z() -> float:
+    """Retourne la hauteur du pli du cale-pied, dans le repère de la tôle."""
+    return -c.base_size / 2 + c.base_wedge_inset
 
 
-def foot_plane() -> Plane:
-    """Retourne le plan moyen du pied : x le long du pied, y horizontal, vers la droite."""
+def foot_notch_center() -> float:
+    """Retourne la distance entre le début du pied et le centre de son encoche."""
+    return c.base_size - c.base_foot_notch_inset - c.base_foot_notch_height / 2
+
+
+def wedge_tab_center() -> float:
+    """Retourne la distance entre le début du cale-pied et le milieu de son tenon."""
+    return c.base_wedge_height + c.base_wedge_tab_depth / 2
+
+
+def fold_angles() -> tuple[float, float]:
+    """
+    Retourne les angles de pli du pied et du cale-pied, en radians.
+
+    Le milieu du tenon du cale-pied traverse le pied au centre de son encoche. Le pied et
+    le cale-pied partent du dos, au niveau de leurs plis : ce centre est à une distance
+    connue de chacun des 2 plis, et le point d'intersection des 2 cercles donne les angles.
+    """
+    # Un point à `reach` du pli, sur la normale du pied, et à `along` le long de lui, est à
+    # `hypot(reach, along)` du centre du pliage, dans la direction de l'angle moins
+    # `atan2(reach, along)`
+    reach = c.bend_radius + c.cardboard_thickness / 2
+    foot, wedge = foot_notch_center(), wedge_tab_center()
+    foot_dist, wedge_dist = hypot(reach, foot), hypot(reach, wedge)
+
+    # Les 2 centres de pliage sont l'un au-dessus de l'autre, à `gap` ; le point cherché est
+    # derrière le dos, à `side` du plan vertical, et `drop` sous le centre du haut
+    gap = c.base_size / 2 - wedge_hinge_z()
+    drop = (foot_dist**2 - wedge_dist**2 + gap**2) / (2 * gap)
+    side = sqrt(foot_dist**2 - drop**2)
+    return (
+        atan2(side, -drop) + atan2(reach, foot),
+        atan2(side, gap - drop) + atan2(reach, wedge),
+    )
+
+
+def bend_plane(top: float, angle: float) -> Plane:
+    """
+    Retourne le plan moyen d'un rabat plié vers l'arrière depuis un bord horizontal.
+
+    `top` est la hauteur du bord, `angle` l'angle du pli en radians : à 0, le rabat prolonge
+    le panneau vers le haut, à 90° il part à l'horizontale, à 180° il le longe vers le bas.
+    L'axe x du plan est le long du rabat, y est horizontal, vers la droite.
+    """
     thickness, radius = c.cardboard_thickness, c.bend_radius
-    angle = foot_angle()
 
-    # Le pied part du haut du panneau arrière, en s'écartant de lui vers l'arrière. De haut
-    # en bas à 180°, il longe le panneau ; à 90° il part à l'horizontale vers l'arrière.
-    # `outward` est la normale extérieure du pied. Le centre du pliage est derrière la face
-    # arrière du panneau arrière, au niveau de son bord haut.
+    # `outward` est la normale extérieure du rabat. Le centre du pliage est derrière la face
+    # arrière du panneau arrière, au niveau de son bord.
     along = 0, sin(angle), cos(angle)
     outward = 0, -cos(angle), sin(angle)
-    center = 0, u.base_back + radius, c.base_size / 2
+    center = 0, u.base_back + radius, top
 
-    # L'origine est à la fin du pli, sur le plan moyen du pied : c'est de là que
-    # est mesurée la longueur du pied, ce qui reste valable de 0° à 180°.
+    # L'origine est à la fin du pli, sur le plan moyen du rabat : c'est de là que
+    # est mesurée sa longueur, ce qui reste valable de 0° à 180°.
     reach = radius + thickness / 2
     origin = tuple(p + reach * n for p, n in zip(center, outward, strict=True))
     return Plane(origin, x_dir=along, z_dir=tuple(-n for n in outward))
 
 
-def pierce_foot(sheet: BuildSheet) -> None:
-    """Perce le pied d'un trou circulaire au niveau du rivet."""
-    # Le rivet est à mi-hauteur du présentoir : à la moitié de sa hauteur depuis le pli
-    with BuildSketch(mode=Mode.PRIVATE) as hole, Locations((c.base_size / 2, 0)):
+def foot_plane() -> Plane:
+    """Retourne le plan moyen du pied : x le long du pied, y horizontal, vers la droite."""
+    return bend_plane(c.base_size / 2, fold_angles()[0])
+
+
+def wedge_plane() -> Plane:
+    """Retourne le plan moyen du cale-pied : x le long du cale-pied, y horizontal."""
+    return bend_plane(wedge_hinge_z(), fold_angles()[1])
+
+
+def pick_vertex(sketch: BuildSketch, point: tuple[float, float]) -> ShapeList[Vertex]:
+    """Retourne le sommet de l'esquisse le plus proche du point (x, y), dans une liste."""
+    return ShapeList([sketch.vertices().sort_by_distance((*point, 0))[0]])
+
+
+def trim_foot(sheet: BuildSheet) -> None:
+    """Arrondit les coins du bout du pied, puis perce le trou du rivet et l'encoche."""
+    length, width = c.base_size, c.base_foot_width
+    mid = u.to_sheet(foot_plane())
+
+    # Les 2 coins du bout, arrondis : on retire ce que l'arrondi coupe du rectangle
+    with BuildSketch(mode=Mode.PRIVATE) as full:
+        Rectangle(length, width, align=(Align.MIN, Align.CENTER))
+    with BuildSketch(mode=Mode.PRIVATE) as kept:
+        Rectangle(length, width, align=(Align.MIN, Align.CENTER))
+        for side in (-1, 1):
+            fillet(pick_vertex(kept, (length, side * width / 2)), c.fillet)
+    u.sketch_on(sheet, mid, full.sketch - kept.sketch, Mode.SUBTRACT)
+
+    # Le trou du rivet est à mi-hauteur du présentoir : à la moitié de sa hauteur depuis le
+    # pli. L'encoche horizontale, en bas du pied, a de petits arrondis.
+    with BuildSketch(mode=Mode.PRIVATE) as hole, Locations((length / 2, 0)):
         Circle(c.base_foot_hole_diam / 2)
-    u.sketch_on(sheet, u.to_sheet(foot_plane()), hole.sketch, Mode.SUBTRACT)
+    u.sketch_on(sheet, mid, hole.sketch, Mode.SUBTRACT)
+    with BuildSketch(mode=Mode.PRIVATE) as notch, Locations((foot_notch_center(), 0)):
+        Rectangle(c.base_foot_notch_height, c.base_foot_notch_width)
+        fillet(notch.vertices(), c.light_fillet)
+    u.sketch_on(sheet, mid, notch.sketch, Mode.SUBTRACT)
 
 
 def fold_foot(sheet: BuildSheet) -> None:
@@ -86,48 +156,69 @@ def fold_foot(sheet: BuildSheet) -> None:
     flange(
         edge,
         c.base_size,
-        degrees(foot_angle()),
+        degrees(fold_angles()[0]),
         gaps=(gap, gap),
         length_from=LengthFrom.TANGENT,
     )
-    pierce_foot(sheet)
+    trim_foot(sheet)
 
 
-def flap_hinge_z() -> float:
-    """Retourne la hauteur du pli du rabat du dos, dans le repère de la tôle."""
-    return -c.base_size / 2 + c.base_flap_inset
+def wedge_length() -> float:
+    """Retourne la longueur du cale-pied, de la fin de son pli au bout de son tenon."""
+    return c.base_wedge_height + c.base_wedge_tab_depth
 
 
-def cut_flap(sheet: BuildSheet) -> None:
-    """Découpe en U, en bas du panneau arrière, autour du rabat : le pli en est le bas."""
-    # Le rabat à plat est un peu plus long que sa hauteur : le pli en consomme une partie
-    angle = radians(c.base_flap_angle)
-    flat = c.base_flap_height + angle * (c.bend_radius + c.cardboard_thickness / 2)
-    slit = c.base_flap_slit
-    width, height = c.base_flap_width + 2 * slit, flat + slit
+def cut_wedge(sheet: BuildSheet) -> None:
+    """Découpe en U du cale-pied, en bas du panneau arrière : son pli en est le bas."""
+    # À plat, le cale-pied est un peu plus long : le pli en consomme une partie
+    allowance = fold_angles()[1] * (c.bend_radius + c.cardboard_thickness / 2)
+    slit = c.base_wedge_slit
+    width, height = c.base_wedge_width + 2 * slit, wedge_length() + allowance + slit
     with (
         BuildSketch(mode=Mode.PRIVATE) as window,
-        Locations((0, flap_hinge_z() + height / 2)),
+        Locations((0, wedge_hinge_z() + height / 2)),
     ):
         Rectangle(width, height)
     u.sketch_on(sheet, Plane((0, 0, back_panel_z(sheet))), window.sketch, Mode.SUBTRACT)
 
 
-def fold_flap(sheet: BuildSheet) -> None:
-    """Plie le rabat du dos vers l'arrière, depuis le bas de la découpe en U."""
-    cut_flap(sheet)
-    target = 0, flap_hinge_z(), back_panel_z(sheet)
+def trim_wedge(sheet: BuildSheet) -> None:
+    """Taille le tenon au bout du cale-pied, et arrondit ses coins."""
+    body, depth = c.base_wedge_height, c.base_wedge_tab_depth
+    width, tab = c.base_wedge_width, c.base_wedge_tab_width
+
+    # Le cale-pied est large de `width`, sauf son tenon, de `tab`. Les coins du bout du
+    # corps ont l'arrondi des angles, ceux du tenon et ses épaulements de petits arrondis.
+    with BuildSketch(mode=Mode.PRIVATE) as full:
+        Rectangle(body + depth, width, align=(Align.MIN, Align.CENTER))
+    with BuildSketch(mode=Mode.PRIVATE) as kept:
+        Rectangle(body, width, align=(Align.MIN, Align.CENTER))
+        with Locations((body, 0)):
+            Rectangle(depth, tab, align=(Align.MIN, Align.CENTER))
+        for side in (-1, 1):
+            fillet(pick_vertex(kept, (body, side * width / 2)), c.fillet)
+            fillet(pick_vertex(kept, (body, side * tab / 2)), c.light_fillet)
+            fillet(pick_vertex(kept, (body + depth, side * tab / 2)), c.light_fillet)
+    mid = u.to_sheet(wedge_plane())
+    u.sketch_on(sheet, mid, full.sketch - kept.sketch, Mode.SUBTRACT)
+
+
+def fold_wedge(sheet: BuildSheet) -> None:
+    """Plie le cale-pied vers l'arrière, depuis le bas de la découpe en U."""
+    cut_wedge(sheet)
+    target = 0, wedge_hinge_z(), back_panel_z(sheet)
     edge = sheet.rims().filter_by(Axis.X).sort_by_distance(target)[0]
 
-    # Le pli ne garde que la largeur du rabat : la découpe laisse `slit` de chaque côté
-    slit = c.base_flap_slit
+    # Le pli ne garde que la largeur du cale-pied : la découpe laisse `slit` de chaque côté
+    slit = c.base_wedge_slit
     flange(
         edge,
-        c.base_flap_height,
-        c.base_flap_angle,
+        wedge_length(),
+        degrees(fold_angles()[1]),
         gaps=(slit, slit),
         length_from=LengthFrom.TANGENT,
     )
+    trim_wedge(sheet)
 
 
 def panel_gap() -> float:
@@ -547,7 +638,7 @@ def base_sheet() -> tuple[Part, BuildSheet]:
                 cut_strip_window(sheet, wall, angle, width)
 
             fold_tab(sheet)
-            fold_flap(sheet)
+            fold_wedge(sheet)
             fold_foot(sheet)
         thicken()
 

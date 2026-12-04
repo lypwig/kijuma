@@ -533,8 +533,8 @@ def test_back_text_is_engraved_on_the_back_panel_pattern() -> None:
     assert pytest.approx(text.size.Y, abs=1e-3) == box.size.Y
     # Le texte est à la hauteur voulue du bas du panneau arrière, que le pli borde : le
     # bord du patron du panneau est à la distance voulue d'un pli, à un rayon de pli près
-    # (le pli du rabat du dos, plus court, est au-dessus du texte : il ne compte pas)
-    folds = [fold for fold in piece.folds if fold.length > c.base_flap_width + 1]
+    # (le pli du cale-pied, plus court, est au-dessus du texte : il ne compte pas)
+    folds = [fold for fold in piece.folds if fold.length > c.base_wedge_width + 1]
     gap = min(fold.distance_to(Vertex(*box.center())) for fold in folds)
     assert gap == pytest.approx(c.base_back_text_height, abs=c.bend_radius + 1)
 
