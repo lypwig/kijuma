@@ -25,7 +25,7 @@ def back_panel_z(sheet: BuildSheet) -> float:
 
 
 def tab_line_start() -> tuple[float, float]:
-    """Retourne le haut du bord à 45° du tenon gauche : le bout de l'arc des onglets."""
+    """Retourne le haut du bord du tenon gauche : le bout de l'arc des onglets."""
     # L'arrondi du coin intérieur du bout de la zone des onglets est un cercle tangent à
     # l'arc de la base des onglets et au bord radial du bout, son centre est à (rayon de la
     # base + arrondi) du centre du cadran. Il quitte le bord radial à la distance `radius`.
@@ -36,10 +36,11 @@ def tab_line_start() -> tuple[float, float]:
 
 
 def tab_line_end() -> tuple[float, float]:
-    """Retourne le point où le bord, parti à 45° du haut du bord, rejoint le côté gauche."""
-    # Depuis le haut du bord, il descend vers la gauche à 45°
+    """Retourne le point où le bord du tenon gauche rejoint le côté gauche du présentoir."""
+    # Le bord prolonge le trait de gravure à gauche du dernier cadran, qui est radial : il
+    # passe par le centre du cadran, et descend vers la gauche jusqu'au côté
     x, y = tab_line_start()
-    return -c.base_size / 2, y - (x + c.base_size / 2)
+    return -c.base_size / 2, y * (c.base_size / 2) / -x
 
 
 def wedge_hinge_z() -> float:
@@ -304,27 +305,33 @@ def wrap_arc_start() -> tuple[float, float]:
 
 
 def wrap_arc_end() -> tuple[float, float]:
-    """Retourne le bas de l'arc : le cercle de la gravure, à la hauteur du pied du tenon."""
-    # L'arc descend le long du cercle, jusqu'au bord qui mène à la charnière du tenon gauche
-    z = wrap_tab_hinge()[0][1]
-    return -sqrt(u.tab_base_radius**2 - z**2), z
+    """Retourne le bas de l'arc : le cercle de la gravure, sur la droite de la charnière."""
+    # L'arc descend le long du cercle, jusqu'au bord du rabat qui prolonge la charnière du
+    # tenon gauche : le bord revient vers le rivet, et rencontre le cercle à `reach` de lui
+    (x, y), (end_x, end_y) = wrap_tab_hinge()
+    length = hypot(x - end_x, y - end_y)
+    ux, uy = (x - end_x) / length, (y - end_y) / length
+    along = x * ux + y * uy
+    radius = u.tab_base_radius
+    reach = -along - sqrt(along**2 - (x * x + y * y) + radius**2)
+    return x + reach * ux, y + reach * uy
 
 
 def wrap_tab_edge() -> tuple[tuple[float, float], tuple[float, float]]:
-    """Retourne les bouts du tenon gauche, sur le bord à 45°."""
-    # Le tenon est au milieu du bord à 45°, qui va de `tab_line_start` au côté gauche
+    """Retourne les bouts du tenon gauche, sur son bord radial."""
+    # Le bord prolonge le trait de gravure du dernier cadran, qui va de `tab_line_start` au
+    # côté gauche. Le tenon commence là où le cadran s'arrête, à `dial_radius` du rivet : il
+    # ne touche pas le cadran.
     (x, y), (end_x, end_y) = tab_line_start(), tab_line_end()
     length = hypot(end_x - x, end_y - y)
     ux, uy = (end_x - x) / length, (end_y - y) / length
-    near, far = (
-        (length - c.base_left_strip_width) / 2,
-        (length + c.base_left_strip_width) / 2,
-    )
+    near = u.dial_radius - hypot(x, y)
+    far = near + c.base_left_strip_width
     return (x + near * ux, y + near * uy), (x + far * ux, y + far * uy)
 
 
 def wrap_tab_out() -> tuple[float, float]:
-    """Retourne la direction unitaire, perpendiculaire au bord à 45°, vers le vide."""
+    """Retourne la direction unitaire, perpendiculaire au bord radial, vers le vide."""
     (x1, y1), (x2, y2) = wrap_tab_edge()
     length = hypot(x2 - x1, y2 - y1)
     return (y2 - y1) / length, -(x2 - x1) / length
@@ -332,7 +339,7 @@ def wrap_tab_out() -> tuple[float, float]:
 
 def wrap_tab_hinge() -> tuple[tuple[float, float], tuple[float, float]]:
     """Retourne les bouts de la charnière du tenon gauche."""
-    # La charnière est de `rayon + épaisseur` en retrait du bord à 45°, l'arrondi du pli
+    # La charnière est de `rayon + épaisseur` en retrait du bord radial, l'arrondi du pli
     # et le mur du tenon étant au-delà de la charnière, côté vide
     shift = c.bend_radius + c.cardboard_thickness
     nx, ny = wrap_tab_out()
@@ -354,26 +361,26 @@ def front_cutter() -> Sketch:
     first, second = wrap_tab_hinge()
     radius = u.tab_base_radius
 
-    # La pointe est prolongée jusqu'à la charnière, assez dans le panneau pour combler
-    # l'arrondi du coin rentrant. Sous le tenon, le bord descend à la verticale.
+    # Sous la droite de la charnière, le panneau est prolongé jusqu'à la pointe, assez dans
+    # le panneau pour combler l'arrondi du coin rentrant. Cette droite prolonge la
+    # charnière de part et d'autre du tenon : de l'arc au tenon, et du tenon au côté du
+    # présentoir. Sous le tenon, le bord est celui du panneau arrière : le panneau descend
+    # jusqu'au côté, qu'il déborde pour ne pas le longer.
     tip = left + c.fillet + 1
-    bottom = -half - over
-    # À gauche, le cercle de la gravure des cadrans, jusqu'à la hauteur du pied du tenon.
-    # Au-dessus de la découpe en V, la matière est retirée plus loin.
-    with BuildSketch(mode=Mode.PRIVATE) as arc:
-        Circle(radius)
-        with Locations((0, first[1] - half)):
-            Rectangle(4 * half, 2 * half, mode=Mode.SUBTRACT)
-
+    bottom, outer = -half - over, -half - over
+    slope = (first[1] - second[1]) / (first[0] - second[0])
+    hinge = lambda x: first[1] + slope * (x - first[0])  # noqa: E731
     with BuildSketch(mode=Mode.PRIVATE) as keep:
-        insert(arc.sketch_local)
+        # À gauche, le cercle de la gravure des cadrans : au-dessus de la droite de la
+        # charnière, le rabat ne le dépasse pas. Au-dessus de la découpe en V, la matière
+        # est retirée plus loin.
+        Circle(radius)
         with Locations(((left + half + over) / 2, 0)):
             Rectangle(half + over - left, 2 * (half + over))
         Polygon(
-            (tip, first[1]),
-            first,
-            second,
-            (second[0], bottom),
+            (tip, hinge(tip)),
+            (outer, hinge(outer)),
+            (outer, bottom),
             (tip, bottom),
             align=None,
         )
@@ -405,8 +412,8 @@ def round_front(sheet: BuildSheet) -> None:
     for corner in [(half, u.cut_height(half)), wrap_arc_start()]:
         fillet([front_vertex(sheet, corner)], c.fillet)
 
-    # Le coin rentrant au bas de l'arc, où il rejoint le bord de la pointe, au-dessus du
-    # tenon. Ce bord est court : l'arrondi est petit.
+    # Le coin rentrant au bas de l'arc, où il rejoint le bord qui prolonge la charnière, au-
+    # dessus du tenon. Ce bord est court : l'arrondi est petit.
     fillet([front_vertex(sheet, wrap_arc_end())], c.light_fillet)
 
     # Mini arrondis des coins rentrants, de part et d'autre du disque, où il rejoint les
@@ -418,15 +425,15 @@ def round_front(sheet: BuildSheet) -> None:
 
 
 def fold_tab(sheet: BuildSheet) -> None:
-    """Plie le tenon gauche vers l'arrière, depuis la charnière à 45° du panneau avant."""
+    """Plie le tenon gauche vers l'arrière, depuis la charnière radiale du panneau avant."""
     thickness, radius = c.cardboard_thickness, c.bend_radius
     first, second = wrap_tab_hinge()
 
-    # La charnière est le bord libre à 45° : son bec traverse le panneau arrière, comme
+    # La charnière est le bord libre radial : son bec traverse le panneau arrière, comme
     # celui des autres tenons
     middle = (first[0] + second[0]) / 2, (first[1] + second[1]) / 2
     edge = sheet.rims().sort_by_distance((*middle, 0))[0]
-    flange(edge, strip_length(), -90)
+    flange(edge, strip_length(), -90, gaps=strip_fit(edge, middle, c.base_left_strip_width))
 
     # Le mur du tenon est à `rayon + demi-épaisseur` de la charnière, côté vide
     dx, dy = second[0] - first[0], second[1] - first[1]

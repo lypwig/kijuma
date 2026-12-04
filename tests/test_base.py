@@ -27,8 +27,11 @@ from kijuma.base import (
     wrap_arc_start,
     wrap_lines,
     wrap_slits,
+    wrap_tab_edge,
     wrap_tab_hinge,
+    wrap_tab_out,
 )
+from kijuma.dial import tab_start
 
 TOLERANCE = 0.01  # mm ou degrés
 FLAT_NORMAL = 0.99  # composante minimale de la normale d'une face orientée selon X
@@ -162,11 +165,9 @@ def test_front_panel_is_the_wrap(body: Solid) -> None:
     assert len(wraps) == 1, "face extérieure du rabat introuvable"
     box = wraps[0].bounding_box()
     half, disc = c.base_size / 2, c.dial_disc_diam / 2
-    # Le rabat part du bord droit et va vers la gauche. Le disque déborde au-delà de son
-    # bord haut, et le disque ou le tenon, le long du bord à 45°, au-delà de son bout.
-    tab = min(x for x, _ in wrap_tab_hinge())
-    tip = half - c.base_wrap_length
-    assert pytest.approx(min(tip, -disc, tab), abs=TOLERANCE) == box.min.X
+    # Le rabat part du bord droit et va vers la gauche, jusqu'au bord gauche du présentoir,
+    # comme le panneau arrière : sous le tenon, il n'a pas de dépouille
+    assert pytest.approx(-half, abs=TOLERANCE) == box.min.X
     assert pytest.approx(half, abs=TOLERANCE) == box.max.X
     assert pytest.approx(-half, abs=TOLERANCE) == box.min.Z
     assert pytest.approx(disc, abs=TOLERANCE) == box.max.Z
@@ -270,14 +271,26 @@ def wrap_arcs(body: Solid) -> list[Edge]:
     ]
 
 
+def inner_fillet_center() -> tuple[float, float]:
+    """Retourne le centre de l'arrondi du coin rentrant, au bas de l'arc."""
+    (x1, y1), (x2, y2) = wrap_tab_hinge()
+    length = hypot(x1 - x2, y1 - y2)
+    ux, uy = (x1 - x2) / length, (y1 - y2) / length  # le long de la droite, vers le rivet
+    nx, ny = wrap_tab_out()
+    small, radius = c.light_fillet, u.tab_base_radius
+    # Le centre est à `small` de la droite, côté vide, et à `rayon + small` du rivet
+    qx, qy = x1 + small * nx, y1 + small * ny
+    dot = qx * ux + qy * uy
+    reach = -dot - sqrt(dot**2 - (qx**2 + qy**2) + (radius + small) ** 2)
+    return qx + reach * ux, qy + reach * uy
+
+
 def test_wrap_has_five_rounded_corners(body: Solid) -> None:
     """Le coin haut droit, le haut de l'arc, son bas et le disque sont arrondis."""
     centers = sorted((e.arc_center.X, e.arc_center.Z) for e in wrap_arcs(body))
     # Le coin rentrant est au bas de l'arc, au-dessus du tenon : son arrondi touche le
-    # cercle en dehors, et le bord qui rejoint le tenon, au-dessus
-    radius, small = u.tab_base_radius, c.light_fillet
-    height = wrap_tab_hinge()[0][1] + small
-    inner = -sqrt((radius + small) ** 2 - height**2), height
+    # cercle en dehors, et le bord qui prolonge la charnière, côté vide
+    inner = inner_fillet_center()
     # Les coins rentrants du disque : à `light_fillet` au-dessus des bords de la découpe
     small = c.light_fillet
     gap = degrees(asin(small / (u.disc_radius + small)))
@@ -298,7 +311,10 @@ def test_wrap_left_edge_follows_the_dial_engraving_circle(body: Solid) -> None:
     assert hypot(x1, z1) == pytest.approx(radius)
     assert hypot(x2, z2) == pytest.approx(radius)
     assert z1 == pytest.approx(u.cut_height(x1))  # sur le bord de la découpe en V
-    assert z2 == pytest.approx(wrap_tab_hinge()[0][1])  # à la hauteur du pied du tenon
+    # Il rejoint la droite de la charnière du tenon, qu'il prolonge vers le rivet
+    (hx1, hz1), (hx2, hz2) = wrap_tab_hinge()
+    cross = (x2 - hx1) * (hz2 - hz1) - (z2 - hz1) * (hx2 - hx1)
+    assert cross / hypot(hx2 - hx1, hz2 - hz1) == pytest.approx(0, abs=TOLERANCE)
 
     # L'arc est centré sur le rivet, comme la gravure : le rabat ne s'en écarte jamais
     arcs = [
@@ -409,8 +425,7 @@ def test_wrap_vertical_slits_are_a_single_open_line() -> None:
 def test_wrap_inner_corner_above_the_tab_is_rounded(body: Solid) -> None:
     """Le coin rentrant, où le bas de l'arc rejoint le bord du tenon, est arrondi."""
     radius, small = u.tab_base_radius, c.light_fillet
-    top = wrap_tab_hinge()[0][1]
-    center = -sqrt((radius + small) ** 2 - (top + small) ** 2), top + small
+    center = inner_fillet_center()
     arcs = [
         e
         for e in body.edges()
@@ -420,15 +435,17 @@ def test_wrap_inner_corner_above_the_tab_is_rounded(body: Solid) -> None:
         and hypot(e.arc_center.X - center[0], e.arc_center.Z - center[1]) < TOLERANCE
     ]
     assert len(arcs) == 1
-    # L'arc est tangent au bord du tenon, en bas, et au cercle de l'arc, au-dessus
+    # L'arc est tangent au cercle de l'arc, au-dessus, et à la droite de la charnière
     ends = sorted(((v.X, v.Z) for v in arcs[0].vertices()), key=lambda p: p[1])
     scale = radius / (radius + small)
-    assert ends[0] == pytest.approx((center[0], top), abs=TOLERANCE)
     assert ends[1] == pytest.approx((center[0] * scale, center[1] * scale), abs=TOLERANCE)
+    nx, ny = wrap_tab_out()
+    line = center[0] - small * nx, center[1] - small * ny
+    assert ends[0] == pytest.approx(line, abs=TOLERANCE)
 
 
-def test_tab_hinge_is_at_45_degrees_to_the_left_side(body: Solid) -> None:
-    """Le bord du rabat où se plie le tenon gauche va à 45°, vers la gauche."""
+def test_tab_hinge_extends_the_last_dial_engraving_line(body: Solid) -> None:
+    """Le tenon gauche prolonge le trait de gravure à gauche du dernier cadran, radial."""
     (x1, z1), (x2, z2) = wrap_tab_hinge()
     edges = [
         e
@@ -440,15 +457,33 @@ def test_tab_hinge_is_at_45_degrees_to_the_left_side(body: Solid) -> None:
     assert edges, "charnière du tenon introuvable"
     assert edges[0].length == pytest.approx(c.base_left_strip_width, abs=TOLERANCE)
     direction = edges[0].position_at(1) - edges[0].position_at(0)
-    assert abs(degrees(atan2(direction.Z, direction.X))) % 180 == pytest.approx(
-        45,
+    angle = abs(degrees(atan2(direction.Z, direction.X))) % 180
+    # Le trait de gravure du dernier cadran, au repos, est à la fin de la zone des onglets
+    assert angle == pytest.approx(
+        (tab_start(len(c.dials)) - u.travel_margin) % 180,
         abs=0.01,
     )
+    # La charnière est en retrait du trait, qui passe par le rivet, du pli et de l'épaisseur
+    gap = abs(x1 * z2 - x2 * z1) / hypot(x2 - x1, z2 - z1)
+    assert gap == pytest.approx(c.bend_radius + c.cardboard_thickness, abs=TOLERANCE)
+
+
+def test_tab_starts_where_the_last_dial_ends() -> None:
+    """Le bord du tenon commence au bord du cadran, sur le prolongement de son trait."""
+    near, far = wrap_tab_edge()
+    assert hypot(*near) == pytest.approx(u.dial_radius, abs=TOLERANCE)
+    assert hypot(*far) == pytest.approx(
+        u.dial_radius + c.base_left_strip_width,
+        abs=TOLERANCE,
+    )
+    # Les 2 bouts sont sur le même rayon, et le tenon tient dans le côté gauche
+    assert atan2(near[1], near[0]) == pytest.approx(atan2(far[1], far[0]), abs=1e-6)
+    assert far[0] > -c.base_size / 2
 
 
 def test_wrap_edge_goes_down_vertically_from_the_tab_to_the_bottom(body: Solid) -> None:
-    """Sous le tenon, le bord du rabat descend à la verticale jusqu'au pli du bas."""
-    x = wrap_tab_hinge()[1][0]
+    """Sous le tenon, le bord du rabat est celui du panneau arrière, jusqu'au pli du bas."""
+    x = -c.base_size / 2
     verticals = [
         e
         for e in body.edges()
@@ -462,7 +497,7 @@ def test_wrap_edge_goes_down_vertically_from_the_tab_to_the_bottom(body: Solid) 
 
 
 def test_base_has_a_single_strip() -> None:
-    """Le tenon de droite épouse la fin de course des cadrans : l'autre est à 45°."""
+    """Le tenon de droite épouse la fin de course des cadrans : l'autre est radial."""
     (strip,) = strips()
     assert strip.angle == pytest.approx(u.travel_margin)
     assert strip.width == c.base_right_strip_width
@@ -476,23 +511,26 @@ def test_base_has_a_single_strip() -> None:
 
 
 def test_wrap_tab_follows_the_cut_and_reaches_the_back_panel(body: Solid) -> None:
-    """Le tenon gauche longe le bord à 45° du rabat et traverse le panneau arrière."""
+    """Le tenon gauche longe le bord radial du rabat et traverse le panneau arrière."""
     (x1, z1), (x2, z2) = wrap_tab_hinge()
     assert hypot(x2 - x1, z2 - z1) == pytest.approx(c.base_left_strip_width)
     middle = Vector((x1 + x2) / 2, 0, (z1 + z2) / 2)
-    # Faces planes à 45° (normale dans le plan XZ) qui bordent la charnière, côté vide
+    # Faces planes parallèles au bord radial (normale dans le plan XZ) qui bordent la
+    # charnière, côté vide
+    angle = radians(tab_start(len(c.dials)) - u.travel_margin)
     walls = [
         f
         for f in body.faces()
         if f.geom_type == GeomType.PLANE
         and abs(f.normal_at().Y) < TOLERANCE
-        and abs(abs(f.normal_at().X) - abs(f.normal_at().Z)) < TOLERANCE
+        and abs(abs(f.normal_at().X) - abs(sin(angle))) < TOLERANCE
+        and abs(abs(f.normal_at().Z) - abs(cos(angle))) < TOLERANCE
         and hypot(f.center().X - middle.X, f.center().Z - middle.Z)
         < c.base_left_strip_width
     ]
     assert walls, "mur du tenon introuvable"
-    # Le mur va du rabat jusqu'au bout du bec, qui dépasse derrière le panneau arrière, à un
-    # jeu symbolique près
+    # Le mur va du rabat jusqu'au bout du bec, qui dépasse derrière le panneau arrière, à
+    # un jeu symbolique près. Il est dans le plan du bord du rabat, de part et d'autre.
     tip = u.base_back + c.base_strip_overhang - u.min_gap
     assert max(f.bounding_box().max.Y for f in walls) == pytest.approx(tip, abs=TOLERANCE)
     assert min(f.bounding_box().min.Y for f in walls) == pytest.approx(0, abs=TOLERANCE)
