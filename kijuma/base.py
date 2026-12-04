@@ -6,6 +6,7 @@ puis ajoutées à base() : un constructeur imbriqué n'agit sur son parent que s
 créé dans la même fonction que lui.
 """
 
+import re
 from datetime import date, datetime
 from math import atan2, cos, degrees, hypot, radians, sin, sqrt
 from typing import NamedTuple
@@ -659,15 +660,34 @@ def base() -> Part:
 
 
 def foot_text(today: date | None = None) -> str:
-    """Retourne le texte du pied : nom, version, date, description et adresse."""
+    """
+    Retourne le texte du pied, d'après le gabarit `base_foot_text`.
+
+    Dans le gabarit, `{{variable}}` est remplacé par la valeur du projet : `title` (le nom
+    en capitales), `name`, `version`, `date`, `description`, `homepage` ou `address` (la
+    page du projet, sans son protocole). Une autre variable est une erreur.
+    """
     day = (today or datetime.now().astimezone().date()).strftime(c.base_foot_date_format)
     info = u.project_info()
+    values = {
+        "title": info.name.capitalize(),
+        "name": info.name,
+        "version": info.version,
+        "date": day,
+        "description": info.description,
+        "homepage": info.homepage,
+        "address": info.homepage.split("://")[-1].rstrip("/"),
+    }
 
-    # L'adresse est gravée sans son protocole
-    address = info.homepage.split("://")[-1].rstrip("/")
-    return (
-        f"{info.name.capitalize()} v{info.version} ({day}) - {info.description} - {address}"
-    )
+    def value(match: re.Match[str]) -> str:
+        key = match[1]
+        if key not in values:
+            known = ", ".join(sorted(values))
+            message = f"Variable inconnue '{key}' dans base_foot_text (connues : {known})"
+            raise ValueError(message)
+        return values[key]
+
+    return re.sub(r"\{\{\s*(\w+)\s*\}\}", value, c.base_foot_text)
 
 
 def foot_strokes() -> list[Wire]:

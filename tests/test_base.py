@@ -578,10 +578,28 @@ def test_strip_head_widens_in_the_window_then_narrows_behind_the_panel(body: Sol
 
 
 def test_foot_text_gathers_the_project_values_and_the_date() -> None:
-    """Le texte du pied suit le format : nom, version, date, description, adresse."""
+    """Le texte du pied suit le gabarit : nom, version, date, description, adresse."""
     version = u.project_info().version
     expected = f"Kijuma v{version} (01/12/26) - Kit de jugement majoritaire - "
     assert foot_text(date(2026, 12, 1)) == expected + "codeberg.org/lipwig/kijuma"
+
+
+def test_foot_text_follows_the_template(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Le gabarit de config donne le texte : variables entre accolades, espaces tolérés."""
+    info = u.project_info()
+    template = "{{title}} / {{ name }} / {{homepage}} / {{title}}"
+    monkeypatch.setattr(c, "base_foot_text", template)
+    assert foot_text() == f"Kijuma / {info.name} / {info.homepage} / Kijuma"
+    # Sans variable, le texte est celui du gabarit
+    monkeypatch.setattr(c, "base_foot_text", "Rien à remplacer")
+    assert foot_text() == "Rien à remplacer"
+
+
+def test_foot_text_refuses_an_unknown_variable(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Une variable inconnue du gabarit est une erreur, qui nomme la variable."""
+    monkeypatch.setattr(c, "base_foot_text", "{{title}} - {{auteur}}")
+    with pytest.raises(ValueError, match="auteur"):
+        foot_text()
 
 
 def test_foot_engraving_is_on_the_inner_face_of_the_foot() -> None:
