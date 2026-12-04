@@ -344,18 +344,27 @@ def booklet() -> Compound:
     """
     # Le plan XZ a sa normale vers -Y : l'avant est à une profondeur positive
     depth = -u.base_back + c.cardboard_thickness + c.booklet_clearance
+    x, z = rivet_position()
+
+    # Chaque page est un groupe avec son smiley, gravé sur son onglet. Son origine est sur
+    # l'axe du rivet, autour duquel l'animation la fait tourner : ses pièces sont donc
+    # exprimées dans ce repère, et le groupe est placé sur le livret.
+    pivot = Location((x, 0, z))
     pages = []
     for label, color in c.dials:
         rank = len(pages)
         page = u.painted(leaf(depth, u.PAPER_THICKNESS, slot=rank), (label, color))
-
-        # Chaque page est un groupe avec son smiley, gravé sur son onglet
-        pages.append(Compound(label=label, children=[page, smiley(rank, depth)]))
+        parts = [page, smiley(rank, depth)]
+        group = Compound(
+            label=label,
+            children=[part.moved(pivot.inverse()) for part in parts],
+        )
+        group.locate(pivot)
+        pages.append(group)
         depth += u.PAPER_THICKNESS
     depth += c.booklet_clearance + c.cardboard_thickness
 
     # La tête arrière est derrière la couverture arrière, la tête avant devant l'autre
-    x, z = rivet_position()
     pin = rivet(stack_thickness())
     pin.locate(Location((x, -depth, z), (90, 0, 0)))
     pages_group = Compound(label=c.booklet_pages_group_label, children=pages)

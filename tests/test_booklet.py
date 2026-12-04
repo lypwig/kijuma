@@ -44,7 +44,7 @@ def cover() -> Shape:
 @pytest.fixture(scope="module")
 def pages() -> list[Shape]:
     """Retourne les pages du livret, de l'arrière à l'avant."""
-    return [group.children[0] for group in page_groups()]
+    return [group.children[0].moved(group.location) for group in page_groups()]
 
 
 def page_groups() -> list[Shape]:
@@ -56,7 +56,7 @@ def page_groups() -> list[Shape]:
 @pytest.fixture(scope="module")
 def engraving() -> Shape:
     """Retourne les smileys gravés sur les pages, réunis."""
-    return Compound([g.children[1] for g in page_groups()])
+    return Compound([g.children[1].moved(g.location) for g in page_groups()])
 
 
 @pytest.fixture(scope="module")
@@ -470,7 +470,7 @@ def smiley_wires(engraving: Shape, rank: int) -> list[Wire]:
 def test_smileys_are_engraved_on_the_front_of_their_page() -> None:
     """Chaque smiley est gravé sur la face avant de sa page, contre elle."""
     for group in page_groups():
-        page, mark = group.children
+        page, mark = (child.moved(group.location) for child in group.children)
         assert (
             pytest.approx(page.bounding_box().min.Y, abs=TOLERANCE)
             == mark.bounding_box().max.Y
@@ -530,3 +530,24 @@ def test_smiley_eyes_are_vertical_lines_and_symmetric(engraving: Shape) -> None:
             assert c.line_width < box.size.Z
         middle = (left.center().X + right.center().X) / 2
         assert middle == pytest.approx(Compound(wires).bounding_box().center().X, abs=0.01)
+
+
+def test_page_groups_are_placed_on_the_rivet_axis() -> None:
+    """Le groupe d'une page est sur l'axe du rivet : l'animation tourne autour de lui."""
+    x, z = rivet_position()
+    for group in page_groups():
+        # Le groupe est placé sur l'axe du rivet, parallèle à Y
+        assert pytest.approx(x, abs=TOLERANCE) == group.location.position.X
+        assert pytest.approx(z, abs=TOLERANCE) == group.location.position.Z
+        # Dans son repère, le trou du rivet de la page est sur l'origine
+        page = group.children[0]
+        holes = [
+            e
+            for e in page.edges()
+            if e.geom_type == GeomType.CIRCLE
+            and pytest.approx(pi * c.rivet_diam, abs=TOLERANCE) == e.length
+        ]
+        assert holes
+        for hole in holes:
+            assert pytest.approx(0, abs=TOLERANCE) == hole.arc_center.X
+            assert pytest.approx(0, abs=TOLERANCE) == hole.arc_center.Z
