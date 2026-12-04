@@ -97,7 +97,7 @@ rivet_seat = PAPER_THICKNESS
 
 def notch_half(strip_width: float) -> float:
     """Retourne la demi-largeur de l'entaille qui reçoit un tenon de cette largeur."""
-    return strip_width / 2 + c.merit_profile.dials.notch_size
+    return strip_width / 2 + c.merit_profile.strip.notch_size
 
 
 def polar_point(radius: float, angle: float) -> tuple[float, float]:

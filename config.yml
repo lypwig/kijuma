@@ -131,6 +131,7 @@ merit_profile:
     stop: 2.5  # largeur des butées des tenons, de part et d'autre du bec
     barb: 1  # élargissement du bec dans la fenêtre, puis rétrécissement derrière
     overhang: 1  # dépassement du bec derrière le panneau arrière
+    notch_size: 0  # jeu horizontal entre le tenon et le fenêtre
 
   # Pied (rabat servant à maintenir le profile de mérite debout)
   foot:
@@ -182,7 +183,6 @@ merit_profile:
     window_width: 10  # largeur de la fenêtre circulaire du disque central
     window_angle: 140  # angle de la fenêtre, centrée vers le demi-cercle extérieur
     window_margin: 5  # écart entre la fenêtre et le bord du disque central
-    notch_size: 0.25  # jeu horizontal de l'échancrure du panneau, autour du tenon
 
 
 # ==============

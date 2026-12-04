@@ -76,6 +76,7 @@ class _MeritProfileStrip:
     stop: float
     barb: int
     overhang: int
+    notch_size: int
 
 class _MeritProfileFoot:
     width: int
@@ -121,7 +122,6 @@ class _MeritProfileDials:
     window_width: int
     window_angle: int
     window_margin: int
-    notch_size: float
 
 class _BookletGeneral:
     group_label: str
