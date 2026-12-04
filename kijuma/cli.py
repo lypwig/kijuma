@@ -19,6 +19,7 @@ VIEWER_PORT = 3939  # port par défaut d'OCP Viewer
 VIEWER_TIMEOUT = 20  # temps laissé au viewer pour démarrer, en secondes
 BROWSER_TIMEOUT = 30  # temps laissé au navigateur pour se connecter, en secondes
 BROWSER_REGISTERED = "Browser as viewer client registered"  # ce que dit le viewer
+CONFIG_FILE = "kijuma.yml"  # fichier écrit par `kijuma config`, par défaut
 MODULE = "kijuma.main"  # module qui construit le modèle et l'envoie au viewer
 
 
@@ -118,8 +119,14 @@ def show(port: int = VIEWER_PORT, *, open_browser: bool = False) -> None:
             viewer.terminate()
 
 
+def write_config(path: Path) -> None:
+    """Écrit une copie de `config.yml` dans `path`. Lève FileExistsError s'il existe."""
+    with path.open("x", encoding="utf-8") as file:
+        file.write(CONFIG.read_text(encoding="utf-8"))
+
+
 def main(argv: Sequence[str] | None = None) -> None:
-    """Point d'entrée : `kijuma show`, `kijuma export [dossier]` ou `kijuma config`."""
+    """Point d'entrée : `show`, `export [dossier]` ou `config [fichier]`."""
     parser = argparse.ArgumentParser(prog="kijuma", description=__doc__)
     parser.add_argument(
         "--version",
@@ -159,10 +166,16 @@ def main(argv: Sequence[str] | None = None) -> None:
         default="export",
         help="dossier de sortie (défaut : export)",
     )
-    commands.add_parser(
+    config_parser = commands.add_parser(
         "config",
-        help="afficher le fichier de config par défaut, à enregistrer et modifier "
-        "(`kijuma config > kijuma.yml`)",
+        help="écrire le fichier de config par défaut, à modifier puis à utiliser avec "
+        "--config (erreur si le fichier existe)",
+    )
+    config_parser.add_argument(
+        "file",
+        nargs="?",
+        default=CONFIG_FILE,
+        help=f"fichier à écrire (défaut : {CONFIG_FILE})",
     )
 
     # Le fichier de config est retenu avant d'importer le modèle, qui en déduit des
@@ -182,7 +195,11 @@ def main(argv: Sequence[str] | None = None) -> None:
         export(Path(args.folder))
         return
     if args.command == "config":
-        sys.stdout.write(CONFIG.read_text(encoding="utf-8"))
+        try:
+            write_config(Path(args.file))
+        except OSError as error:
+            parser.error(f"{error.strerror} : {args.file}")
+        print(f"Config écrite dans {args.file}")
         return
     show(args.port, open_browser=args.open)
 

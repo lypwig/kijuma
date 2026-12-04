@@ -226,10 +226,38 @@ def test_version_option_prints_the_package_version(
     assert capsys.readouterr().out.strip() == f"kijuma {version('kijuma')}"
 
 
-def test_config_prints_the_default_config_file(capsys: pytest.CaptureFixture[str]) -> None:
-    """`kijuma config` écrit le contenu de `config.yml`, tel quel, pour le rediriger."""
+def test_config_writes_the_default_config_file_in_kijuma_yml(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """`kijuma config` écrit `config.yml`, tel quel, dans `./kijuma.yml`."""
+    monkeypatch.chdir(tmp_path)
     cli.main(["config"])
-    assert capsys.readouterr().out == options.CONFIG.read_text(encoding="utf-8")
+    assert (tmp_path / "kijuma.yml").read_text(encoding="utf-8") == (
+        options.CONFIG.read_text(encoding="utf-8")
+    )
+    assert "kijuma.yml" in capsys.readouterr().out
+
+
+def test_config_writes_the_given_file(tmp_path: Path) -> None:
+    """`kijuma config fichier` écrit dans ce fichier."""
+    target = tmp_path / "perso.yml"
+    cli.main(["config", str(target)])
+    assert target.read_text(encoding="utf-8") == options.CONFIG.read_text(encoding="utf-8")
+
+
+def test_config_refuses_an_existing_file(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Un fichier qui existe déjà fait échouer `kijuma config`, sans être modifié."""
+    target = tmp_path / "kijuma.yml"
+    target.write_text("à garder\n", encoding="utf-8")
+    with pytest.raises(SystemExit):
+        cli.main(["config", str(target)])
+    assert "exist" in capsys.readouterr().err
+    assert target.read_text(encoding="utf-8") == "à garder\n"
 
 
 def test_config_file_gives_its_values(
