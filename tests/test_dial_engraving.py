@@ -114,7 +114,7 @@ def test_arc_is_centered_on_the_rivet_at_the_base_of_the_tabs(rank: int) -> None
     for x, z in points:
         assert hypot(x, z) == pytest.approx(base, abs=TOLERANCE)
     # Il va du pied arrondi de l'onglet, avant son bord, au bout du cadran, à 360°
-    foot = degrees(asin(c.fillet / (base + c.fillet))) if rank else 0
+    foot = degrees(asin(c.fillet_large / (base + c.fillet_large))) if rank else 0
     angles = [(degrees(atan2(z, x)) - 180) % 360 for x, z in points]
     assert pytest.approx(rank * u.tab_step_angle - foot, abs=0.1) == min(angles)
     assert max(angles) > 179  # noqa: PLR2004

@@ -46,7 +46,7 @@ def window_face() -> Face:
         Edge.make_line(u.polar_point(inner, start), u.polar_point(outer, start)),
     ]
     face = Face(Wire(edges))
-    return face.fillet_2d(c.light_fillet, face.vertices())
+    return face.fillet_2d(c.fillet_light, face.vertices())
 
 
 def dial_sheet(tab_angle: float) -> tuple[Part, BuildSheet]:
@@ -65,7 +65,7 @@ def dial_sheet(tab_angle: float) -> tuple[Part, BuildSheet]:
             Circle(u.tab_base_radius, -180, None)
             Circle(u.dial_radius, -180 + tab_angle, None)
 
-            fillet(rounded_corners(sketch.vertices(), tab_angle), c.fillet)
+            fillet(rounded_corners(sketch.vertices(), tab_angle), c.fillet_large)
             Circle(c.rivet_diam / 2, mode=Mode.SUBTRACT)
             insert(window_face(), mode=Mode.SUBTRACT)
         thicken()
@@ -132,7 +132,7 @@ def arc_start(rank: int) -> float:
     if not rank:
         return start
     radius = u.tab_base_radius
-    return start - degrees(asin(c.fillet / (radius + c.fillet)))
+    return start - degrees(asin(c.fillet_large / (radius + c.fillet_large)))
 
 
 def arc_line(rank: int) -> Wire:

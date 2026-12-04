@@ -32,7 +32,7 @@ def tab_line_start() -> tuple[float, float]:
     # l'arc de la base des onglets et au bord radial du bout, son centre est à (rayon de la
     # base + arrondi) du centre du cadran. Il quitte le bord radial à la distance `radius`.
     inner = u.tab_base_radius
-    radius = sqrt((inner + c.fillet) ** 2 - c.fillet**2)
+    radius = sqrt((inner + c.fillet_large) ** 2 - c.fillet_large**2)
     angle = radians(base_view_angle - u.travel_margin)
     return -radius * cos(angle), -radius * sin(angle)
 
@@ -171,7 +171,7 @@ def trim_foot(sheet: BuildSheet) -> None:
     with BuildSketch(mode=Mode.PRIVATE) as kept:
         Rectangle(length, width, align=(Align.MIN, Align.CENTER))
         for side in (-1, 1):
-            fillet(pick_vertex(kept, (length, side * width / 2)), c.fillet)
+            fillet(pick_vertex(kept, (length, side * width / 2)), c.fillet_large)
     u.sketch_on(sheet, mid, full.sketch - kept.sketch, Mode.SUBTRACT)
 
     # Le trou du rivet est à mi-hauteur du présentoir : à la moitié de sa hauteur depuis le
@@ -181,7 +181,7 @@ def trim_foot(sheet: BuildSheet) -> None:
     u.sketch_on(sheet, mid, hole.sketch, Mode.SUBTRACT)
     with BuildSketch(mode=Mode.PRIVATE) as notch, Locations((foot_notch_center(), 0)):
         Rectangle(c.base_foot_notch_height, c.base_foot_notch_width)
-        fillet(notch.vertices(), c.light_fillet)
+        fillet(notch.vertices(), c.fillet_light)
     u.sketch_on(sheet, mid, notch.sketch, Mode.SUBTRACT)
 
 
@@ -246,9 +246,9 @@ def trim_wedge(sheet: BuildSheet) -> None:
         with Locations((body, 0)):
             Rectangle(depth, tab, align=(Align.MIN, Align.CENTER))
         for side in (-1, 1):
-            fillet(pick_vertex(kept, (body, side * width / 2)), c.fillet)
-            fillet(pick_vertex(kept, (body, side * tab / 2)), c.light_fillet)
-            fillet(pick_vertex(kept, (body + depth, side * tab / 2)), c.light_fillet)
+            fillet(pick_vertex(kept, (body, side * width / 2)), c.fillet_large)
+            fillet(pick_vertex(kept, (body, side * tab / 2)), c.fillet_light)
+            fillet(pick_vertex(kept, (body + depth, side * tab / 2)), c.fillet_light)
     mid = u.to_sheet(wedge_plane())
     u.sketch_on(sheet, mid, full.sketch - kept.sketch, Mode.SUBTRACT)
 
@@ -296,11 +296,11 @@ def wrap_slot_vertical(side: int) -> Wire:
     Retourne le trait de la fente verticale du côté `side` (-1 gauche, 1 droite) du rabat.
 
     La fente n'a pas d'épaisseur : c'est un simple trait de découpe, vertical, dont chaque
-    bout se recourbe d'un quart de cercle, du rayon `fillet`, vers le centre, puis se
+    bout se recourbe d'un quart de cercle, du rayon `fillet_large`, vers le centre, puis se
     prolonge de `base_wrap_slot_v_tail` à l'horizontale. Il a la hauteur de
     `wrap_slot_height()`. Il est donné dans le repère de l'esquisse du rabat.
     """
-    radius = c.fillet
+    radius = c.fillet_large
     x = side * c.base_wrap_slot_spacing / 2
     middle = -c.base_size / 2 + c.base_wrap_slot_v_height
     reach = wrap_slot_height() / 2 - radius
@@ -435,7 +435,7 @@ def front_cutter() -> Sketch:
     # charnière de part et d'autre du tenon : de l'arc au tenon, et du tenon au côté du
     # présentoir. Sous le tenon, le bord est celui du panneau arrière : le panneau descend
     # jusqu'au côté, qu'il déborde pour ne pas le longer.
-    tip = left + c.fillet + 1
+    tip = left + c.fillet_large + 1
     bottom, outer = -half - over, -half - over
     slope = (first[1] - second[1]) / (first[0] - second[0])
     hinge = lambda x: first[1] + slope * (x - first[0])  # noqa: E731
@@ -479,18 +479,18 @@ def round_front(sheet: BuildSheet) -> None:
 
     # Le coin haut droit, et le haut de l'arc, où la découpe en V rejoint le cercle
     for corner in [(half, u.cut_height(half)), wrap_arc_start()]:
-        fillet([front_vertex(sheet, corner)], c.fillet)
+        fillet([front_vertex(sheet, corner)], c.fillet_large)
 
     # Le coin rentrant au bas de l'arc, où il rejoint le bord qui prolonge la charnière, au-
     # dessus du tenon. Ce bord est court : l'arrondi est petit.
-    fillet([front_vertex(sheet, wrap_arc_end())], c.light_fillet)
+    fillet([front_vertex(sheet, wrap_arc_end())], c.fillet_light)
 
     # Mini arrondis des coins rentrants, de part et d'autre du disque, où il rejoint les
     # bords de la découpe. La sélection est refaite après chaque arrondi : les sommets
     # changent.
     for side in (-1, 1):
         x, y = u.polar_point(u.disc_radius, u.travel_margin)
-        fillet([front_vertex(sheet, (side * x, y))], c.light_fillet)
+        fillet([front_vertex(sheet, (side * x, y))], c.fillet_light)
 
 
 def fold_tab(sheet: BuildSheet) -> None:
@@ -636,7 +636,7 @@ def round_back_top(sheet: BuildSheet) -> None:
     for x, y in ((reach, half), (half, reach)):
         for side in (-1, 1):
             vertex = sheet.vertices().sort_by_distance((side * x, y, z))[0]
-            fillet([vertex], c.fillet)
+            fillet([vertex], c.fillet_large)
 
 
 def base_sheet() -> tuple[Part, BuildSheet]:
@@ -696,7 +696,7 @@ def base_sheet() -> tuple[Part, BuildSheet]:
                     )
                     for s in (-1, 1)
                 ]
-                fillet(u.point_vertices(sheet.vertices(), mouth), c.light_fillet)
+                fillet(u.point_vertices(sheet.vertices(), mouth), c.fillet_light)
 
                 # Bande pliée vers l'arrière depuis le bord libre.
                 # Sa base vient en butée contre le panneau arrière, son bec traverse la

@@ -703,10 +703,10 @@ def test_calibration_pieces_follow_their_amount() -> None:
 
 
 def test_calibration_piece_has_rounded_corners() -> None:
-    """Les coins de la platine sont arrondis du rayon `fillet`."""
+    """Les coins de la platine sont arrondis du rayon `fillet_large`."""
     outline = calibration_piece().outline
     width, length = c.test_piece_width, c.test_piece_length
-    assert outline.area < width * length - (4 - pi) * c.fillet**2 + TOLERANCE
+    assert outline.area < width * length - (4 - pi) * c.fillet_large**2 + TOLERANCE
     assert not any(v.X in (0, width) and v.Y in (0, length) for v in outline.vertices())
 
 
@@ -754,6 +754,6 @@ def test_wrap_slits_are_cut_lines_on_the_wrap() -> None:
     boxes = [w.bounding_box() for w in slits]
     assert all(piece.outline.is_inside(b.center()) for b in boxes)
     assert (boxes[0].center() - boxes[1].center()).length == pytest.approx(
-        c.base_wrap_slot_spacing - (c.fillet + c.base_wrap_slot_v_tail),
+        c.base_wrap_slot_spacing - (c.fillet_large + c.base_wrap_slot_v_tail),
         abs=0.01,
     )

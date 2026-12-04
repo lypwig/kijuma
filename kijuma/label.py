@@ -13,7 +13,7 @@ def label_outline() -> Face:
     width, height = c.proposal_width, c.proposal_height
     with BuildSketch() as sketch:
         Rectangle(width, height)
-        fillet(sketch.vertices(), c.fillet)
+        fillet(sketch.vertices(), c.fillet_large)
     return sketch.sketch.face()
 
 

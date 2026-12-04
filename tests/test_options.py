@@ -13,7 +13,6 @@ from kijuma.options import load_file, read_options, set_overrides, stub_text
 def test_yaml_entries_are_named_after_their_section() -> None:
     """Une valeur sous une section est `section_nom`, et un `#` entre guillemets reste."""
     found = read_options(
-        "plat: 1  # au 1er niveau\n"
         "rendu:  # Rendu\n"
         "  # --- Texte ---\n"
         '  texte: "a # b"  # un texte\n'
@@ -21,7 +20,6 @@ def test_yaml_entries_are_named_after_their_section() -> None:
         "test.yml",
     )
     assert [(o.name, o.value) for o in found] == [
-        ("plat", 1),
         ("rendu_texte", "a # b"),
         ("rendu_liste", (1, 2)),
     ]
@@ -29,14 +27,15 @@ def test_yaml_entries_are_named_after_their_section() -> None:
 
 def test_invalid_yaml_value_is_reported_with_its_line() -> None:
     """Une valeur YAML invalide donne une erreur claire, avec son fichier et sa ligne."""
-    with pytest.raises(ValueError, match=r"test\.yml, ligne 2"):
-        read_options("a: 1\nb: [1, 2\n", "test.yml")
+    with pytest.raises(ValueError, match=r"test\.yml, ligne 3"):
+        read_options("s:\n  a: 1\n  b: [1, 2\n", "test.yml")
 
 
-def test_yaml_value_outside_a_section_is_refused() -> None:
-    """Une valeur indentée sans section est une erreur, avec sa ligne."""
-    with pytest.raises(ValueError, match="ligne 1"):
-        read_options("  a: 1\n", "test.yml")
+@pytest.mark.parametrize("text", ["a: 1\n", "  a: 1\n", "s:\n  a: 1\nb: 2\n"])
+def test_yaml_value_outside_a_section_is_refused(text: str) -> None:
+    """Une valeur sans section, ou au 1er niveau, est une erreur, avec sa ligne."""
+    with pytest.raises(ValueError, match=r"ligne \d+ : \w+ doit être sous une section"):
+        read_options(text, "test.yml")
 
 
 def test_type_stub_is_up_to_date() -> None:

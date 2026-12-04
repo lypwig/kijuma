@@ -298,7 +298,7 @@ def calibration_piece() -> Piece:
     """
     width, length = c.test_piece_width, c.test_piece_length
     rect = Face.make_rect(width, length).moved(Location((width / 2, length / 2, 0)))
-    outline = rect.fillet_2d(c.fillet, rect.vertices())
+    outline = rect.fillet_2d(c.fillet_large, rect.vertices())
     fold = Edge.make_line((width / 2, 0, 0), (width / 2, length, 0))
     engravings = [zigzag(width / 4, length), *calibration_digits(3 * width / 4, length)]
     return Piece(c.test_piece_label, outline, [outline.outer_wire()], [fold], engravings)

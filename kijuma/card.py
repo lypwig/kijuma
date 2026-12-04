@@ -104,8 +104,8 @@ def card_outline() -> Face:
         # Les excroissances sont petites : leurs deux angles ont un arrondi léger
         ear_points = [point for ear in ears for point in ear]
         corners = [corner_left, corner_right, (left_ear[0], -depth), (right_ear[0], -depth)]
-        fillet(u.point_vertices(sketch.vertices(), corners), c.fillet)
-        fillet(u.point_vertices(sketch.vertices(), ear_points), c.light_fillet)
+        fillet(u.point_vertices(sketch.vertices(), corners), c.fillet_large)
+        fillet(u.point_vertices(sketch.vertices(), ear_points), c.fillet_light)
     return sketch.sketch.face()
 
 

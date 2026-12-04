@@ -47,14 +47,14 @@ def test_dial_has_only_the_rivet_hole_and_the_window(index: int) -> None:
 
 def test_dial_corner_right_of_the_disc_is_rounded() -> None:
     """Le coin à droite du disque, entre son arc et le bord plat, est arrondi."""
-    # Le centre est à `c.fillet` au-dessus du bord plat et à `rayon + c.fillet` du rivet
+    # Le centre est à `fillet_large` au-dessus du bord plat et à `rayon + fillet_large`
     inner = u.disc_radius
-    expected = sqrt((inner + c.fillet) ** 2 - c.fillet**2), c.fillet
+    expected = sqrt((inner + c.fillet_large) ** 2 - c.fillet_large**2), c.fillet_large
     arcs = [
         e
         for e in dial(0).edges()
         if e.geom_type == GeomType.CIRCLE
-        and pytest.approx(c.fillet, abs=TOLERANCE) == e.radius
+        and pytest.approx(c.fillet_large, abs=TOLERANCE) == e.radius
         and pytest.approx(expected, abs=TOLERANCE) == (e.arc_center.X, e.arc_center.Z)
     ]
     assert arcs
@@ -74,7 +74,7 @@ def front_arcs(index: int, radius: float) -> list[Edge]:
 
 def test_outer_corners_of_the_flat_edge_are_rounded() -> None:
     """Les coins du bord plat, au départ de l'onglet et au bout de l'arc, sont arrondis."""
-    radius = c.fillet
+    radius = c.fillet_large
     index = len(c.dials_labels) // 2
     inner = u.tab_base_radius
     # Le centre d'un arrondi est à `radius` sous le bord plat, à `rayon - radius` du rivet
@@ -116,7 +116,7 @@ def test_dial_window_is_a_ring_sector_towards_the_outer_half(index: int) -> None
     assert pytest.approx(0, abs=TOLERANCE) == wall.center().X
     # La paroi extérieure couvre l'angle de la fenêtre, moins les arrondis des coins
     span = wall.area / (outer * u.dial_thickness)  # en radians
-    rounded = 2 * c.light_fillet / outer
+    rounded = 2 * c.fillet_light / outer
     assert span == pytest.approx(radians(c.dial_window_angle) - rounded, abs=0.02)
     assert inner_wall.area / (inner * u.dial_thickness) == pytest.approx(span, abs=0.05)
     assert outer - inner == c.dial_window_width

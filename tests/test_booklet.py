@@ -102,7 +102,7 @@ def foot_corner_area(reach: float) -> float:
     """Retourne l'aire que retire à une page le congé du coin du bord et de l'arc du bas."""
     swing = rivet_position()[1] - fold_height()
     angle = pi / 2 + asin(reach / swing)  # l'angle est obtus
-    return c.light_fillet**2 * (1 / tan(angle / 2) - (pi - angle) / 2)
+    return c.fillet_light**2 * (1 / tan(angle / 2) - (pi - angle) / 2)
 
 
 def corners(radius: float) -> float:
@@ -131,7 +131,7 @@ def test_pages_are_squarish_with_rounded_corners(pages: list[Shape]) -> None:
     hole = pi * (c.rivet_diam / 2) ** 2
     # Les coins haut droit et bas droit sont arrondis, et le haut gauche autour du rivet.
     # Les autres coins de l'onglet se compensent, convexes comme concaves
-    area = c.booklet_size * height - hole - 2 * corners(c.fillet)
+    area = c.booklet_size * height - hole - 2 * corners(c.fillet_large)
     area -= corners(c.booklet_rivet_inset)
     # Sur la longueur des onglets, il ne reste que l'onglet sur leur profondeur
     area -= (len(c.dials_labels) - 1) * tab_pitch() * c.booklet_tab_depth
@@ -168,7 +168,7 @@ def test_cover_is_two_flaps_joined_by_a_fold(cover: Shape) -> None:
     # par le pli. Chacun a une encoche en demi-cercle par onglet
     notch = pi * notch_radius() ** 2 / 2
     back = c.booklet_size * (c.booklet_size - fold_top()) - hole
-    back -= corners(c.fillet) + corners(c.booklet_rivet_inset)
+    back -= corners(c.fillet_large) + corners(c.booklet_rivet_inset)
     # Les entrées des encoches sont arrondies, 2 par encoche
     flap = back - len(c.dials_labels) * (notch + 2 * corners(mouth_radius()))
     reach = c.bend_radius + c.cardboard_thickness

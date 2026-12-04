@@ -46,8 +46,8 @@ cardboard_color: str
 paper_weight: int
 paper_label: str
 paper_color: str
-fillet: float
-light_fillet: float
+fillet_large: float
+fillet_light: float
 bend_radius: float
 line_width: float
 text_font: str

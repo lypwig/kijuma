@@ -56,9 +56,9 @@ def foot_area() -> float:
     """Retourne l'aire attendue de la face extérieure du pied : un rectangle, percé."""
     hole = pi * (c.base_foot_hole_diam / 2) ** 2
     notch = c.base_foot_notch_width * c.base_foot_notch_height - 4 * corner_loss(
-        c.light_fillet,
+        c.fillet_light,
     )
-    ends = 2 * corner_loss(c.fillet)
+    ends = 2 * corner_loss(c.fillet_large)
     return c.base_foot_width * c.base_size - hole - notch - ends
 
 
@@ -166,7 +166,7 @@ def test_foot_has_a_horizontal_notch_near_its_end(foot: Face) -> None:
     arcs = [e for e in notches[0].edges() if e.geom_type == GeomType.CIRCLE]
     assert len(arcs) == 4  # noqa: PLR2004
     for arc in arcs:
-        assert pytest.approx(c.light_fillet, abs=TOLERANCE) == arc.radius
+        assert pytest.approx(c.fillet_light, abs=TOLERANCE) == arc.radius
 
 
 def test_foot_end_corners_are_rounded(foot: Face) -> None:
@@ -174,11 +174,12 @@ def test_foot_end_corners_are_rounded(foot: Face) -> None:
     arcs = [
         e
         for e in foot.outer_wire().edges()
-        if e.geom_type == GeomType.CIRCLE and c.base_size - 2 * c.fillet < e.center().X
+        if e.geom_type == GeomType.CIRCLE
+        and c.base_size - 2 * c.fillet_large < e.center().X
     ]
     assert len(arcs) == 2  # noqa: PLR2004
     for arc in arcs:
-        assert pytest.approx(c.fillet, abs=TOLERANCE) == arc.radius
+        assert pytest.approx(c.fillet_large, abs=TOLERANCE) == arc.radius
     assert pytest.approx(foot_area(), abs=0.1) == foot.area
 
 
@@ -252,18 +253,18 @@ def corner_fillet_centers() -> list[tuple[float, float]]:
     first, second = (-along[0], -along[1]), (0, -1)
     bisector = first[0] + second[0], first[1] + second[1]
     angle = acos(first[0] * second[0] + first[1] * second[1]) / 2
-    reach = c.fillet / sin(angle) / hypot(*bisector)
+    reach = c.fillet_large / sin(angle) / hypot(*bisector)
     corner = half + reach * bisector[0], u.cut_height(half) + reach * bisector[1]
 
     # Le haut de l'arc : le bord de la découpe, qui part du rivet, rejoint le cercle à angle
     # droit. Le centre est à `r` sous le bord, et à `rayon - r` du rivet : ses abscisses le
     # long du bord et en dessous de lui forment un triangle rectangle.
     radius = u.tab_base_radius
-    near = sqrt((radius - c.fillet) ** 2 - c.fillet**2)
+    near = sqrt((radius - c.fillet_large) ** 2 - c.fillet_large**2)
     angle = radians(u.travel_margin)
     arc = (
-        -near * cos(angle) - c.fillet * sin(angle),
-        near * sin(angle) - c.fillet * cos(angle),
+        -near * cos(angle) - c.fillet_large * sin(angle),
+        near * sin(angle) - c.fillet_large * cos(angle),
     )
     return [corner, arc]
 
@@ -271,15 +272,15 @@ def corner_fillet_centers() -> list[tuple[float, float]]:
 def strip_arcs(body: Solid) -> list[Edge]:
     """Retourne les mini arrondis du bord de l'échancrure du tenon de droite."""
     (strip,) = strips()
-    reach = u.notch_half(strip.width) + c.light_fillet * 2
+    reach = u.notch_half(strip.width) + c.fillet_light * 2
     return [
         e
         for e in body.edges()
         if e.geom_type == GeomType.CIRCLE
         and pytest.approx(wrap_outer_y(), abs=TOLERANCE) == e.center().Y
-        and pytest.approx(c.light_fillet, abs=TOLERANCE) == e.radius
+        and pytest.approx(c.fillet_light, abs=TOLERANCE) == e.radius
         and hypot(e.arc_center.X - strip.center[0], e.arc_center.Z - strip.center[1])
-        < reach + abs(strip.depth) + c.light_fillet
+        < reach + abs(strip.depth) + c.fillet_light
     ]
 
 
@@ -297,7 +298,8 @@ def wrap_arcs(body: Solid) -> list[Edge]:
         if e.geom_type == GeomType.CIRCLE
         and pytest.approx(wrap_outer_y(), abs=TOLERANCE) == e.center().Y
         and any(
-            pytest.approx(r, abs=TOLERANCE) == e.radius for r in (c.fillet, c.light_fillet)
+            pytest.approx(r, abs=TOLERANCE) == e.radius
+            for r in (c.fillet_large, c.fillet_light)
         )
         # Le trou du rivet, au centre, peut avoir le même rayon que les angles
         and hypot(e.arc_center.X, e.arc_center.Z) > c.rivet_diam
@@ -311,7 +313,7 @@ def inner_fillet_center() -> tuple[float, float]:
     length = hypot(x1 - x2, y1 - y2)
     ux, uy = (x1 - x2) / length, (y1 - y2) / length  # le long de la droite, vers le rivet
     nx, ny = wrap_tab_out()
-    small, radius = c.light_fillet, u.tab_base_radius
+    small, radius = c.fillet_light, u.tab_base_radius
     # Le centre est à `small` de la droite, côté vide, et à `rayon + small` du rivet
     qx, qy = x1 + small * nx, y1 + small * ny
     dot = qx * ux + qy * uy
@@ -325,8 +327,8 @@ def test_wrap_has_five_rounded_corners(body: Solid) -> None:
     # Le coin rentrant est au bas de l'arc, au-dessus du tenon : son arrondi touche le
     # cercle en dehors, et le bord qui prolonge la charnière, côté vide
     inner = inner_fillet_center()
-    # Les coins rentrants du disque : à `light_fillet` au-dessus des bords de la découpe
-    small = c.light_fillet
+    # Les coins rentrants du disque : à `fillet_light` au-dessus des bords de la découpe
+    small = c.fillet_light
     gap = degrees(asin(small / (u.disc_radius + small)))
     disc = [
         u.polar_point(u.disc_radius + small, angle)
@@ -379,7 +381,10 @@ def test_wrap_left_edge_follows_the_dial_engraving_circle(body: Solid) -> None:
     ]
     assert len(edges) == 1
     far = max(hypot(p.X, p.Z) for p in (edges[0].position_at(0), edges[0].position_at(1)))
-    assert far == pytest.approx(sqrt((radius - c.fillet) ** 2 - c.fillet**2), abs=TOLERANCE)
+    assert far == pytest.approx(
+        sqrt((radius - c.fillet_large) ** 2 - c.fillet_large**2),
+        abs=TOLERANCE,
+    )
 
 
 def test_wrap_circular_slit_is_a_line_with_vertical_tails(body: Solid) -> None:
@@ -427,17 +432,17 @@ def test_wrap_vertical_slits_are_as_high_as_the_proposal_sheet() -> None:
         # Le trait vertical est sur l'axe, et les queues vont vers le centre
         outer = max(abs(box.min.X), abs(box.max.X))
         assert pytest.approx(c.base_wrap_slot_spacing / 2, abs=TOLERANCE) == outer
-        tail = c.fillet + c.base_wrap_slot_v_tail
+        tail = c.fillet_large + c.base_wrap_slot_v_tail
         assert pytest.approx(tail, abs=TOLERANCE) == box.size.X
 
 
 def test_wrap_vertical_slits_end_with_a_fillet_and_a_horizontal_tail() -> None:
-    """Chaque bout est un quart de cercle de rayon `fillet`, puis une queue horizontale."""
+    """Chaque bout est un quart de cercle de rayon `fillet_large`, puis une queue plate."""
     for slit, side in zip(wrap_slits(), (-1, 1), strict=True):
         arcs = [e for e in slit.edges() if e.geom_type == GeomType.CIRCLE]
         lines = [e for e in slit.edges() if e.geom_type == GeomType.LINE]
         assert len(arcs) == 2  # noqa: PLR2004 - un par bout
-        assert all(a.radius == pytest.approx(c.fillet) for a in arcs)
+        assert all(a.radius == pytest.approx(c.fillet_large) for a in arcs)
         assert all(a.arc_center.X * side < c.base_wrap_slot_spacing / 2 for a in arcs)
 
         tails = [e for e in lines if e.length == pytest.approx(c.base_wrap_slot_v_tail)]
@@ -446,7 +451,7 @@ def test_wrap_vertical_slits_end_with_a_fillet_and_a_horizontal_tail() -> None:
             # Horizontale, et menant vers le centre du rabat
             xs = sorted(abs(v.X) for v in (tail.start_point(), tail.end_point()))
             assert pytest.approx(tail.end_point().Y) == tail.start_point().Y
-            assert pytest.approx(c.base_wrap_slot_spacing / 2 - c.fillet) == xs[1]
+            assert pytest.approx(c.base_wrap_slot_spacing / 2 - c.fillet_large) == xs[1]
             assert pytest.approx(xs[1] - c.base_wrap_slot_v_tail) == xs[0]
 
 
@@ -473,7 +478,7 @@ def test_wrap_vertical_slits_are_a_single_open_line() -> None:
 
 def test_wrap_inner_corner_above_the_tab_is_rounded(body: Solid) -> None:
     """Le coin rentrant, où le bas de l'arc rejoint le bord du tenon, est arrondi."""
-    radius, small = u.tab_base_radius, c.light_fillet
+    radius, small = u.tab_base_radius, c.fillet_light
     center = inner_fillet_center()
     arcs = [
         e
@@ -745,12 +750,12 @@ def test_top_corners_follow_an_arc_around_the_rivet(body: Solid) -> None:
     # les arcs : ils le quittent là où le cercle coupe la hauteur du panneau
     top = [v for v in face.vertices() if v.Z > 0]
     assert all(hypot(v.X, v.Z) <= radius + TOLERANCE for v in top)
-    # Les congés écartent chaque jonction de l'arc d'au plus 2 `fillet` du coin vif
+    # Les congés écartent chaque jonction de l'arc d'au plus 2 `fillet_large` du coin vif
     reach = sqrt(radius**2 - half**2)
     sides = [v for v in top if pytest.approx(half, abs=TOLERANCE) == v.Z]
-    assert reach - 2 * c.fillet <= max(v.X for v in sides) <= reach + TOLERANCE
+    assert reach - 2 * c.fillet_large <= max(v.X for v in sides) <= reach + TOLERANCE
     uprights = [v for v in top if abs(v.X) == pytest.approx(half, abs=TOLERANCE)]
-    assert reach - 2 * c.fillet <= max(v.Z for v in uprights) <= reach + TOLERANCE
+    assert reach - 2 * c.fillet_large <= max(v.Z for v in uprights) <= reach + TOLERANCE
 
 
 def wedge_area() -> float:
@@ -759,7 +764,7 @@ def wedge_area() -> float:
     tab = c.base_wedge_tab_width * c.base_wedge_tab_depth
     # Les arrondis du bout du corps retirent de la matière ; sur le tenon, ceux du bout en
     # retirent et ceux des épaulements, rentrants, en ajoutent autant
-    return body + tab - 2 * corner_loss(c.fillet)
+    return body + tab - 2 * corner_loss(c.fillet_large)
 
 
 @pytest.fixture(scope="module")
@@ -806,7 +811,7 @@ def test_wedge_corners_are_rounded(wedge: Face) -> None:
     """Le bout du corps a les arrondis des angles, le tenon et ses épaulements de petits."""
     arcs = [e for e in wedge.outer_wire().edges() if e.geom_type == GeomType.CIRCLE]
     radii = sorted(round(e.radius, 3) for e in arcs)
-    assert radii == sorted([c.light_fillet] * 4 + [c.fillet] * 2)
+    assert radii == sorted([c.fillet_light] * 4 + [c.fillet_large] * 2)
 
 
 def test_wedge_is_folded_backward(wedge: Face) -> None:

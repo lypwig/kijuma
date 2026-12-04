@@ -1,8 +1,7 @@
 """
 Lecture de la config : `config.yml`, et un fichier de config donné avec `--config`.
 
-Le fichier a 2 niveaux : `base:` puis `size:` donne la valeur `base_size`. Une valeur dont
-le nom n'a pas de `_` reste au 1er niveau.
+Le fichier a 2 niveaux : `base:` puis `size:` donne la valeur `base_size`.
 """
 
 import re
@@ -67,8 +66,8 @@ def read_options(source: str, filename: str) -> list[Option]:
     """
     Retourne les valeurs du texte de la config, dans l'ordre.
 
-    Une valeur indentée sous une section est nommée `section_nom`, une autre garde son nom.
-    Lève ValueError, avec `filename` et la ligne, si le texte est invalide.
+    Une valeur sous une section est nommée `section_nom`. Lève ValueError, avec `filename`
+    et la ligne, si le texte est invalide ou si une valeur n'est pas sous une section.
     """
     found: list[Option] = []
     section = ""
@@ -80,10 +79,10 @@ def read_options(source: str, filename: str) -> list[Option]:
         if not indent and not text:  # une section : `base:  # Présentoir`
             section = key
             continue
-        if indent and not section:
-            msg = f"{filename}, ligne {number} : {key} est hors d'une section"
+        if not (indent and section):
+            msg = f"{filename}, ligne {number} : {key} doit être sous une section"
             raise ValueError(msg)
-        name = f"{section}_{key}" if indent else key
+        name = f"{section}_{key}"
         try:
             value = to_tuple(yaml.safe_load(text))
         except yaml.YAMLError as error:

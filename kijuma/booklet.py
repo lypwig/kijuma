@@ -123,9 +123,9 @@ def round_corners(sketch: BuildSketch, edges: dict[str, float], slot: int | None
         )
         vertices = ShapeList(v for v in vertices if v not in tabs)
         if tabs:
-            fillet(tabs, c.light_fillet)
+            fillet(tabs, c.fillet_light)
             vertices = ShapeList(sketch.vertices().sort_by_distance(v)[0] for v in vertices)
-    fillet(vertices, c.fillet)
+    fillet(vertices, c.fillet_large)
     fillet(sketch.vertices().sort_by_distance(top_left)[:1], c.booklet_rivet_inset)
 
 

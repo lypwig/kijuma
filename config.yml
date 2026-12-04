@@ -1,21 +1,24 @@
-# Valeurs par défaut du projet, unités en mm sauf si indiqué.
-#
-# Les valeurs sont sur 2 niveaux : `base:` puis `size:` donne la valeur `base_size`. Une
-# valeur par ligne, avec son commentaire. Les listes s'écrivent entre crochets, les textes
-# entre guillemets (les couleurs, en hexa, aussi). Une valeur dont le nom n'a pas de `_`
-# reste au 1er niveau. `kijuma config > kijuma.yml` en donne une copie à modifier.
+# Configuration du projet
+# unités en mm sauf si mention contraire
 
-viewer:  # Viewer 3D
+# Viewer 3D
+
+viewer:
   theme: "dark"  # thème du viewer ("light", "dark" ou "browser")
 
-animated:  # Animation du rendu 3D
+# Animation du rendu 3D
+
+animated:
   dial_duration: 2  # durée de chaque déplacement des cadrans
   step_pause: 0.5  # pause entre deux étapes de l'animation
   final_pause: 2  # pause en position finale, avant le retour des cadrans
   end_pause: 2  # toute dernière pause, à la fin de l'animation
   page_angle: 90  # course des feuillets du livret
   votes: [5, 5, 5, 5, 5]  # participants par mention
-proposal:  # Libellés des propositions
+
+# Libellés des propositions
+
+proposal:
   text_content: ["Pizza", "Burger", "Sushis"]  # propositions
   group_label: "Proposition"  # label du groupe des propositions
   width: 150  # largeur du papier de la proposition
@@ -24,7 +27,9 @@ proposal:  # Libellés des propositions
   floor_distance: 30  # écart entre le présentoir et les libellés posés au sol
   floor_gap: 10  # écart entre deux libellés posés au sol
 
-export:  # Export SVG et PDF
+# Export SVG et PDF
+
+export:
   sheets: ["cardboard", "paper", "pdf"]  # cardboard, paper, pdf
   booklets_amount: 1  # nombre d'exemplaires du livret exportés
   test_pieces_amount: 1  # nombre de platines de test exportées sur la 1ère feuille
@@ -52,39 +57,56 @@ export:  # Export SVG et PDF
   end_line_color: "black"  # couleur de la ligne de fin du rangement
   end_line_dashes: ""  # pointillés de la ligne de fin du rangement, en mm (vide : continu)
 
-cardboard:  # Carton
+# Carton
+
+cardboard:
   thickness: 1  # épaisseur du carton
   label: "Carton"  # label par défaut des éléments en carton
   color: "bbb"  # couleur par défaut du carton, en hexa ("aaa" ou "b3b3b3")
 
-paper:  # Papier
+# Papier
+
+paper:
   weight: 270  # grammage du papier, en g/m²
   label: "Papier"  # label par défaut des éléments en papier
   color: "ffd"  # couleur par défaut du papier
 
-fillet: 2.5  # rayon des arrondis des angles
+# Arrondis
 
-light:  # Petits arrondis
-  fillet: 0.75  # rayon des petits arrondis
+fillet:
+  large: 2.5  # rayon des arrondis des angles
+  light: 0.75  # rayon des petits arrondis
 
-bend:  # Pliage
+# Pliage
+
+bend:
   radius: 0.5  # rayon de courbure intérieur des pliages
 
-line:  # Traits de gravure
+# Traits de gravure
+
+line:
   width: 0.4  # largeur des traits de gravure représentés sur le modèle 3D
 
-text:  # Texte
+# Texte
+
+text:
   font: "futural"  # police Hershey du texte du libellé
 
-engraving:  # Gravure
+# Gravure
+
+engraving:
   label: "Gravure"  # label de toutes les gravures
   color: "555"  # couleur de toutes les gravures
 
-cut:  # Fentes sans épaisseur
+# Fentes sans épaisseur
+
+cut:
   line_label: "Trait de découpe"  # label des fentes sans épaisseur
   line_color: "999"  # couleur des fentes sans épaisseur
 
-rivet:  # Rivet
+# Rivet
+
+rivet:
   label: "Rivet"  # label du rivet
   color: "444"  # couleur du rivet
   diam: 5  # diamètre de la tige du rivet, et des trous qui la reçoivent
@@ -92,11 +114,16 @@ rivet:  # Rivet
   head_thickness: 1  # épaisseur de la tête du rivet
   length: 3.7  # espace entre les 2 têtes du rivet
 
-dials:  # Cadrans : labels et couleurs
+# Labels et couleurs des cadrans
+
+dials:
   group_label: "Cadrans"  # label du groupe contenant les cadrans
   labels: ["Excellent", "Bien", "Passable", "Mauvais", "À rejeter"]  # labels
   colors: ["061", "8c4", "fe1", "f80", "d11"]  # couleurs
-booklet:  # Livret
+
+# Livret
+
+booklet:
   group_label: "Livret"  # label du groupe du livret
   cover_group_label: "Couverture"  # label du groupe de la couverture
   pages_group_label: "Feuillets"  # label du groupe des feuillets du livret
@@ -110,13 +137,19 @@ booklet:  # Livret
   clearance: 0.25  # jeu entre la couverture et les feuillets, de chaque côté
   rivet_inset: 10  # distance du rivet au coin haut gauche
 
-assembly:  # Assemblage
+# Assemblage
+
+assembly:
   label: "Kijuma"  # label de l'assemblage
 
-merit:  # Profil de mérite
+# Profil de mérite
+
+merit:
   profile_label: "Profil de mérite"  # label du groupe du profil de mérite
 
-base:  # Présentoir
+# Présentoir
+
+base:
   group_label: "Présentoir"  # label du groupe du présentoir
   # --- Panneaux ---
   size: 210  # largeur et hauteur du présentoir
@@ -156,7 +189,9 @@ base:  # Présentoir
   wrap_slot_arc_tail: 10  # longueur des prolongements verticaux de la fente
   wrap_slot_arc_angle: 180  # angle de la fente circulaire, centrée en haut
 
-card:  # Jauge
+# Jauge
+
+card:
   group_label: "Jauge"  # label du groupe de la jauge
   tick_length: 1.5  # longueur des petits traits
   digit_size: 3.5  # hauteur des chiffres
@@ -169,7 +204,9 @@ card:  # Jauge
   floor_distance: 30  # écart entre le présentoir et les jauges posées au sol
   floor_gap: 10  # écart entre deux jauges posées au sol
 
-dial:  # Cadran
+# Cadran
+
+dial:
   travel: 160  # course des cadrans en °, centrée vers le haut
   diam: 205  # diamètre extérieur du cadran
   disc_diam: 85  # diamètre du disque central
@@ -181,7 +218,9 @@ dial:  # Cadran
   smiley_size: 5  # taille des smileys gravés sur les onglets
   notch_size: 0.25  # jeu horizontal de l'échancrure du panneau, autour du tenon
 
-test:  # Platines de test
+# Platines de test
+
+test:
   piece_label: "Platine de test"  # label de la platine
   piece_width: 20  # largeur de la platine
   piece_length: 50  # longueur de la platine, pliée sur sa longueur

@@ -25,6 +25,7 @@ def restore_config() -> Generator[None]:
     saved = dict(vars(c))
     yield
     options.OVERRIDES.clear()
+    options.USER_CONFIG = None
     c.__dict__.update(saved)
 
 

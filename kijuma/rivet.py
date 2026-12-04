@@ -16,7 +16,7 @@ def rivet(length: float) -> Part:
             with Locations((0, 0, z)):
                 head = Cylinder(head_diam / 2, head_thickness, align=(*center, align))
             free_face = head.faces().sort_by(Axis.Z)[-1 if align == Align.MIN else 0]
-            fillet(free_face.edges().filter_by(GeomType.CIRCLE), c.light_fillet)
+            fillet(free_face.edges().filter_by(GeomType.CIRCLE), c.fillet_light)
         Cylinder(c.rivet_diam / 2, length, align=(*center, Align.MAX))
 
     return u.painted(builder.part, c.rivet_label, c.rivet_color)

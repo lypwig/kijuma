@@ -78,7 +78,7 @@ def test_label_engraves_the_slits_of_the_wrap() -> None:
         # Le trait vertical est à la moitié de l'écart, et les congés rentrent de `fillet`
         edge = side * c.base_wrap_slot_spacing / 2
         assert (box.max.X if side < 0 else box.min.X) == pytest.approx(
-            edge - side * c.fillet,
+            edge - side * c.fillet_large,
             abs=TOLERANCE,
         )
         assert pytest.approx(0, abs=TOLERANCE) == box.center().Y
