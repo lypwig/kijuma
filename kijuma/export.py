@@ -18,7 +18,7 @@ from build123d.topology.shape_core import Shape
 from . import card as card_module
 from . import config as c
 from . import utils as u
-from .base import back_marks, base_sheet, wrap_slits
+from .base import base_sheet, foot_frame, foot_strokes, is_foot_inner, wrap_slits
 from .booklet import bend_length, flat_cover, flat_face, leaf, spine_width
 from .card import card_digits, card_outline, card_ticks
 from .dial import dial_angle, dial_sheet, engraving_marks
@@ -97,8 +97,11 @@ class Panel(NamedTuple):
     """Tracés d'un panneau de la tôle : le panneau, ses gravures et ses fentes."""
 
     face: Callable[[Face], bool]  # reconnaît la face de la tôle repliée du panneau
-    engravings: Sequence[Wire]  # lignes à graver, dans le repère de la tôle
+    engravings: Sequence[Wire]  # lignes à graver, dans le repère de la tôle ou du `frame`
     slits: Sequence[Wire]  # fentes sans épaisseur, de simples traits de découpe
+    frame: Plane | None = (
+        None  # plan de la face du panneau, s'il n'est pas parallèle à la tôle
+    )
 
 
 def centroid(points: list[tuple[float, float]]) -> tuple[float, float]:
@@ -106,22 +109,36 @@ def centroid(points: list[tuple[float, float]]) -> tuple[float, float]:
     return sum(x for x, _ in points) / len(points), sum(y for _, y in points) / len(points)
 
 
-def panel_fit(sheet_face: Face, flat_face: Face) -> Callable[[Wire], Wire]:
+def panel_fit(
+    sheet_face: Face,
+    flat_face: Face,
+    frame: Plane | None = None,
+) -> Callable[[Wire], Wire]:
     """
     Retourne le placement sur le patron des tracés d'un panneau, donnés dans la tôle.
 
     Le développé d'un panneau est déplacé, et retourné si sa face de référence regarde vers
     l'arrière. On cherche le déplacement qui fait coïncider au mieux ses sommets avec ceux
     du panneau de la tôle repliée, avec et sans retournement.
+
+    Un panneau oblique à la tôle est donné dans le plan `frame` de sa face, de normale
+    celle de la face : le panneau déplié n'est jamais retourné. Sans cela, le retournement
+    serait ambigu, la face étant symétrique.
     """
-    source = [(v.X, v.Y) for v in sheet_face.vertices()]
+    if frame:
+        source = [
+            (p.X, p.Y)
+            for p in (frame.to_local_coords(v.center()) for v in sheet_face.vertices())
+        ]
+    else:
+        source = [(v.X, v.Y) for v in sheet_face.vertices()]
     target = [(v.X, v.Y) for v in flat_face.vertices()]
     mid_target = (
         sum(x for x, _ in target) / len(target),
         sum(y for _, y in target) / len(target),
     )
     best: tuple[float, int, float, tuple[float, float]] | None = None
-    for flip in (1, -1):
+    for flip in (1,) if frame else (1, -1):
         points = [(x, flip * y) for x, y in source]
         mid = (
             sum(x for x, _ in points) / len(points),
@@ -196,7 +213,9 @@ def flat_piece(
             for f in flat.faces()
             if not faces[f].is_bend and panel.face(faces[f].sheet_face)
         )
-        marks.append((panel, panel_fit(faces[flat_face].sheet_face, flat_face)))
+        marks.append(
+            (panel, panel_fit(faces[flat_face].sheet_face, flat_face, panel.frame)),
+        )
     return Piece(
         label,
         outline.moved(shift),
@@ -301,11 +320,7 @@ def flat_pieces(booklets: int | None = None) -> list[Piece]:
             sheet,
             panels=[
                 Panel(lambda f: abs(f.center().Z) < u.TOLERANCE, [], wrap_slits()),
-                Panel(
-                    lambda f: abs(f.center().Z + u.base_back) < u.TOLERANCE,
-                    back_marks(),
-                    [],
-                ),
+                Panel(is_foot_inner, foot_strokes(), [], foot_frame()),
             ],
         ),
     ]

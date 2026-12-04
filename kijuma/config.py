@@ -93,10 +93,10 @@ proposal_group_label = "Proposition"  # label du groupe des propositions
 base_size = 210  # largeur et hauteur du présentoir
 base_top_arc_margin = 25  # écart entre le rayon des cadrans et l'arc du haut du présentoir
 
-# --- Texte gravé au dos du panneau arrière ---
-base_back_text_size = 2  # taille du texte du dos, qui doit tenir dans la largeur du panneau
-base_back_text_height = 15  # hauteur du centre du texte au-dessus du bas du panneau
-base_back_date_format = "%d/%m/%y"  # format de la date de l'export dans le texte
+# --- Texte gravé à l'intérieur du pied ---
+base_foot_text_size = 2  # taille du texte du pied, qui doit tenir dans sa longueur
+base_foot_text_offset = 15  # décalage du texte par rapport à l'axe du pied, où est le trou
+base_foot_date_format = "%d/%m/%y"  # format de la date de l'export dans le texte
 
 # --- Tenons (fixation traversant le carton via une fenêtre) ---
 base_right_strip_width = 20  # largeur de la base du tenon horizontal à droite

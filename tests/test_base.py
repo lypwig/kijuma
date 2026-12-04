@@ -10,14 +10,15 @@ from kijuma import config as c
 from kijuma import utils as u
 from kijuma.base import (
     Strip,
-    back_engraving,
-    back_marks,
-    back_strokes,
-    back_text,
     base,
     fold_angles,
+    foot_engraving,
+    foot_frame,
+    foot_inner_plane,
     foot_notch_center,
     foot_plane,
+    foot_strokes,
+    foot_text,
     strips,
     top_arc_radius,
     wedge_hinge_z,
@@ -576,43 +577,50 @@ def test_strip_head_widens_in_the_window_then_narrows_behind_the_panel(body: Sol
     assert strip_width_at(body, strip, tip) == pytest.approx(window, abs=0.05)
 
 
-def test_back_text_gathers_the_project_values_and_the_date() -> None:
-    """Le texte du dos suit le format : nom, version, date, description, adresse."""
+def test_foot_text_gathers_the_project_values_and_the_date() -> None:
+    """Le texte du pied suit le format : nom, version, date, description, adresse."""
     version = u.project_info().version
     expected = f"Kijuma v{version} (01/12/26) - Kit de jugement majoritaire - "
-    assert back_text(date(2026, 12, 1)) == expected + "codeberg.org/lipwig/kijuma"
+    assert foot_text(date(2026, 12, 1)) == expected + "codeberg.org/lipwig/kijuma"
 
 
-def test_back_engraving_is_on_the_back_of_the_back_panel() -> None:
-    """Le texte est gravé sur le dos du panneau arrière, centré et dans sa largeur."""
-    box = back_engraving().bounding_box()
-    half = c.base_size / 2
-    assert pytest.approx(u.base_back, abs=TOLERANCE) == box.min.Y
-    assert pytest.approx(u.base_back, abs=TOLERANCE) == box.max.Y
-    assert -half < box.min.X
-    assert half > box.max.X
-    assert pytest.approx(0, abs=TOLERANCE) == (box.min.X + box.max.X) / 2
-    # Il est lu depuis l'arrière, à la hauteur voulue au-dessus du bas
-    middle = (box.min.Z + box.max.Z) / 2
-    assert middle == pytest.approx(
-        -half + c.base_back_text_height,
-        abs=c.base_back_text_size,
+def test_foot_engraving_is_on_the_inner_face_of_the_foot() -> None:
+    """Le texte est gravé sur la face intérieure du pied, le long de lui, hors du trou."""
+    plane = foot_inner_plane()
+    engraving = foot_engraving()
+    points = [plane.to_local_coords(v.center()) for v in engraving.vertices()]
+    # Il est dans le plan de la face intérieure, qui regarde le panneau arrière
+    assert all(pytest.approx(0, abs=TOLERANCE) == p.Z for p in points)
+    mid = foot_plane()
+    assert pytest.approx(c.cardboard_thickness / 2, abs=TOLERANCE) == (
+        mid.to_local_coords(plane.origin).Z
     )
-    assert -half < box.min.Z
-
-
-def test_back_text_reads_from_behind_and_marks_are_mirrored() -> None:
-    """Dans la tôle, le texte du dos est retourné : l'axe x de la tôle va vers la gauche."""
-    strokes, marks = back_strokes(), back_marks()
-    assert len(strokes) == len(marks)
-    box, flipped = Compound(strokes).bounding_box(), Compound(marks).bounding_box()
-    assert pytest.approx(box.size.X, abs=TOLERANCE) == flipped.size.X
-    # Le premier trait, à gauche du texte lu, est à droite de la tôle
-    first = strokes[0].bounding_box()
-    assert (
-        pytest.approx(-first.center().X, abs=TOLERANCE)
-        == marks[0].bounding_box().center().X
+    # Il est lu le long du pied, au milieu de sa longueur, et tient dans sa longueur
+    xs = [p.X for p in points]
+    assert pytest.approx(c.base_size / 2, abs=TOLERANCE) == (min(xs) + max(xs)) / 2
+    assert min(xs) > 0
+    assert max(xs) < c.base_size
+    assert max(xs) - min(xs) > 10 * (max(p.Y for p in points) - min(p.Y for p in points))
+    # Il passe à `base_foot_text_offset` de l'axe, hors du trou du rivet, dans la largeur
+    ys = [p.Y for p in points]
+    assert (min(ys) + max(ys)) / 2 == pytest.approx(
+        c.base_foot_text_offset,
+        abs=c.base_foot_text_size,
     )
+    assert min(abs(y) for y in ys) > c.base_foot_hole_diam / 2
+    assert max(abs(y) for y in ys) < c.base_foot_width / 2
+
+
+def test_foot_text_reads_from_the_side_of_the_back_panel() -> None:
+    """Le plan du texte est celui de la face intérieure : sa normale va vers le panneau."""
+    plane = foot_inner_plane()
+    # La face intérieure regarde le centre du pliage, derrière le dos du panneau arrière
+    center = Vector(0, u.base_back + c.bend_radius, c.base_size / 2)
+    assert (center - plane.origin).dot(plane.z_dir) > 0
+    # Dans la tôle, le plan est le même, dans le repère de la tôle
+    frame = foot_frame()
+    assert frame.z_dir.dot(u.to_sheet(plane).z_dir) == pytest.approx(1)
+    assert len(foot_strokes()) == len(foot_engraving().wires())
 
 
 def back_face(body: Solid) -> Face:

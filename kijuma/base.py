@@ -658,9 +658,9 @@ def base() -> Part:
     return u.painted(part, c.cardboard)
 
 
-def back_text(today: date | None = None) -> str:
-    """Retourne le texte du dos : nom, version, date, description et adresse."""
-    day = (today or datetime.now().astimezone().date()).strftime(c.base_back_date_format)
+def foot_text(today: date | None = None) -> str:
+    """Retourne le texte du pied : nom, version, date, description et adresse."""
+    day = (today or datetime.now().astimezone().date()).strftime(c.base_foot_date_format)
     info = u.project_info()
 
     # L'adresse est gravée sans son protocole
@@ -670,29 +670,42 @@ def back_text(today: date | None = None) -> str:
     )
 
 
-def back_strokes() -> list[Wire]:
-    """Retourne les traits du texte du dos, lu de gauche à droite, centrés sur l'origine."""
-    return text_strokes(back_text(), c.base_back_text_size)
-
-
-def back_height() -> float:
-    """Retourne la hauteur du centre du texte du dos, dans le repère de la tôle."""
-    return -c.base_size / 2 + c.base_back_text_height
-
-
-def back_marks() -> list[Wire]:
+def foot_strokes() -> list[Wire]:
     """
-    Retourne le texte du dos dans le repère de la tôle, pour le patron.
+    Retourne les traits du texte du pied, dans le repère de son plan moyen.
 
-    Le dos est lu depuis l'arrière, où l'axe x de la tôle va vers la gauche : le texte est
-    donc retourné, comme la face arrière du panneau arrière dans la tôle.
+    Le texte est lu de gauche à droite le long du pied, depuis son pli, au milieu de sa
+    longueur. Il est décalé de l'axe du pied, où est le trou du rivet.
     """
-    shift = Location((0, back_height(), 0))
-    return [stroke.mirror(Plane.YZ).moved(shift) for stroke in back_strokes()]
+    shift = Location((c.base_size / 2, c.base_foot_text_offset, 0))
+    return [
+        stroke.moved(shift) for stroke in text_strokes(foot_text(), c.base_foot_text_size)
+    ]
 
 
-def back_engraving() -> Compound:
-    """Construit la gravure du texte sur le dos du panneau arrière, lisible de l'arrière."""
-    # Vu de derrière (la normale vers l'arrière, +Y), la droite est vers -X
-    plane = Plane((0, u.base_back, back_height()), x_dir=(-1, 0, 0), z_dir=(0, 1, 0))
-    return u.engrave(back_strokes(), plane)
+def foot_inner_plane() -> Plane:
+    """Retourne le plan de la face intérieure du pied : x le long du pied, z vers le dos."""
+    mid = foot_plane()
+    # La face intérieure est celle qui regarde le panneau arrière : à `z_dir`, côté pli
+    shift = mid.z_dir * (c.cardboard_thickness / 2)
+    return Plane(mid.origin + shift, x_dir=mid.x_dir, z_dir=mid.z_dir)
+
+
+def foot_frame() -> Plane:
+    """Retourne le plan de la face intérieure du pied, dans le repère de la tôle."""
+    return u.to_sheet(foot_inner_plane())
+
+
+def is_foot_inner(face: Face) -> bool:
+    """Reconnaît la face intérieure du pied dans la tôle repliée."""
+    frame = foot_frame()
+    return (
+        face.normal_at().dot(frame.z_dir) > u.FLAT_NORMAL
+        and abs(frame.to_local_coords(face.center()).Z) < u.TOLERANCE
+        and face.area > c.base_foot_width * c.base_size / 2
+    )
+
+
+def foot_engraving() -> Compound:
+    """Construit la gravure du texte sur la face intérieure du pied, lisible de ce côté."""
+    return u.engrave(foot_strokes(), foot_inner_plane())

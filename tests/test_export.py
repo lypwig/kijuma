@@ -13,7 +13,7 @@ from PIL import ImageColor
 from kijuma import card
 from kijuma import config as c
 from kijuma import utils as u
-from kijuma.base import back_marks
+from kijuma.base import foot_strokes
 from kijuma.booklet import bend_length, leaf, spine_width
 from kijuma.dial import dial_angle, dial_sheet, engraving_marks
 from kijuma.export import (
@@ -456,7 +456,7 @@ def test_dial_pattern_has_its_engraving(rank: int) -> None:
 
 def test_engravings_are_single_lines() -> None:
     """Les gravures du carton sont des lignes ouvertes, pas des contours de traits épais."""
-    # Le texte du dos et les chiffres de la platine de test ont des traits fermés
+    # Le texte du pied et les chiffres de la platine de test ont des traits fermés
     exempt = {c.base_group_label, c.test_piece_label}
     for piece in (p for p in flat_pieces() if p.label not in exempt):
         assert not any(wire.is_closed for wire in piece.engravings)
@@ -468,7 +468,7 @@ def test_engravings_have_the_dials_and_the_cover() -> None:
     for label, _ in c.dials:
         assert counts[label] == EYES_AND_MOUTH + 2
     assert counts[c.booklet_cover_group_label] == EYES_AND_MOUTH * len(c.dials)
-    # Le texte du dos est gravé sur le présentoir
+    # Le texte du pied est gravé sur le présentoir
     assert counts[c.base_group_label] > 0
 
 
@@ -518,25 +518,26 @@ def test_main_booklets_option_rejects_a_negative_number(tmp_path: Path) -> None:
         main([str(tmp_path), "--booklets", "-1"])
 
 
-def test_back_text_is_engraved_on_the_back_panel_pattern() -> None:
-    """Le texte du dos est gravé sur le patron du panneau arrière, dans sa longueur."""
+def test_foot_text_is_engraved_on_the_foot_pattern() -> None:
+    """Le texte du pied est gravé sur son patron, le long de lui, tout entier dedans."""
     piece = flat_pieces()[0]
     assert piece.engravings
     box = Compound(piece.engravings).bounding_box()
-    assert box.size.X > box.size.Y
-    # Il est tout entier sur le patron, et mesure autant que le texte
+    # Le pied est plié depuis le haut du patron : il est dans sa longueur, le texte aussi
+    assert box.size.Y > box.size.X
     for wire in piece.engravings:
         for vertex in wire.vertices():
             assert piece.outline.is_inside(vertex.center(), tolerance=1e-3)
-    text = Compound(back_marks()).bounding_box()
-    assert pytest.approx(text.size.X, abs=1e-3) == box.size.X
-    assert pytest.approx(text.size.Y, abs=1e-3) == box.size.Y
-    # Le texte est à la hauteur voulue du bas du panneau arrière, que le pli borde : le
-    # bord du patron du panneau est à la distance voulue d'un pli, à un rayon de pli près
-    # (le pli du cale-pied, plus court, est au-dessus du texte : il ne compte pas)
-    folds = [fold for fold in piece.folds if fold.length > c.base_wedge_width + 1]
-    gap = min(fold.distance_to(Vertex(*box.center())) for fold in folds)
-    assert gap == pytest.approx(c.base_back_text_height, abs=c.bend_radius + 1)
+    text = Compound(foot_strokes()).bounding_box()
+    assert pytest.approx(text.size.X, abs=1e-3) == box.size.Y
+    assert pytest.approx(text.size.Y, abs=1e-3) == box.size.X
+    # Le texte commence à `base_size / 2 - sa moitié` du pli du pied, et à son bord
+    # le plus proche à moins de la demi-largeur du pied : dans sa largeur
+    fold = max(piece.folds, key=lambda f: f.center().Y)
+    near = box.min.Y - fold.center().Y
+    assert near == pytest.approx(c.base_size / 2 - text.size.X / 2, abs=c.bend_radius + 1)
+    sideways = abs(box.center().X - fold.center().X)
+    assert sideways == pytest.approx(c.base_foot_text_offset, abs=c.base_foot_text_size)
 
 
 def test_calibration_piece_is_a_folded_strip_with_a_zigzag_and_digits() -> None:
