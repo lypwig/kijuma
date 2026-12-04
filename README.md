@@ -109,10 +109,13 @@ Les tests [Pytest](https://docs.pytest.org/) permettent de vérifier la non-inte
 
 Par commodité, les tâches Zed suivantes sont fournies dans `.zed/tasks.json` :
 
-- `apply patch` : copie le contenu du presse-papier dans `git.diff` et applique le patch ;
-- `kijuma show` : lance le viewer ;
-- `check` : lance l'analyse statique ;
-- `run tests` : lance Pyest.
+- `show` (alt-s) : lance le viewer ;
+- `export` (alt-e) : exporte les svg et pdf ;
+- `patch` (alt-a) : copie le contenu du presse-papier dans `git.diff` et applique le patch ;
+- `check` (alt-c) : lance l'analyse statique ;
+- `test` (alt-t) : lance Pytest.
+
+Le fichier `.zed/keymap.json` permet d'affecter des raccourcis clavier pour ces tâches, il doit être appliqué manuellement (Options / Keymap / Open Keymap / Edit in JSON).
 
 ## Paternité
 

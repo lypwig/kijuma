@@ -1,0 +1,33 @@
+// Zed keymap : https://zed.dev/docs/key-bindings
+[
+  {
+    "context": "Workspace",
+    "bindings": {
+      "alt-s": ["task::Spawn", { "task_name": "show" }]
+    }
+  },
+  {
+    "context": "Workspace",
+    "bindings": {
+      "alt-e": ["task::Spawn", { "task_name": "export" }]
+    }
+  },
+  {
+    "context": "Workspace",
+    "bindings": {
+      "alt-a": ["task::Spawn", { "task_name": "patch" }]
+    }
+  },
+  {
+    "context": "Workspace",
+    "bindings": {
+      "alt-c": ["task::Spawn", { "task_name": "check" }]
+    }
+  },
+  {
+    "context": "Workspace",
+    "bindings": {
+      "alt-t": ["task::Spawn", { "task_name": "test" }]
+    }
+  }
+]
