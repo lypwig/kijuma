@@ -139,13 +139,12 @@ def test_pages_are_squarish_with_rounded_corners(pages: list[Shape]) -> None:
         box = page.bounding_box()
         assert pytest.approx(c.booklet.general.size, abs=TOLERANCE) == box.size.X
         assert pytest.approx(height, abs=TOLERANCE) == box.size.Z
-        # Le bas gauche est coupé sous l'arc du rivet. Il est déjà coupé, sur la profondeur
-        # des onglets, sauf pour la dernière page : son onglet est en bas, le long de l'arc
-        reach = (
-            c.booklet.general.rivet_inset
-            if slot == len(pages) - 1
-            else c.booklet.tabs.height
-        )
+        # Le bas gauche est coupé sous l'arc du rivet, à `reach` du rivet. Il est déjà
+        # coupé, sur la profondeur des onglets, sauf pour la dernière page : son onglet est
+        # en bas, le long de l'arc
+        reach = c.booklet.general.rivet_inset
+        if slot != len(pages) - 1:
+            reach -= c.booklet.tabs.height
         expected = area - swing_sliver(reach) - foot_corner_area(reach)
         assert volume(page) / box.size.Y == pytest.approx(expected, abs=1), f"page {slot}"
 
