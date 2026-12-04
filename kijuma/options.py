@@ -22,13 +22,15 @@ from pathlib import Path
 
 import yaml
 
-CONFIG = Path(__file__).with_name("config.yml")
+ROOT_CONFIG = Path(__file__).parent.parent / "config.yml"  # à la racine du dépôt
+# Installé, le fichier est dans le paquet (voir `force-include` dans pyproject.toml)
+CONFIG = ROOT_CONFIG if ROOT_CONFIG.exists() else Path(__file__).with_name("config.yml")
 STUB = Path(__file__).with_name("config.pyi")
 OVERRIDES: dict[str, object] = {}  # valeurs données en ligne de commande, par nom
 NUMBER, TEXT, FLAG = "number", "text", "flag"  # les types simples d'une option
 SIMPLE = (NUMBER, TEXT)
 HEADER = re.compile(r"#\s*(={3}|-{3})\s*(.*?)\s*(?:={3}|-{3})\s*$")  # `# === Titre ===`
-ENTRY = re.compile(r"([A-Za-z_]\w*):\s*(.*)$")  # `nom: valeur  # aide`
+ENTRY = re.compile(r"(\s*)([A-Za-z_]\w*):\s*(.*)$")  # `  nom: valeur  # aide`
 FREE = "(liste)"  # fin du commentaire d'une liste de longueur libre
 
 
@@ -133,28 +135,38 @@ def to_tuple(value: object) -> object:
 
 @cache
 def read_options(source: str) -> list[Option]:
-    """Retourne les valeurs du texte de la config, dans l'ordre, avec leur aide."""
+    """
+    Retourne les valeurs du texte de la config, dans l'ordre, avec leur aide.
+
+    Une valeur indentée sous une section est nommée `section_nom`, une autre garde son nom.
+    Le commentaire d'une section est le titre de son groupe, et un titre `# --- X ---` en
+    ouvre un sous-groupe.
+    """
     found: list[Option] = []
-    section = subsection = ""
+    section = title = subsection = ""
     for number, line in enumerate(source.splitlines(), 1):
         if header := HEADER.match(line.strip()):
-            if header.group(1) == "===":
-                section, subsection = header.group(2), ""
-            else:
-                subsection = header.group(2)
+            subsection = header.group(2)
             continue
         if not (entry := ENTRY.match(line)):
             continue
-        name = entry.group(1)
-        text, comment = split_comment(entry.group(2))
+        indent, key = entry.group(1), entry.group(2)
+        text, comment = split_comment(entry.group(3))
+        if not indent and not text:  # une section : `base:  # Présentoir`
+            section, title, subsection = key, comment, ""
+            continue
+        if indent and not section:
+            msg = f"{CONFIG.name}, ligne {number} : {key} est hors d'une section"
+            raise ValueError(msg)
+        name = f"{section}_{key}" if indent else key
+        group = f"{title} — {subsection}" if title and subsection else title or subsection
         try:
             value = to_tuple(yaml.safe_load(text))
         except yaml.YAMLError as error:
             msg = f"{CONFIG.name}, ligne {number} : valeur de {name} invalide ({error})"
             raise ValueError(msg) from None
-        free = comment.endswith(FREE)
-        group = f"{section} — {subsection}" if subsection else section
-        found.append(Option(name, value, spec_of(value, free=free), comment, group))
+        spec = spec_of(value, free=comment.endswith(FREE))
+        found.append(Option(name, value, spec, comment, group if indent else ""))
     return found
 
 

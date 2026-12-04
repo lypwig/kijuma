@@ -39,7 +39,7 @@ def test_help_and_groups_come_from_the_comments() -> None:
     """Le commentaire de chaque valeur est son aide, les titres sont les groupes."""
     by_name = {option.name: option for option in options.options()}
     assert by_name["animated_votes"].help
-    assert by_name["animated_votes"].group.startswith("Rendu 3D")
+    assert by_name["animated_votes"].group == "Animation du rendu 3D"
     assert by_name["animated_votes"].help in argparse.ArgumentParser.format_help(
         _parser(),
     )
@@ -142,17 +142,26 @@ def test_overrides_given_again_replace_the_previous_ones() -> None:
 def test_yaml_entries_have_their_comment_group_and_list_mark() -> None:
     """Une entrée a son aide et son groupe, et un `#` entre guillemets reste dedans."""
     found = read_options(
-        "# === Rendu ===\n# --- Texte ---\n"
-        'texte: "a # b"  # aide du texte\n'
-        "liste: [1, 2]  # nombres (liste)\n"
-        "couple: [1, 2]  # nombres\n",
+        "plat: 1  # au 1er niveau\n"
+        "rendu:  # Rendu\n"
+        "  # --- Texte ---\n"
+        '  texte: "a # b"  # aide du texte\n'
+        "  liste: [1, 2]  # nombres (liste)\n"
+        "  couple: [1, 2]  # nombres\n",
     )
     assert [(o.name, o.default, o.help, o.group) for o in found] == [
-        ("texte", "a # b", "aide du texte", "Rendu — Texte"),
-        ("liste", (1, 2), "nombres (liste)", "Rendu — Texte"),
-        ("couple", (1, 2), "nombres", "Rendu — Texte"),
+        ("plat", 1, "au 1er niveau", ""),
+        ("rendu_texte", "a # b", "aide du texte", "Rendu — Texte"),
+        ("rendu_liste", (1, 2), "nombres (liste)", "Rendu — Texte"),
+        ("rendu_couple", (1, 2), "nombres", "Rendu — Texte"),
     ]
-    assert [o.spec for o in found] == ["text", Many("number"), ("number", "number")]
+    assert [o.spec for o in found[1:]] == ["text", Many("number"), ("number", "number")]
+
+
+def test_yaml_value_outside_a_section_is_refused() -> None:
+    """Une valeur indentée sans section est une erreur, avec sa ligne."""
+    with pytest.raises(ValueError, match="ligne 1"):
+        read_options("  a: 1\n")
 
 
 def test_invalid_yaml_value_is_reported_with_its_line() -> None:

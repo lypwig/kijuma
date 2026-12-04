@@ -7,6 +7,8 @@ import time
 import traceback
 from pathlib import Path
 
+from .options import CONFIG
+
 PACKAGE = Path(__file__).parent
 REFRESH_STEP = 500  # délai entre deux vérifications de `refresh`, en ms
 SETTLE_STEP = 500  # silence attendu après une modification avant de relancer, en ms
@@ -44,9 +46,10 @@ def watch_module(
     module: str,
     refresh: threading.Event | None = None,
     root: Path = PACKAGE,
+    config_files: tuple[Path, ...] = (CONFIG,),
 ) -> None:
     """
-    Exécute le module, puis de nouveau dès qu'un fichier Python ou YAML de `root` change.
+    Exécute le module, puis de nouveau dès qu'un fichier de `root` ou la config change.
 
     Il l'est aussi dès que `refresh` est levé, par exemple quand le navigateur se
     reconnecte : il a alors perdu le modèle.
@@ -63,6 +66,7 @@ def watch_module(
     # enregistrement de plusieurs fichiers ne doit pas lancer le modèle à moitié écrit.
     for changes in watch(
         root,
+        *config_files,
         watch_filter=is_source,
         step=SETTLE_STEP,
         debounce=SETTLE_MAX,
