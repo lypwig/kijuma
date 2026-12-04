@@ -81,11 +81,11 @@ def leg_face(body: Solid, plane: Plane, minimum: float) -> Face:
         and f.normal_at().dot(outward) > FLAT_NORMAL
         # La face extérieure est à une demi-épaisseur du plan moyen, côté extérieur
         and pytest.approx(-c.materials.cardboard.thickness / 2, abs=TOLERANCE)
-        == plane.to_local_coords(f.center()).Z
+        == cast("Vector", plane.to_local_coords(f.center())).Z
         and f.area > minimum
     ]
     assert len(faces) == 1, "face extérieure introuvable"
-    return plane.to_local_coords(faces[0])
+    return cast("Face", plane.to_local_coords(faces[0]))
 
 
 @pytest.fixture(scope="module")
@@ -764,12 +764,14 @@ def test_foot_engraving_is_on_the_inner_face_of_the_foot() -> None:
     """Le texte est gravé sur la face intérieure du pied, le long de lui, hors du trou."""
     plane = foot_inner_plane()
     engraving = foot_engraving()
-    points = [plane.to_local_coords(v.center()) for v in engraving.vertices()]
+    points = [
+        cast("Vector", plane.to_local_coords(v.center())) for v in engraving.vertices()
+    ]
     # Il est dans le plan de la face intérieure, qui regarde le panneau arrière
     assert all(pytest.approx(0, abs=TOLERANCE) == p.Z for p in points)
     mid = foot_plane()
     assert pytest.approx(c.materials.cardboard.thickness / 2, abs=TOLERANCE) == (
-        mid.to_local_coords(plane.origin).Z
+        cast("Vector", mid.to_local_coords(plane.origin)).Z
     )
     # Il est perpendiculaire au pied : plus large que le long du pied, et centré sur son
     # axe, dans sa largeur
@@ -916,7 +918,7 @@ def test_wedge_corners_are_rounded(wedge: Face) -> None:
 def test_wedge_is_folded_backward(wedge: Face) -> None:
     """Le cale-pied part de son pli vers l'arrière : son bout est derrière le dos."""
     plane = wedge_plane()
-    tip = plane.from_local_coords(Vector(wedge.bounding_box().max.X, 0, 0))
+    tip = cast("Vector", plane.from_local_coords(Vector(wedge.bounding_box().max.X, 0, 0)))
     assert u.base_back < tip.Y
     assert (
         pytest.approx(wedge_hinge_z(), abs=c.construction.bend.radius + 1) == plane.origin.Z
@@ -925,8 +927,11 @@ def test_wedge_is_folded_backward(wedge: Face) -> None:
 
 def test_tab_goes_through_the_notch_of_the_foot() -> None:
     """Le milieu du tenon traverse le pied au centre de son encoche."""
-    notch = foot_plane().from_local_coords(Vector(foot_notch_center(), 0, 0))
-    tab = wedge_plane().from_local_coords(Vector(wedge_tab_center(), 0, 0))
+    notch = cast(
+        "Vector",
+        foot_plane().from_local_coords(Vector(foot_notch_center(), 0, 0)),
+    )
+    tab = cast("Vector", wedge_plane().from_local_coords(Vector(wedge_tab_center(), 0, 0)))
     assert (notch - tab).length == pytest.approx(0, abs=TOLERANCE)
 
 
@@ -946,13 +951,23 @@ def test_angles_adjust_to_the_wedge_height(
 def test_tab_crosses_the_foot_only_through_its_notch() -> None:
     """Le corps du cale-pied s'arrête avant le pied, et son tenon le traverse."""
     plane = foot_plane()
-    near = wedge_plane().from_local_coords(Vector(c.merit_profile.wedge.height, 0, 0))
-    tip = wedge_plane().from_local_coords(
-        Vector(c.merit_profile.wedge.height + c.merit_profile.wedge.tab_depth, 0, 0),
+    near = cast(
+        "Vector",
+        wedge_plane().from_local_coords(Vector(c.merit_profile.wedge.height, 0, 0)),
+    )
+    tip = cast(
+        "Vector",
+        wedge_plane().from_local_coords(
+            Vector(c.merit_profile.wedge.height + c.merit_profile.wedge.tab_depth, 0, 0),
+        ),
     )
     # De part et d'autre du pied, l'épaisseur du carton comprise
-    assert c.materials.cardboard.thickness / 2 < plane.to_local_coords(near).Z
-    assert -c.materials.cardboard.thickness / 2 > plane.to_local_coords(tip).Z
+    assert (
+        c.materials.cardboard.thickness / 2 < cast("Vector", plane.to_local_coords(near)).Z
+    )
+    assert (
+        -c.materials.cardboard.thickness / 2 > cast("Vector", plane.to_local_coords(tip)).Z
+    )
     # La largeur du tenon tient dans celle de l'encoche
     assert c.merit_profile.wedge.tab_width <= c.merit_profile.foot.notch_width
     assert c.merit_profile.wedge.tab_depth <= c.merit_profile.foot.notch_height

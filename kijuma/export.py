@@ -6,7 +6,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import replace
 from math import atan2, cos, degrees, hypot, pi, sin
 from pathlib import Path
-from typing import NamedTuple
+from typing import NamedTuple, cast
 from xml.etree import ElementTree as ET
 
 from build123d import *
@@ -145,7 +145,10 @@ def panel_fit(
     if frame:
         source = [
             (p.X, p.Y)
-            for p in (frame.to_local_coords(v.center()) for v in sheet_face.vertices())
+            for p in (
+                cast("Vector", frame.to_local_coords(v.center()))
+                for v in sheet_face.vertices()
+            )
         ]
     else:
         source = [(v.X, v.Y) for v in sheet_face.vertices()]

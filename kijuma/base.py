@@ -853,7 +853,7 @@ def is_foot_inner(face: Face) -> bool:
     frame = foot_frame()
     return (
         face.normal_at().dot(frame.z_dir) > u.FLAT_NORMAL
-        and abs(frame.to_local_coords(face.center()).Z) < u.TOLERANCE
+        and abs(cast("Vector", frame.to_local_coords(face.center())).Z) < u.TOLERANCE
         and face.area > c.merit_profile.foot.width * c.merit_profile.display_stand.size / 2
     )
 
