@@ -54,17 +54,17 @@ def corner_loss(radius: float) -> float:
 
 def foot_area() -> float:
     """Retourne l'aire attendue de la face extérieure du pied : un rectangle, percé."""
-    hole = pi * (c.merit_profile_foot_hole_diam / 2) ** 2
+    hole = pi * (c.merit_profile.foot.hole_diam / 2) ** 2
     notch = (
-        c.merit_profile_foot_notch_width * c.merit_profile_foot_notch_height
+        c.merit_profile.foot.notch_width * c.merit_profile.foot.notch_height
         - 4
         * corner_loss(
-            c.construction_fillet_light,
+            c.construction.fillet.light,
         )
     )
-    ends = 2 * corner_loss(c.construction_fillet_large)
+    ends = 2 * corner_loss(c.construction.fillet.large)
     return (
-        c.merit_profile_foot_width * c.merit_profile_display_stand_size
+        c.merit_profile.foot.width * c.merit_profile.display_stand.size
         - hole
         - notch
         - ends
@@ -80,7 +80,7 @@ def leg_face(body: Solid, plane: Plane, minimum: float) -> Face:
         if f.geom_type == GeomType.PLANE
         and f.normal_at().dot(outward) > FLAT_NORMAL
         # La face extérieure est à une demi-épaisseur du plan moyen, côté extérieur
-        and pytest.approx(-c.materials_cardboard_thickness / 2, abs=TOLERANCE)
+        and pytest.approx(-c.materials.cardboard.thickness / 2, abs=TOLERANCE)
         == plane.to_local_coords(f.center()).Z
         and f.area > minimum
     ]
@@ -100,15 +100,15 @@ def test_foot_is_folded_from_the_top_edge(foot: Face) -> None:
     # Le pli finit au-dessus du bord haut, derrière le dos
     assert (
         pytest.approx(
-            c.merit_profile_display_stand_size / 2,
-            abs=c.construction_bend_radius + c.materials_cardboard_thickness,
+            c.merit_profile.display_stand.size / 2,
+            abs=c.construction.bend.radius + c.materials.cardboard.thickness,
         )
         == origin.Z
     )
     assert (
         pytest.approx(
-            u.base_back + c.construction_bend_radius,
-            abs=c.construction_bend_radius + 1,
+            u.base_back + c.construction.bend.radius,
+            abs=c.construction.bend.radius + 1,
         )
         == origin.Y
     )
@@ -136,19 +136,19 @@ def test_foot_folds_are_apart_by_the_strip(body: Solid) -> None:
         for f in body.faces()
         if f.geom_type == GeomType.PLANE
         and f.normal_at().dot(-strip.z_dir) > FLAT_NORMAL
-        and pytest.approx(-c.materials_cardboard_thickness / 2, abs=TOLERANCE)
+        and pytest.approx(-c.materials.cardboard.thickness / 2, abs=TOLERANCE)
         == cast("Vector", strip.to_local_coords(f.center())).Z
     ]
     assert len(faces) == 1, "bande introuvable"
     box = cast("Face", strip.to_local_coords(faces[0])).bounding_box()
-    assert pytest.approx(c.merit_profile_foot_strip, abs=TOLERANCE) == box.size.X
-    assert pytest.approx(c.merit_profile_foot_width, abs=TOLERANCE) == box.size.Y
+    assert pytest.approx(c.merit_profile.foot.strip, abs=TOLERANCE) == box.size.X
+    assert pytest.approx(c.merit_profile.foot.width, abs=TOLERANCE) == box.size.Y
 
 
 def test_foot_is_as_long_as_the_display_is_high(foot: Face) -> None:
     """Le pied mesure la hauteur du présentoir, de la fin de son pli à son bout."""
     assert (
-        pytest.approx(c.merit_profile_display_stand_size, abs=TOLERANCE)
+        pytest.approx(c.merit_profile.display_stand.size, abs=TOLERANCE)
         == foot.bounding_box().size.X
     )
 
@@ -156,7 +156,7 @@ def test_foot_is_as_long_as_the_display_is_high(foot: Face) -> None:
 def test_foot_is_centered_on_the_rivet(foot: Face) -> None:
     """Le pied a la largeur voulue, centrée sur l'axe vertical du rivet."""
     box = foot.bounding_box()
-    assert pytest.approx(c.merit_profile_foot_width, abs=TOLERANCE) == box.size.Y
+    assert pytest.approx(c.merit_profile.foot.width, abs=TOLERANCE) == box.size.Y
     assert pytest.approx(0, abs=TOLERANCE) == box.center().Y
 
 
@@ -166,15 +166,15 @@ def test_foot_has_a_hole_at_the_rivet(foot: Face) -> None:
         e
         for e in foot.edges()
         if e.geom_type == GeomType.CIRCLE
-        and pytest.approx(c.merit_profile_foot_hole_diam / 2, abs=TOLERANCE) == e.radius
+        and pytest.approx(c.merit_profile.foot.hole_diam / 2, abs=TOLERANCE) == e.radius
     ]
     assert len(holes) == 1
     assert holes[0].radius == pytest.approx(
-        c.merit_profile_foot_hole_diam / 2,
+        c.merit_profile.foot.hole_diam / 2,
         abs=TOLERANCE,
     )
     assert (
-        pytest.approx(c.merit_profile_display_stand_size / 2, abs=TOLERANCE)
+        pytest.approx(c.merit_profile.display_stand.size / 2, abs=TOLERANCE)
         == holes[0].arc_center.X
     )
     assert pytest.approx(0, abs=TOLERANCE) == holes[0].arc_center.Y
@@ -185,13 +185,13 @@ def test_foot_has_a_horizontal_notch_near_its_end(foot: Face) -> None:
     notches = [w for w in foot.inner_wires() if len(w.edges()) == 8]  # noqa: PLR2004
     assert len(notches) == 1
     box = notches[0].bounding_box()
-    assert pytest.approx(c.merit_profile_foot_notch_width, abs=TOLERANCE) == box.size.Y
-    assert pytest.approx(c.merit_profile_foot_notch_height, abs=TOLERANCE) == box.size.X
+    assert pytest.approx(c.merit_profile.foot.notch_width, abs=TOLERANCE) == box.size.Y
+    assert pytest.approx(c.merit_profile.foot.notch_height, abs=TOLERANCE) == box.size.X
     assert pytest.approx(0, abs=TOLERANCE) == box.center().Y
-    # Elle est à `merit_profile_foot_notch_inset` du bout du pied
+    # Elle est à `merit_profile.foot.notch_inset` du bout du pied
     assert (
         pytest.approx(
-            c.merit_profile_display_stand_size - c.merit_profile_foot_notch_inset,
+            c.merit_profile.display_stand.size - c.merit_profile.foot.notch_inset,
             abs=TOLERANCE,
         )
         == box.max.X
@@ -199,7 +199,7 @@ def test_foot_has_a_horizontal_notch_near_its_end(foot: Face) -> None:
     arcs = [e for e in notches[0].edges() if e.geom_type == GeomType.CIRCLE]
     assert len(arcs) == 4  # noqa: PLR2004
     for arc in arcs:
-        assert pytest.approx(c.construction_fillet_light, abs=TOLERANCE) == arc.radius
+        assert pytest.approx(c.construction.fillet.light, abs=TOLERANCE) == arc.radius
 
 
 def test_foot_end_corners_are_rounded(foot: Face) -> None:
@@ -208,12 +208,12 @@ def test_foot_end_corners_are_rounded(foot: Face) -> None:
         e
         for e in foot.outer_wire().edges()
         if e.geom_type == GeomType.CIRCLE
-        and c.merit_profile_display_stand_size - 2 * c.construction_fillet_large
+        and c.merit_profile.display_stand.size - 2 * c.construction.fillet.large
         < e.center().X
     ]
     assert len(arcs) == 2  # noqa: PLR2004
     for arc in arcs:
-        assert pytest.approx(c.construction_fillet_large, abs=TOLERANCE) == arc.radius
+        assert pytest.approx(c.construction.fillet.large, abs=TOLERANCE) == arc.radius
     assert pytest.approx(foot_area(), abs=0.1) == foot.area
 
 
@@ -234,8 +234,8 @@ def test_front_panel_is_the_wrap(body: Solid) -> None:
     assert len(wraps) == 1, "face extérieure du rabat introuvable"
     box = wraps[0].bounding_box()
     half, disc = (
-        c.merit_profile_display_stand_size / 2,
-        c.merit_profile_dials_disc_diameter / 2,
+        c.merit_profile.display_stand.size / 2,
+        c.merit_profile.dials.disc_diameter / 2,
     )
     # Le rabat part du bord droit et va vers la gauche, jusqu'au bord gauche du présentoir,
     # comme le panneau arrière : sous le tenon, il n'a pas de dépouille
@@ -253,12 +253,12 @@ def test_front_panel_is_folded_at_the_bottom(body: Solid) -> None:
         f
         for f in body.faces()
         if f.geom_type == GeomType.CYLINDER
-        and -c.merit_profile_display_stand_size / 2 > f.center().Z
+        and -c.merit_profile.display_stand.size / 2 > f.center().Z
     ]
     # Deux plis, sur toute la largeur du panneau arrière
     assert len(bottom) >= 2  # noqa: PLR2004
     widths = [f.bounding_box().size.X for f in bottom]
-    assert max(widths) == pytest.approx(c.merit_profile_display_stand_size, abs=TOLERANCE)
+    assert max(widths) == pytest.approx(c.merit_profile.display_stand.size, abs=TOLERANCE)
 
 
 def test_wrap_has_disc_and_rivet_hole(body: Solid) -> None:
@@ -272,20 +272,20 @@ def test_wrap_has_disc_and_rivet_hole(body: Solid) -> None:
     holes = [
         e
         for e in circles
-        if c.construction_rivets_diam / 2 == pytest.approx(e.radius)
+        if c.construction.rivets.diam / 2 == pytest.approx(e.radius)
         and hypot(e.arc_center.X, e.arc_center.Z) < TOLERANCE
     ]
     assert len(holes) == 1
     assert pytest.approx(0, abs=TOLERANCE) == holes[0].arc_center.X
     assert pytest.approx(0, abs=TOLERANCE) == holes[0].arc_center.Z
     assert any(
-        pytest.approx(c.merit_profile_dials_disc_diameter / 2) == e.radius for e in circles
+        pytest.approx(c.merit_profile.dials.disc_diameter / 2) == e.radius for e in circles
     )
 
 
 def corner_fillet_centers() -> list[tuple[float, float]]:
     """Retourne les centres des arrondis du coin haut droit du rabat et du haut de l'arc."""
-    half = c.merit_profile_display_stand_size / 2
+    half = c.merit_profile.display_stand.size / 2
     along = u.polar_point(1, u.travel_margin)
 
     # Le coin haut droit : le centre est à `r` du bord de la découpe et du bord droit,
@@ -293,7 +293,7 @@ def corner_fillet_centers() -> list[tuple[float, float]]:
     first, second = (-along[0], -along[1]), (0, -1)
     bisector = first[0] + second[0], first[1] + second[1]
     angle = acos(first[0] * second[0] + first[1] * second[1]) / 2
-    reach = c.construction_fillet_large / sin(angle) / hypot(*bisector)
+    reach = c.construction.fillet.large / sin(angle) / hypot(*bisector)
     corner = half + reach * bisector[0], u.cut_height(half) + reach * bisector[1]
 
     # Le haut de l'arc : le bord de la découpe, qui part du rivet, rejoint le cercle à angle
@@ -301,12 +301,12 @@ def corner_fillet_centers() -> list[tuple[float, float]]:
     # long du bord et en dessous de lui forment un triangle rectangle.
     radius = u.tab_base_radius
     near = sqrt(
-        (radius - c.construction_fillet_large) ** 2 - c.construction_fillet_large**2,
+        (radius - c.construction.fillet.large) ** 2 - c.construction.fillet.large**2,
     )
     angle = radians(u.travel_margin)
     arc = (
-        -near * cos(angle) - c.construction_fillet_large * sin(angle),
-        near * sin(angle) - c.construction_fillet_large * cos(angle),
+        -near * cos(angle) - c.construction.fillet.large * sin(angle),
+        near * sin(angle) - c.construction.fillet.large * cos(angle),
     )
     return [corner, arc]
 
@@ -314,15 +314,15 @@ def corner_fillet_centers() -> list[tuple[float, float]]:
 def strip_arcs(body: Solid) -> list[Edge]:
     """Retourne les mini arrondis du bord de l'échancrure du tenon de droite."""
     (strip,) = strips()
-    reach = u.notch_half(strip.width) + c.construction_fillet_light * 2
+    reach = u.notch_half(strip.width) + c.construction.fillet.light * 2
     return [
         e
         for e in body.edges()
         if e.geom_type == GeomType.CIRCLE
         and pytest.approx(wrap_outer_y(), abs=TOLERANCE) == e.center().Y
-        and pytest.approx(c.construction_fillet_light, abs=TOLERANCE) == e.radius
+        and pytest.approx(c.construction.fillet.light, abs=TOLERANCE) == e.radius
         and hypot(e.arc_center.X - strip.center[0], e.arc_center.Z - strip.center[1])
-        < reach + abs(strip.depth) + c.construction_fillet_light
+        < reach + abs(strip.depth) + c.construction.fillet.light
     ]
 
 
@@ -341,10 +341,10 @@ def wrap_arcs(body: Solid) -> list[Edge]:
         and pytest.approx(wrap_outer_y(), abs=TOLERANCE) == e.center().Y
         and any(
             pytest.approx(r, abs=TOLERANCE) == e.radius
-            for r in (c.construction_fillet_large, c.construction_fillet_light)
+            for r in (c.construction.fillet.large, c.construction.fillet.light)
         )
         # Le trou du rivet, au centre, peut avoir le même rayon que les angles
-        and hypot(e.arc_center.X, e.arc_center.Z) > c.construction_rivets_diam
+        and hypot(e.arc_center.X, e.arc_center.Z) > c.construction.rivets.diam
         and e not in notch
     ]
 
@@ -355,7 +355,7 @@ def inner_fillet_center() -> tuple[float, float]:
     length = hypot(x1 - x2, y1 - y2)
     ux, uy = (x1 - x2) / length, (y1 - y2) / length  # le long de la droite, vers le rivet
     nx, ny = wrap_tab_out()
-    small, radius = c.construction_fillet_light, u.tab_base_radius
+    small, radius = c.construction.fillet.light, u.tab_base_radius
     # Le centre est à `small` de la droite, côté vide, et à `rayon + small` du rivet
     qx, qy = x1 + small * nx, y1 + small * ny
     dot = qx * ux + qy * uy
@@ -369,9 +369,9 @@ def test_wrap_has_five_rounded_corners(body: Solid) -> None:
     # Le coin rentrant est au bas de l'arc, au-dessus du tenon : son arrondi touche le
     # cercle en dehors, et le bord qui prolonge la charnière, côté vide
     inner = inner_fillet_center()
-    # Les coins rentrants du disque : à `construction_fillet_light` au-dessus des bords de
+    # Les coins rentrants du disque : à `construction.fillet.light` au-dessus des bords de
     # la découpe
-    small = c.construction_fillet_light
+    small = c.construction.fillet.light
     gap = degrees(asin(small / (u.disc_radius + small)))
     disc = [
         u.polar_point(u.disc_radius + small, angle)
@@ -425,7 +425,7 @@ def test_wrap_left_edge_follows_the_dial_engraving_circle(body: Solid) -> None:
     assert len(edges) == 1
     far = max(hypot(p.X, p.Z) for p in (edges[0].position_at(0), edges[0].position_at(1)))
     assert far == pytest.approx(
-        sqrt((radius - c.construction_fillet_large) ** 2 - c.construction_fillet_large**2),
+        sqrt((radius - c.construction.fillet.large) ** 2 - c.construction.fillet.large**2),
         abs=TOLERANCE,
     )
 
@@ -437,11 +437,11 @@ def test_wrap_circular_slit_is_a_line_with_vertical_tails(body: Solid) -> None:
     arcs = [e for e in slit.edges() if e.geom_type == GeomType.CIRCLE]
     tails = [e for e in slit.edges() if e.geom_type == GeomType.LINE]
     assert len(arcs) == 1
-    assert arcs[0].radius == pytest.approx(c.merit_profile_dipstick_slots_diameter / 2)
+    assert arcs[0].radius == pytest.approx(c.merit_profile.dipstick_slots.diameter / 2)
     assert len(tails) == 2  # noqa: PLR2004 - un par bout
 
     # Chaque queue part d'un bout de l'arc, à la verticale, vers le bas
-    ring = c.merit_profile_dipstick_slots_diameter / 2
+    ring = c.merit_profile.dipstick_slots.diameter / 2
     ends = 0, 180  # l'arc est un demi-cercle, centré vers le haut
     expected = sorted((ring * cos(radians(a)), ring * sin(radians(a))) for a in ends)
     for tail, target in zip(
@@ -450,7 +450,7 @@ def test_wrap_circular_slit_is_a_line_with_vertical_tails(body: Solid) -> None:
         strict=True,
     ):
         top, bottom = sorted((tail.start_point(), tail.end_point()), key=lambda p: -p.Y)
-        assert tail.length == pytest.approx(c.merit_profile_dipstick_slots_tail)
+        assert tail.length == pytest.approx(c.merit_profile.dipstick_slots.tail)
         assert pytest.approx(top.X, abs=TOLERANCE) == bottom.X
         assert pytest.approx(target, abs=TOLERANCE) == (top.X, top.Y)
 
@@ -467,20 +467,20 @@ def test_wrap_circular_slit_is_a_line_with_vertical_tails(body: Solid) -> None:
 
 def test_wrap_vertical_slits_are_as_high_as_the_proposal_sheet() -> None:
     """Chaque fente verticale a la hauteur du libellé, arrondis compris."""
-    middle = -c.merit_profile_display_stand_size / 2 + c.merit_profile_proposal_slots_height
+    middle = -c.merit_profile.display_stand.size / 2 + c.merit_profile.proposal_slots.height
     for slit in wrap_slits():
         box = slit.bounding_box()
         assert (
-            pytest.approx(c.accessories_proposal_sheets_height, abs=TOLERANCE) == box.size.Y
+            pytest.approx(c.accessories.proposal_sheets.height, abs=TOLERANCE) == box.size.Y
         )
         assert pytest.approx(middle, abs=TOLERANCE) == (box.min.Y + box.max.Y) / 2
         # Le trait vertical est sur l'axe, et les queues vont vers le centre
         outer = max(abs(box.min.X), abs(box.max.X))
         assert (
-            pytest.approx(c.merit_profile_proposal_slots_spacing / 2, abs=TOLERANCE)
+            pytest.approx(c.merit_profile.proposal_slots.spacing / 2, abs=TOLERANCE)
             == outer
         )
-        tail = c.construction_fillet_large + c.merit_profile_proposal_slots_tail
+        tail = c.construction.fillet.large + c.merit_profile.proposal_slots.tail
         assert pytest.approx(tail, abs=TOLERANCE) == box.size.X
 
 
@@ -490,15 +490,15 @@ def test_wrap_vertical_slits_end_with_a_fillet_and_a_horizontal_tail() -> None:
         arcs = [e for e in slit.edges() if e.geom_type == GeomType.CIRCLE]
         lines = [e for e in slit.edges() if e.geom_type == GeomType.LINE]
         assert len(arcs) == 2  # noqa: PLR2004 - un par bout
-        assert all(a.radius == pytest.approx(c.construction_fillet_large) for a in arcs)
+        assert all(a.radius == pytest.approx(c.construction.fillet.large) for a in arcs)
         assert all(
-            a.arc_center.X * side < c.merit_profile_proposal_slots_spacing / 2 for a in arcs
+            a.arc_center.X * side < c.merit_profile.proposal_slots.spacing / 2 for a in arcs
         )
 
         tails = [
             e
             for e in lines
-            if e.length == pytest.approx(c.merit_profile_proposal_slots_tail)
+            if e.length == pytest.approx(c.merit_profile.proposal_slots.tail)
         ]
         assert len(tails) == 2  # noqa: PLR2004
         for tail in tails:
@@ -507,12 +507,12 @@ def test_wrap_vertical_slits_end_with_a_fillet_and_a_horizontal_tail() -> None:
             assert pytest.approx(tail.end_point().Y) == tail.start_point().Y
             assert (
                 pytest.approx(
-                    c.merit_profile_proposal_slots_spacing / 2
-                    - c.construction_fillet_large,
+                    c.merit_profile.proposal_slots.spacing / 2
+                    - c.construction.fillet.large,
                 )
                 == xs[1]
             )
-            assert pytest.approx(xs[1] - c.merit_profile_proposal_slots_tail) == xs[0]
+            assert pytest.approx(xs[1] - c.merit_profile.proposal_slots.tail) == xs[0]
 
 
 def test_wrap_lines_lie_on_both_faces_of_the_wrap(body: Solid) -> None:
@@ -522,11 +522,11 @@ def test_wrap_lines_lie_on_both_faces_of_the_wrap(body: Solid) -> None:
     for wire in lines.wires():
         assert all(v.distance_to(body) < TOLERANCE for v in wire.vertices())
     # Ce sont des traits de découpe, à leur style
-    assert lines.label == c.assembly_cut_label
+    assert lines.label == c.assembly.cut.label
     assert lines.color is not None
-    assert tuple(lines.color) == tuple(u.rgb(c.assembly_cut_color))
+    assert tuple(lines.color) == tuple(u.rgb(c.assembly.cut.color))
     ys = {round(v.Y, 3) for v in lines.vertices()}
-    assert ys == {0, round(c.materials_cardboard_thickness, 3)}
+    assert ys == {0, round(c.materials.cardboard.thickness, 3)}
 
 
 def test_wrap_vertical_slits_are_a_single_open_line() -> None:
@@ -538,7 +538,7 @@ def test_wrap_vertical_slits_are_a_single_open_line() -> None:
 
 def test_wrap_inner_corner_above_the_tab_is_rounded(body: Solid) -> None:
     """Le coin rentrant, où le bas de l'arc rejoint le bord du tenon, est arrondi."""
-    radius, small = u.tab_base_radius, c.construction_fillet_light
+    radius, small = u.tab_base_radius, c.construction.fillet.light
     center = inner_fillet_center()
     arcs = [
         e
@@ -569,18 +569,18 @@ def test_tab_hinge_extends_the_last_dial_engraving_line(body: Solid) -> None:
         and hypot(e.center().X - (x1 + x2) / 2, e.center().Z - (z1 + z2) / 2) < TOLERANCE
     ]
     assert edges, "charnière du tenon introuvable"
-    assert edges[0].length == pytest.approx(c.merit_profile_strip_left_width, abs=TOLERANCE)
+    assert edges[0].length == pytest.approx(c.merit_profile.strip.left_width, abs=TOLERANCE)
     direction = edges[0].position_at(1) - edges[0].position_at(0)
     angle = abs(degrees(atan2(direction.Z, direction.X))) % 180
     # Le trait de gravure du dernier cadran, au repos, est à la fin de la zone des onglets
     assert angle == pytest.approx(
-        (tab_start(len(c.merit_profile_dials_labels)) - u.travel_margin) % 180,
+        (tab_start(len(c.merit_profile.dials.labels)) - u.travel_margin) % 180,
         abs=0.01,
     )
     # La charnière est en retrait du trait, qui passe par le rivet, du pli et de l'épaisseur
     gap = abs(x1 * z2 - x2 * z1) / hypot(x2 - x1, z2 - z1)
     assert gap == pytest.approx(
-        c.construction_bend_radius + c.materials_cardboard_thickness,
+        c.construction.bend.radius + c.materials.cardboard.thickness,
         abs=TOLERANCE,
     )
 
@@ -590,17 +590,17 @@ def test_tab_starts_where_the_last_dial_ends() -> None:
     near, far = wrap_tab_edge()
     assert hypot(*near) == pytest.approx(u.dial_radius, abs=TOLERANCE)
     assert hypot(*far) == pytest.approx(
-        u.dial_radius + c.merit_profile_strip_left_width,
+        u.dial_radius + c.merit_profile.strip.left_width,
         abs=TOLERANCE,
     )
     # Les 2 bouts sont sur le même rayon, et le tenon tient dans le côté gauche
     assert atan2(near[1], near[0]) == pytest.approx(atan2(far[1], far[0]), abs=1e-6)
-    assert far[0] > -c.merit_profile_display_stand_size / 2
+    assert far[0] > -c.merit_profile.display_stand.size / 2
 
 
 def test_wrap_edge_goes_down_vertically_from_the_tab_to_the_bottom(body: Solid) -> None:
     """Sous le tenon, le bord du rabat est celui du panneau arrière, jusqu'au pli du bas."""
-    x = -c.merit_profile_display_stand_size / 2
+    x = -c.merit_profile.display_stand.size / 2
     verticals = [
         e
         for e in body.edges()
@@ -609,7 +609,7 @@ def test_wrap_edge_goes_down_vertically_from_the_tab_to_the_bottom(body: Solid) 
         and abs(e.position_at(0).X - x) < TOLERANCE
         and abs(e.position_at(1).X - x) < TOLERANCE
         and min(e.position_at(0).Z, e.position_at(1).Z)
-        == pytest.approx(-c.merit_profile_display_stand_size / 2)
+        == pytest.approx(-c.merit_profile.display_stand.size / 2)
     ]
     assert verticals, "bord vertical du rabat introuvable jusqu'au bas du présentoir"
 
@@ -618,7 +618,7 @@ def test_base_has_a_single_strip() -> None:
     """Le tenon de droite épouse la fin de course des cadrans : l'autre est radial."""
     (strip,) = strips()
     assert strip.angle == pytest.approx(u.travel_margin)
-    assert strip.width == c.merit_profile_strip_right_width
+    assert strip.width == c.merit_profile.strip.right_width
     # Son bord libre est sous le bord de la découpe en V, à `drop` perpendiculairement, à la
     # distance du rivet voulue le long de ce bord
     x, z = strip.center
@@ -631,11 +631,11 @@ def test_base_has_a_single_strip() -> None:
 def test_wrap_tab_follows_the_cut_and_reaches_the_back_panel(body: Solid) -> None:
     """Le tenon gauche longe le bord radial du rabat et traverse le panneau arrière."""
     (x1, z1), (x2, z2) = wrap_tab_hinge()
-    assert hypot(x2 - x1, z2 - z1) == pytest.approx(c.merit_profile_strip_left_width)
+    assert hypot(x2 - x1, z2 - z1) == pytest.approx(c.merit_profile.strip.left_width)
     middle = Vector((x1 + x2) / 2, 0, (z1 + z2) / 2)
     # Faces planes parallèles au bord radial (normale dans le plan XZ) qui bordent la
     # charnière, côté vide
-    angle = radians(tab_start(len(c.merit_profile_dials_labels)) - u.travel_margin)
+    angle = radians(tab_start(len(c.merit_profile.dials.labels)) - u.travel_margin)
     walls = [
         f
         for f in body.faces()
@@ -644,12 +644,12 @@ def test_wrap_tab_follows_the_cut_and_reaches_the_back_panel(body: Solid) -> Non
         and abs(abs(f.normal_at().X) - abs(sin(angle))) < TOLERANCE
         and abs(abs(f.normal_at().Z) - abs(cos(angle))) < TOLERANCE
         and hypot(f.center().X - middle.X, f.center().Z - middle.Z)
-        < c.merit_profile_strip_left_width
+        < c.merit_profile.strip.left_width
     ]
     assert walls, "mur du tenon introuvable"
     # Le mur va du rabat jusqu'au bout du bec, qui dépasse derrière le panneau arrière, à
     # un jeu symbolique près. Il est dans le plan du bord du rabat, de part et d'autre.
-    tip = u.base_back + c.merit_profile_strip_overhang - u.min_gap
+    tip = u.base_back + c.merit_profile.strip.overhang - u.min_gap
     assert max(f.bounding_box().max.Y for f in walls) == pytest.approx(tip, abs=TOLERANCE)
     assert min(f.bounding_box().min.Y for f in walls) == pytest.approx(0, abs=TOLERANCE)
 
@@ -657,14 +657,14 @@ def test_wrap_tab_follows_the_cut_and_reaches_the_back_panel(body: Solid) -> Non
 def strip_width_at(body: Solid, strip: Strip, depth: float) -> float:
     """Retourne la largeur du bec du tenon de droite à la profondeur `depth` (y)."""
     angle = radians(strip.angle)
-    reach = c.construction_bend_radius + c.materials_cardboard_thickness / 2
+    reach = c.construction.bend.radius + c.materials.cardboard.thickness / 2
     center = (
         strip.center[0] - sin(angle) * reach,
         strip.center[1] + cos(angle) * reach,
     )
     # Une tranche fine du présentoir, autour du tenon : sa largeur est celle du bec
     slab = Pos(center[0], depth, center[1]) * Box(
-        2 * c.merit_profile_strip_right_width,
+        2 * c.merit_profile.strip.right_width,
         0.002,
         40,
     )
@@ -672,7 +672,7 @@ def strip_width_at(body: Solid, strip: Strip, depth: float) -> float:
         v
         for solid in (body & slab).solids()
         for v in solid.vertices()
-        if hypot(v.X - center[0], v.Z - center[1]) < c.merit_profile_strip_right_width
+        if hypot(v.X - center[0], v.Z - center[1]) < c.merit_profile.strip.right_width
     ]
     along = [(v.X - center[0]) * cos(angle) + (v.Z - center[1]) * sin(angle) for v in near]
     return max(along) - min(along)
@@ -681,20 +681,20 @@ def strip_width_at(body: Solid, strip: Strip, depth: float) -> float:
 def test_strip_head_widens_in_the_window_then_narrows_behind_the_panel(body: Solid) -> None:
     """Le bec s'élargit en traversant la fenêtre, puis rétrécit derrière le panneau."""
     (strip,) = strips()
-    window = strip.width - 2 * c.merit_profile_strip_stop
-    barb, panel = c.merit_profile_strip_barb, u.back_front
+    window = strip.width - 2 * c.merit_profile.strip.stop
+    barb, panel = c.merit_profile.strip.barb, u.back_front
     # Contre la face avant du panneau arrière, il a la largeur de la fenêtre
     assert strip_width_at(body, strip, panel + 0.01) == pytest.approx(window, abs=0.05)
     # Il s'élargit, à mesure qu'il avance, de `barb` sur l'épaisseur du panneau
-    middle = strip_width_at(body, strip, panel + c.materials_cardboard_thickness / 2)
+    middle = strip_width_at(body, strip, panel + c.materials.cardboard.thickness / 2)
     assert middle == pytest.approx(window + barb / 2, abs=0.05)
     # Il est le plus large sur la face arrière
     rear = u.base_back - 0.01
     assert strip_width_at(body, strip, rear) == pytest.approx(window + barb, abs=0.05)
     # Derrière, il rétrécit de nouveau, jusqu'à la largeur de la fenêtre au bout
-    behind = u.base_back + c.merit_profile_strip_overhang / 2
+    behind = u.base_back + c.merit_profile.strip.overhang / 2
     assert strip_width_at(body, strip, behind) == pytest.approx(window + barb / 2, abs=0.05)
-    tip = u.base_back + c.merit_profile_strip_overhang - 0.01
+    tip = u.base_back + c.merit_profile.strip.overhang - 0.01
     assert strip_width_at(body, strip, tip) == pytest.approx(window, abs=0.05)
 
 
@@ -711,10 +711,10 @@ def test_foot_text_follows_the_template(monkeypatch: pytest.MonkeyPatch) -> None
     """Le gabarit de config donne le texte : variables entre accolades, espaces tolérés."""
     info = u.project_info()
     template = "{{title}} / {{ name }} / {{homepage}} / {{title}}"
-    monkeypatch.setattr(c, "merit_profile_foot_text_template", template)
+    monkeypatch.setattr(c.merit_profile.foot_text, "template", template)
     assert foot_text() == f"Kijuma / {info.name} / {info.homepage} / Kijuma"
     # Sans variable, le texte est celui du gabarit
-    monkeypatch.setattr(c, "merit_profile_foot_text_template", "Rien à remplacer")
+    monkeypatch.setattr(c.merit_profile.foot_text, "template", "Rien à remplacer")
     assert foot_text() == "Rien à remplacer"
 
 
@@ -722,40 +722,40 @@ def test_foot_text_can_have_several_lines(monkeypatch: pytest.MonkeyPatch) -> No
     """Un retour à la ligne du gabarit grave 2 lignes, hors du trou du rivet."""
     one = Compound(foot_strokes()).bounding_box()
     monkeypatch.setattr(
-        c,
-        "merit_profile_foot_text_template",
+        c.merit_profile.foot_text,
+        "template",
         "{{title}} v{{version}}\n{{url}}",
     )
     box = Compound(foot_strokes()).bounding_box()
     # Les lignes se suivent le long du pied : 2 lignes sont moins hautes que 3
-    assert box.size.X + c.merit_profile_foot_text_spacing / 2 < one.size.X
+    assert box.size.X + c.merit_profile.foot_text.spacing / 2 < one.size.X
     # Elles restent centrées sur l'axe du pied, hors du trou du rivet, dans le pied
     assert pytest.approx(0, abs=TOLERANCE) == box.center().Y
     assert (
-        c.merit_profile_display_stand_size / 2 + c.merit_profile_foot_hole_diam / 2
+        c.merit_profile.display_stand.size / 2 + c.merit_profile.foot.hole_diam / 2
         < box.min.X
     )
-    assert c.merit_profile_foot_width / 2 > box.max.Y
+    assert c.merit_profile.foot.width / 2 > box.max.Y
 
 
 def test_foot_text_must_fit_the_foot(monkeypatch: pytest.MonkeyPatch) -> None:
     """Un texte trop large, ou qui passe sur le trou du rivet, est refusé."""
     monkeypatch.setattr(
-        c,
-        "merit_profile_foot_text_template",
+        c.merit_profile.foot_text,
+        "template",
         "x" * 60,
     )  # plus large que le pied
     with pytest.raises(ValueError, match="trop large"):
         foot_strokes()
     monkeypatch.undo()
-    monkeypatch.setattr(c, "merit_profile_foot_text_offset", 0)  # sur le trou
+    monkeypatch.setattr(c.merit_profile.foot_text, "offset", 0)  # sur le trou
     with pytest.raises(ValueError, match="trou"):
         foot_strokes()
 
 
 def test_foot_text_refuses_an_unknown_variable(monkeypatch: pytest.MonkeyPatch) -> None:
     """Une variable inconnue du gabarit est une erreur, qui nomme la variable."""
-    monkeypatch.setattr(c, "merit_profile_foot_text_template", "{{title}} - {{auteur}}")
+    monkeypatch.setattr(c.merit_profile.foot_text, "template", "{{title}} - {{auteur}}")
     with pytest.raises(ValueError, match="auteur"):
         foot_text()
 
@@ -768,7 +768,7 @@ def test_foot_engraving_is_on_the_inner_face_of_the_foot() -> None:
     # Il est dans le plan de la face intérieure, qui regarde le panneau arrière
     assert all(pytest.approx(0, abs=TOLERANCE) == p.Z for p in points)
     mid = foot_plane()
-    assert pytest.approx(c.materials_cardboard_thickness / 2, abs=TOLERANCE) == (
+    assert pytest.approx(c.materials.cardboard.thickness / 2, abs=TOLERANCE) == (
         mid.to_local_coords(plane.origin).Z
     )
     # Il est perpendiculaire au pied : plus large que le long du pied, et centré sur son
@@ -776,16 +776,16 @@ def test_foot_engraving_is_on_the_inner_face_of_the_foot() -> None:
     xs, ys = [p.X for p in points], [p.Y for p in points]
     assert max(ys) - min(ys) > max(xs) - min(xs)
     assert pytest.approx(0, abs=TOLERANCE) == (min(ys) + max(ys)) / 2
-    assert max(ys) < c.merit_profile_foot_width / 2
-    # Il est à `merit_profile_foot_text_offset` du milieu du pied, vers son bout, hors du
+    assert max(ys) < c.merit_profile.foot.width / 2
+    # Il est à `merit_profile.foot_text.offset` du milieu du pied, vers son bout, hors du
     # trou
-    middle = c.merit_profile_display_stand_size / 2
+    middle = c.merit_profile.display_stand.size / 2
     assert (min(xs) + max(xs)) / 2 == pytest.approx(
-        middle + c.merit_profile_foot_text_offset,
-        abs=c.merit_profile_foot_text_size,
+        middle + c.merit_profile.foot_text.offset,
+        abs=c.merit_profile.foot_text.size,
     )
-    assert min(xs) > middle + c.merit_profile_foot_hole_diam / 2
-    assert max(xs) < c.merit_profile_display_stand_size
+    assert min(xs) > middle + c.merit_profile.foot.hole_diam / 2
+    assert max(xs) < c.merit_profile.display_stand.size
 
 
 def test_foot_text_reads_from_the_side_of_the_back_panel() -> None:
@@ -794,8 +794,8 @@ def test_foot_text_reads_from_the_side_of_the_back_panel() -> None:
     # La face intérieure regarde le centre du pliage, derrière le dos du panneau arrière
     center = Vector(
         0,
-        u.base_back + c.construction_bend_radius,
-        c.merit_profile_display_stand_size / 2,
+        u.base_back + c.construction.bend.radius,
+        c.merit_profile.display_stand.size / 2,
     )
     assert (center - plane.origin).dot(plane.z_dir) > 0
     # Dans la tôle, le plan est le même, dans le repère de la tôle
@@ -818,16 +818,16 @@ def back_face(body: Solid) -> Face:
 
 def test_top_corners_follow_an_arc_around_the_rivet(body: Solid) -> None:
     """Les coins hauts du panneau arrière suivent un arc centré sur le rivet."""
-    radius, half = top_arc_radius(), c.merit_profile_display_stand_size / 2
+    radius, half = top_arc_radius(), c.merit_profile.display_stand.size / 2
     assert radius == pytest.approx(
-        u.dial_radius + c.merit_profile_display_stand_top_arc_margin,
+        u.dial_radius + c.merit_profile.display_stand.top_arc_margin,
     )
     face = back_face(body)
     arcs = [
         e
         for e in face.edges()
         if e.geom_type == GeomType.CIRCLE
-        and e.radius > c.merit_profile_display_stand_size / 2
+        and e.radius > c.merit_profile.display_stand.size / 2
     ]
     assert len(arcs) == 2  # noqa: PLR2004 - un par coin haut
     for arc in arcs:
@@ -837,18 +837,18 @@ def test_top_corners_follow_an_arc_around_the_rivet(body: Solid) -> None:
     # les arcs : ils le quittent là où le cercle coupe la hauteur du panneau
     top = [v for v in face.vertices() if v.Z > 0]
     assert all(hypot(v.X, v.Z) <= radius + TOLERANCE for v in top)
-    # Les congés écartent chaque jonction de l'arc d'au plus 2 `construction_fillet_large`
+    # Les congés écartent chaque jonction de l'arc d'au plus 2 `construction.fillet.large`
     # du coin vif
     reach = sqrt(radius**2 - half**2)
     sides = [v for v in top if pytest.approx(half, abs=TOLERANCE) == v.Z]
     assert (
-        reach - 2 * c.construction_fillet_large
+        reach - 2 * c.construction.fillet.large
         <= max(v.X for v in sides)
         <= reach + TOLERANCE
     )
     uprights = [v for v in top if abs(v.X) == pytest.approx(half, abs=TOLERANCE)]
     assert (
-        reach - 2 * c.construction_fillet_large
+        reach - 2 * c.construction.fillet.large
         <= max(v.Z for v in uprights)
         <= reach + TOLERANCE
     )
@@ -856,11 +856,11 @@ def test_top_corners_follow_an_arc_around_the_rivet(body: Solid) -> None:
 
 def wedge_area() -> float:
     """Retourne l'aire attendue de la face du cale-pied : le corps, plus le tenon."""
-    body = c.merit_profile_wedge_width * c.merit_profile_wedge_height
-    tab = c.merit_profile_wedge_tab_width * c.merit_profile_wedge_tab_depth
+    body = c.merit_profile.wedge.width * c.merit_profile.wedge.height
+    tab = c.merit_profile.wedge.tab_width * c.merit_profile.wedge.tab_depth
     # Les arrondis du bout du corps retirent de la matière ; sur le tenon, ceux du bout en
     # retirent et ceux des épaulements, rentrants, en ajoutent autant
-    return body + tab - 2 * corner_loss(c.construction_fillet_large)
+    return body + tab - 2 * corner_loss(c.construction.fillet.large)
 
 
 @pytest.fixture(scope="module")
@@ -875,30 +875,30 @@ def test_back_has_a_wedge_cut_in_a_u_at_the_bottom(body: Solid) -> None:
         w.bounding_box()
         for w in back_face(body).inner_wires()
         if abs(w.bounding_box().center().X) < TOLERANCE
-        and -c.merit_profile_display_stand_size / 4 > w.bounding_box().min.Z
+        and -c.merit_profile.display_stand.size / 4 > w.bounding_box().min.Z
     ]
     assert len(holes) == 1
     box = holes[0]
-    assert pytest.approx(c.merit_profile_wedge_width, abs=TOLERANCE) == box.size.X
+    assert pytest.approx(c.merit_profile.wedge.width, abs=TOLERANCE) == box.size.X
     assert pytest.approx(0, abs=TOLERANCE) == box.center().X
-    # Le pli est au bas de la découpe, à `merit_profile_wedge_inset` du bas du panneau
+    # Le pli est au bas de la découpe, à `merit_profile.wedge.inset` du bas du panneau
     assert pytest.approx(wedge_hinge_z(), abs=TOLERANCE) == box.min.Z
     assert wedge_hinge_z() == pytest.approx(
-        -c.merit_profile_display_stand_size / 2 + c.merit_profile_wedge_inset,
+        -c.merit_profile.display_stand.size / 2 + c.merit_profile.wedge.inset,
     )
 
 
 def test_wedge_is_a_wide_body_with_a_narrow_tab(wedge: Face) -> None:
     """Le cale-pied est large sur sa hauteur, puis un tenon plus étroit le prolonge."""
     box = wedge.bounding_box()
-    body, depth = c.merit_profile_wedge_height, c.merit_profile_wedge_tab_depth
+    body, depth = c.merit_profile.wedge.height, c.merit_profile.wedge.tab_depth
     assert pytest.approx(body + depth, abs=TOLERANCE) == box.max.X
-    assert pytest.approx(c.merit_profile_wedge_width, abs=TOLERANCE) == box.size.Y
+    assert pytest.approx(c.merit_profile.wedge.width, abs=TOLERANCE) == box.size.Y
     assert pytest.approx(0, abs=TOLERANCE) == box.center().Y
     tab = [v for v in wedge.vertices() if body + TOLERANCE < v.X]
     assert tab
-    assert max(abs(v.Y) for v in tab) <= c.merit_profile_wedge_tab_width / 2 + TOLERANCE
-    assert pytest.approx(c.merit_profile_wedge_tab_width / 2, abs=TOLERANCE) == max(
+    assert max(abs(v.Y) for v in tab) <= c.merit_profile.wedge.tab_width / 2 + TOLERANCE
+    assert pytest.approx(c.merit_profile.wedge.tab_width / 2, abs=TOLERANCE) == max(
         abs(v.Y) for v in tab
     )
     assert pytest.approx(wedge_area(), abs=0.1) == wedge.area
@@ -909,7 +909,7 @@ def test_wedge_corners_are_rounded(wedge: Face) -> None:
     arcs = [e for e in wedge.outer_wire().edges() if e.geom_type == GeomType.CIRCLE]
     radii = sorted(round(e.radius, 3) for e in arcs)
     assert radii == sorted(
-        [c.construction_fillet_light] * 4 + [c.construction_fillet_large] * 2,
+        [c.construction.fillet.light] * 4 + [c.construction.fillet.large] * 2,
     )
 
 
@@ -919,7 +919,7 @@ def test_wedge_is_folded_backward(wedge: Face) -> None:
     tip = plane.from_local_coords(Vector(wedge.bounding_box().max.X, 0, 0))
     assert u.base_back < tip.Y
     assert (
-        pytest.approx(wedge_hinge_z(), abs=c.construction_bend_radius + 1) == plane.origin.Z
+        pytest.approx(wedge_hinge_z(), abs=c.construction.bend.radius + 1) == plane.origin.Z
     )
 
 
@@ -936,7 +936,7 @@ def test_angles_adjust_to_the_wedge_height(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Les angles du pied et du cale-pied suivent la hauteur du cale-pied."""
-    monkeypatch.setattr(c, "merit_profile_wedge_height", height)
+    monkeypatch.setattr(c.merit_profile.wedge, "height", height)
     bend, wedge_angle = fold_angles()
     assert 0 < wedge_angle < pi
     assert pi / 2 < 2 * bend < pi  # le pied pend derrière le dos
@@ -946,13 +946,13 @@ def test_angles_adjust_to_the_wedge_height(
 def test_tab_crosses_the_foot_only_through_its_notch() -> None:
     """Le corps du cale-pied s'arrête avant le pied, et son tenon le traverse."""
     plane = foot_plane()
-    near = wedge_plane().from_local_coords(Vector(c.merit_profile_wedge_height, 0, 0))
+    near = wedge_plane().from_local_coords(Vector(c.merit_profile.wedge.height, 0, 0))
     tip = wedge_plane().from_local_coords(
-        Vector(c.merit_profile_wedge_height + c.merit_profile_wedge_tab_depth, 0, 0),
+        Vector(c.merit_profile.wedge.height + c.merit_profile.wedge.tab_depth, 0, 0),
     )
     # De part et d'autre du pied, l'épaisseur du carton comprise
-    assert c.materials_cardboard_thickness / 2 < plane.to_local_coords(near).Z
-    assert -c.materials_cardboard_thickness / 2 > plane.to_local_coords(tip).Z
+    assert c.materials.cardboard.thickness / 2 < plane.to_local_coords(near).Z
+    assert -c.materials.cardboard.thickness / 2 > plane.to_local_coords(tip).Z
     # La largeur du tenon tient dans celle de l'encoche
-    assert c.merit_profile_wedge_tab_width <= c.merit_profile_foot_notch_width
-    assert c.merit_profile_wedge_tab_depth <= c.merit_profile_foot_notch_height
+    assert c.merit_profile.wedge.tab_width <= c.merit_profile.foot.notch_width
+    assert c.merit_profile.wedge.tab_depth <= c.merit_profile.foot.notch_height

@@ -14,56 +14,56 @@ from PIL import ImageColor
 
 from . import config as c
 
-if len(c.merit_profile_dials_labels) != len(c.merit_profile_dials_colors):
+if len(c.merit_profile.dials.labels) != len(c.merit_profile.dials.colors):
     msg = (
-        f"merit_profile_dials_labels ({len(c.merit_profile_dials_labels)}) et "
-        f"merit_profile_dials_colors ({len(c.merit_profile_dials_colors)}) "
+        f"merit_profile_dials_labels ({len(c.merit_profile.dials.labels)}) et "
+        f"merit_profile_dials_colors ({len(c.merit_profile.dials.colors)}) "
         "doivent avoir la même taille"
     )
     raise ValueError(msg)
 
 TOLERANCE = 0.1  # distance maximale pour retrouver un sommet par sa position
-FLAT_REACH = 0.75 * c.materials_cardboard_thickness  # écart maximal à la face de référence
+FLAT_REACH = 0.75 * c.materials.cardboard.thickness  # écart maximal à la face de référence
 FLAT_NORMAL = 0.99  # composante minimale de la normale d'une face parallèle à un plan
 PAPER_DENSITY = 800  # masse volumique du papier, en kg/m³
-PAPER_THICKNESS = c.materials_paper_grammage / PAPER_DENSITY  # épaisseur du papier, en mm
+PAPER_THICKNESS = c.materials.paper.grammage / PAPER_DENSITY  # épaisseur du papier, en mm
 
 dial_thickness = PAPER_THICKNESS  # épaisseur d'un cadran, qui est en papier
-disc_radius = c.merit_profile_dials_disc_diameter / 2  # rayon du disque central
-dial_radius = c.merit_profile_dials_diameter / 2  # rayon extérieur du cadran
+disc_radius = c.merit_profile.dials.disc_diameter / 2  # rayon du disque central
+dial_radius = c.merit_profile.dials.diameter / 2  # rayon extérieur du cadran
 tab_base_radius = (
-    dial_radius - c.merit_profile_dials_tab_height
+    dial_radius - c.merit_profile.dials.tab_height
 )  # rayon de la base des onglets
 tab_step_angle = degrees(
-    c.merit_profile_dials_tab_step / dial_radius,
+    c.merit_profile.dials.tab_step / dial_radius,
 )  # pas des onglets, en °
 
 # Distance du tenon de droite au rivet, le long du bord de la découpe : centrée entre le
 # disque central et le cadran
 base_right_strip_pos = (
-    c.merit_profile_dials_disc_diameter + c.merit_profile_dials_diameter
+    c.merit_profile.dials.disc_diameter + c.merit_profile.dials.diameter
 ) / 4
 
 # Distance du bas du présentoir à l'axe des cadrans, l'épaisseur du pli comprise
 base_half_width = (
-    c.merit_profile_display_stand_size / 2
-    + c.materials_cardboard_thickness
-    + c.construction_bend_radius
+    c.merit_profile.display_stand.size / 2
+    + c.materials.cardboard.thickness
+    + c.construction.bend.radius
 )
 # Bord droit du présentoir, à droite de l'axe des cadrans
-base_right = c.merit_profile_display_stand_size / 2
+base_right = c.merit_profile.display_stand.size / 2
 # Dos du présentoir : la face arrière du panneau arrière, les deux panneaux étant écartés
 # des cadrans (un carton chacun), et le panneau avant étant à y = 0
 base_back = (
-    len(c.merit_profile_dials_labels) * dial_thickness + 2 * c.materials_cardboard_thickness
+    len(c.merit_profile.dials.labels) * dial_thickness + 2 * c.materials.cardboard.thickness
 )
 # Face avant du panneau arrière, où viennent en butée les tenons
-back_front = base_back - c.materials_cardboard_thickness
+back_front = base_back - c.materials.cardboard.thickness
 
 # La course des cadrans est centrée vers le haut : elle laisse la même marge, à gauche et à
 # droite, sur les 180° du demi-cercle
 travel_margin = (
-    180 - c.merit_profile_dials_travel
+    180 - c.merit_profile.dials.travel
 ) / 2  # marge de chaque côté de la course, en °
 rest_angle = 180 - travel_margin  # angle du 0 de la jauge et de repos des cadrans, en °
 cut_slope = tan(radians(travel_margin))  # pente des bords de la découpe en V du présentoir
@@ -87,7 +87,7 @@ min_gap = 0.001
 # des cadrans longe en fin de course : le pli du tenon, de l'épaisseur du carton et du rayon
 # de pliage, reste sous ce bord
 base_right_strip_drop = (
-    c.materials_cardboard_thickness + c.construction_bend_radius + min_gap
+    c.materials.cardboard.thickness + c.construction.bend.radius + min_gap
 )
 
 # Distance de la face avant du panneau avant (le rabat) à celle de la jauge, où la tête du
@@ -97,7 +97,7 @@ rivet_seat = PAPER_THICKNESS
 
 def notch_half(strip_width: float) -> float:
     """Retourne la demi-largeur de l'entaille qui reçoit un tenon de cette largeur."""
-    return strip_width / 2 + c.merit_profile_dials_notch_size
+    return strip_width / 2 + c.merit_profile.dials.notch_size
 
 
 def polar_point(radius: float, angle: float) -> tuple[float, float]:
@@ -150,7 +150,7 @@ def sketch_on(sheet: BuildSheet, mid: Plane, sketch: Shape, mode: Mode = Mode.AD
     def rank(face: Face) -> tuple[int, float]:
         offset = abs(face.normal_at().dot(mid.origin - face.center()))
         return round(
-            abs(offset - c.materials_cardboard_thickness / 2) / min_gap,
+            abs(offset - c.materials.cardboard.thickness / 2) / min_gap,
         ), face.distance_to(
             center,
         )
@@ -179,8 +179,8 @@ def engrave(lines: Itr[Wire], plane: Plane) -> Compound:
     """
     return painted(
         Compound([line.moved(Location(plane)) for line in lines]),
-        c.assembly_engraving_label,
-        c.assembly_engraving_color,
+        c.assembly.engraving.label,
+        c.assembly.engraving.color,
     )
 
 
@@ -213,7 +213,7 @@ def paper_sheet(outline: Face) -> Part:
         with BuildSketch(Plane.XZ.offset(PAPER_THICKNESS)):
             insert(outline)
         extrude(amount=-PAPER_THICKNESS)
-    return painted(builder.part, c.materials_paper_label, c.materials_paper_color)
+    return painted(builder.part, c.materials.paper.label, c.materials.paper.color)
 
 
 class ProjectInfo(NamedTuple):

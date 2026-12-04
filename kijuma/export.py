@@ -94,14 +94,14 @@ def flat_placement(flat: Shape, faces: FaceMap[UnfoldedFace]) -> Location:
         f
         for f in flat.faces()
         if any(
-            abs(w.length - pi * c.construction_rivets_diam) < TOLERANCE
+            abs(w.length - pi * c.construction.rivets.diam) < TOLERANCE
             for w in f.inner_wires()
         )
     )
     hole_wire = next(
         w
         for w in flat_face.inner_wires()
-        if abs(w.length - pi * c.construction_rivets_diam) < TOLERANCE
+        if abs(w.length - pi * c.construction.rivets.diam) < TOLERANCE
     )
     hole = hole_wire.edges()[0].arc_center
     sketch = faces[flat_face].sheet_face.center()
@@ -262,7 +262,7 @@ def cover_piece() -> Piece:
     ]
     shift = Location((-box.min.X, -box.min.Y, 0))
     return Piece(
-        c.booklet_cover_group_label,
+        c.booklet.cover.group_label,
         outline.moved(shift),
         [wire.moved(shift) for wire in (outline.outer_wire(), *outline.inner_wires())],
         [fold.moved(shift) for fold in folds],
@@ -272,8 +272,8 @@ def cover_piece() -> Piece:
 
 def zigzag(x: float, length: float) -> Wire:
     """Retourne le zigzag, centré sur la verticale `x`, sur la longueur de la platine."""
-    margin, step = c.accessories_test_board_margin, c.accessories_test_board_zigzag_step
-    amplitude = c.accessories_test_board_zigzag_amplitude
+    margin, step = c.accessories.test_board.margin, c.accessories.test_board.zigzag_step
+    amplitude = c.accessories.test_board.zigzag_amplitude
     count = round((length - 2 * margin) / step)
     points = [
         (x + amplitude * (-1) ** i, margin + i * (length - 2 * margin) / count)
@@ -284,7 +284,7 @@ def zigzag(x: float, length: float) -> Wire:
 
 def calibration_digits(x: float, length: float) -> list[Wire]:
     """Retourne les chiffres de 0 à 9, de bas en haut, centrés sur la verticale `x`."""
-    size, margin = c.accessories_dipsticks_digit_size, c.accessories_test_board_margin
+    size, margin = c.accessories.dipsticks.digit_size, c.accessories.test_board.margin
     pitch = (length - 2 * margin - size) / 9
     return [
         stroke.moved(Location((x, margin + size / 2 + digit * pitch, 0)))
@@ -300,13 +300,13 @@ def calibration_piece() -> Piece:
     Un rectangle aux coins arrondis, plié sur sa longueur, au milieu. Une moitié porte un
     zigzag gravé, l'autre les chiffres de 0 à 9, de la taille de ceux de la jauge.
     """
-    length, width = c.accessories_test_board_width, c.accessories_test_board_height
+    length, width = c.accessories.test_board.width, c.accessories.test_board.height
     rect = Face.make_rect(width, length).moved(Location((width / 2, length / 2, 0)))
-    outline = rect.fillet_2d(c.construction_fillet_large, rect.vertices())
+    outline = rect.fillet_2d(c.construction.fillet.large, rect.vertices())
     fold = Edge.make_line((width / 2, 0, 0), (width / 2, length, 0))
     engravings = [zigzag(width / 4, length), *calibration_digits(3 * width / 4, length)]
     return Piece(
-        c.accessories_test_board_group_label,
+        c.accessories.test_board.group_label,
         outline,
         [outline.outer_wire()],
         [fold],
@@ -322,8 +322,8 @@ def copies(piece: Piece, amount: int) -> list[Piece]:
 
 
 def calibration_pieces(amount: int | None = None) -> list[Piece]:
-    """Retourne `amount` platines de test, sinon `export_pieces_amount_test_pieces`."""
-    amount = c.export_pieces_amount_test_pieces if amount is None else amount
+    """Retourne `amount` platines de test, sinon `export.pieces_amount.test_pieces`."""
+    amount = c.export.pieces_amount.test_pieces if amount is None else amount
     return copies(calibration_piece(), amount) if amount else []
 
 
@@ -332,14 +332,14 @@ def flat_pieces(booklets: int | None = None) -> list[Piece]:
     Retourne les patrons du présentoir et des couvertures du livret, en carton.
 
     Il y a une couverture par exemplaire du livret : `booklets`, sinon
-    `export_pieces_amount_booklets`.
+    `export.pieces_amount.booklets`.
     """
-    amount = c.export_pieces_amount_booklets if booklets is None else booklets
-    logger.info("Construction de %s", c.merit_profile_display_stand_group_label)
+    amount = c.export.pieces_amount.booklets if booklets is None else booklets
+    logger.info("Construction de %s", c.merit_profile.display_stand.group_label)
     _, sheet = base_sheet()
     pieces = [
         flat_piece(
-            c.merit_profile_display_stand_group_label,
+            c.merit_profile.display_stand.group_label,
             sheet,
             panels=[
                 Panel(lambda f: abs(f.center().Z) < u.TOLERANCE, [], wrap_cuts()),
@@ -347,7 +347,7 @@ def flat_pieces(booklets: int | None = None) -> list[Piece]:
             ],
         ),
     ]
-    logger.info("Construction de %s", c.booklet_cover_group_label)
+    logger.info("Construction de %s", c.booklet.cover.group_label)
     return [*pieces, *(copies(cover_piece(), amount) if amount else [])]
 
 
@@ -474,7 +474,7 @@ def paper_piece(outline: Face, label: str, engravings: list[Wire] | None = None)
 def dial_pieces() -> list[Piece]:
     """Retourne les patrons des cadrans, avec leur gravure."""
     pieces = []
-    for i, label in enumerate(c.merit_profile_dials_labels):
+    for i, label in enumerate(c.merit_profile.dials.labels):
         logger.info("Construction de %s", label)
         _, sheet = dial_sheet(dial_angle(i))
         pieces.append(flat_piece(label, sheet, engraving_marks(i)))
@@ -490,17 +490,17 @@ def paper_pieces(
     Retourne les patrons des cadrans, libellés, jauges et pages du livret.
 
     Il y a un libellé par proposition : sans `proposals`, ceux de
-    `viewer_ballot_propositions`. Sans `cards`, il n'y a qu'une jauge, avec
+    `viewer.ballot.propositions`. Sans `cards`, il n'y a qu'une jauge, avec
     `PARTICIPANTS_AMOUNT` participants. Il y a les pages de `booklets` exemplaires du
-    livret, ou de `export_pieces_amount_booklets`.
+    livret, ou de `export.pieces_amount.booklets`.
     """
-    amount = c.export_pieces_amount_booklets if booklets is None else booklets
+    amount = c.export.pieces_amount.booklets if booklets is None else booklets
     texts = proposals or proposal_texts()
     pieces = dial_pieces()
     pieces += [
         paper_piece(
             label_outline(),
-            f"{c.accessories_proposal_sheets_group_label} {text}",
+            f"{c.accessories.proposal_sheets.group_label} {text}",
             label_engraving(text),
         )
         for text in texts
@@ -511,16 +511,16 @@ def paper_pieces(
             engravings = card_ticks() + card_digits()
             piece = paper_piece(
                 card_outline(),
-                f"{c.accessories_dipsticks_group_label} {count}",
+                f"{c.accessories.dipsticks.group_label} {count}",
                 engravings,
             )
             pieces.append(piece)
 
     # Les pages du livret, une par cadran, sont découpées avec leur trou de rivet
-    for i, label in enumerate(c.merit_profile_dials_labels):
+    for i, label in enumerate(c.merit_profile.dials.labels):
         if amount:
             page = flat_face(leaf(0, u.PAPER_THICKNESS, slot=i))
-            name = f"{c.booklet_pages_group_label} {label}"
+            name = f"{c.booklet.pages.group_label} {label}"
             piece = paper_piece(page, name, smiley_wires(i))
             pieces.extend(copies(piece, amount))
     return pieces
@@ -568,7 +568,7 @@ def export_cardboard(
     Range les patrons du présentoir et du livret sur du carton, et les écrit.
 
     Les platines de test sont sur la première feuille seulement. Les SVG sont en miroir
-    si `export_cardboard_sheet_mirror`.
+    si `export.cardboard_sheet.mirror`.
     """
     size = size or sheet_size("cardboard")
     sheets = nest(
@@ -576,7 +576,7 @@ def export_cardboard(
         sheet=size,
         first_sheet=calibration_pieces(test_pieces),
     )
-    written = write_sheets(sheets, path, size, mirror=c.export_cardboard_sheet_mirror)
+    written = write_sheets(sheets, path, size, mirror=c.export.cardboard_sheet.mirror)
     for placements in sheets:
         used = used_length(placements)
         area = sum(p.piece.outline.area for p in placements)
@@ -617,21 +617,21 @@ def check_config() -> set[str]:
     exported = {
         sheet
         for sheet, chosen in (
-            ("cardboard", c.export_cardboard_sheet_export),
-            ("paper", c.export_paper_sheet_export),
-            ("pdf", c.export_pdf_export),
+            ("cardboard", c.export.cardboard_sheet.enable),
+            ("paper", c.export.paper_sheet.enable),
+            ("pdf", c.export.pdf.enable),
         )
         if chosen
     }
     if not exported & {"cardboard", "paper"}:
         msg = (
-            "il faut exporter au moins le carton (export_cardboard_sheet_export) "
-            "ou le papier (export_paper_sheet_export)"
+            "il faut exporter au moins le carton (export.cardboard_sheet.enable) "
+            "ou le papier (export.paper_sheet.enable)"
         )
         raise ValueError(msg)
-    for name in ("export_pieces_amount_booklets", "export_pieces_amount_test_pieces"):
-        if getattr(c, name) < 0:
-            msg = f"{name} ne peut pas être négatif"
+    for name, amount in vars(c.export.pieces_amount).items():
+        if amount < 0:
+            msg = f"export.pieces_amount.{name} ne peut pas être négatif"
             raise ValueError(msg)
     return exported
 

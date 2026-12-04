@@ -83,7 +83,7 @@ Les fichiers svg pour sont alors générés dans le dossier de sortie (`./export
 
 ### Config
 
-Les valeurs par défaut sont dans `config.yml`, sur 3 niveaux (section, groupe, valeur : `merit_profile:`, `display_stand:`, `size:` donne `merit_profile_display_stand_size`). `kijuma config` affiche ce fichier : `kijuma config > kijuma.yml` en donne une copie à modifier, à utiliser avec `--config` :
+Les valeurs par défaut sont dans `config.yml`, sur 3 niveaux (section, groupe, valeur : `merit_profile:`, `display_stand:`, `size:` s'écrit `c.merit_profile.display_stand.size` dans le code). `kijuma config` affiche ce fichier : `kijuma config > kijuma.yml` en donne une copie à modifier, à utiliser avec `--config` :
 
     kijuma --config kijuma.yml show
     kijuma --config kijuma.yml export

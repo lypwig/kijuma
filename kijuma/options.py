@@ -2,7 +2,7 @@
 Lecture de la config : `config.yml`, et un fichier de config donné avec `--config`.
 
 Le fichier a 3 niveaux : section, groupe puis valeur (`merit_profile:`, `display_stand:`,
-`size:` donne `merit_profile_display_stand_size`).
+`size:` donne `merit_profile.display_stand.size`).
 """
 
 import re
@@ -28,10 +28,15 @@ ENTRY = re.compile(r"(\s*)([A-Za-z_]\w*):\s*(.*)$")  # `  nom: valeur  # comment
 
 @dataclass
 class Option:
-    """Une valeur de la config : son nom et sa valeur."""
+    """Une valeur de la config : son chemin (section, groupe, clé) et sa valeur."""
 
-    name: str
+    path: tuple[str, ...]
     value: object
+
+    @property
+    def name(self) -> str:
+        """Retourne le nom à plat de la valeur : `section_groupe_cle`."""
+        return "_".join(self.path)
 
 
 def options() -> list[Option]:
@@ -70,7 +75,7 @@ def read_options(source: str, filename: str) -> list[Option]:
 
     Le texte a 3 niveaux, section, groupe puis valeur : la valeur `size` du groupe
     `display_stand` de la section `merit_profile` s'appelle
-    `merit_profile_display_stand_size`. Lève ValueError, avec `filename` et la ligne, si le
+    `merit_profile.display_stand.size`. Lève ValueError, avec `filename` et la ligne, si le
     texte est invalide ou si une valeur n'est pas au 3e niveau.
     """
     found: list[Option] = []
@@ -88,7 +93,8 @@ def read_options(source: str, filename: str) -> list[Option]:
                 raise ValueError(msg)
             parents.append((indent, key))
             continue
-        name = "_".join([*(parent for _, parent in parents), key])
+        path = (*(parent for _, parent in parents), key)
+        name = "_".join(path)
         if len(parents) != LEVELS - 1:
             msg = (
                 f"{filename}, ligne {number} : {name} doit être sous une section "
@@ -100,7 +106,7 @@ def read_options(source: str, filename: str) -> list[Option]:
         except yaml.YAMLError as error:
             msg = f"{filename}, ligne {number} : valeur de {name} invalide ({error})"
             raise ValueError(msg) from None
-        found.append(Option(name, value))
+        found.append(Option(path, value))
     return found
 
 
@@ -153,14 +159,12 @@ def set_overrides(values: dict[str, object]) -> None:
     if module and OVERRIDES:
         # Les valeurs données avant, et qui ne le sont plus, reviennent à celles du fichier
         default, before = module.compute({}), module.compute(OVERRIDES)
-        module.__dict__.update({n: v for n, v in default.items() if before[n] != v})
+        module.apply({n: v for n, v in default.items() if before[n] != v})
     OVERRIDES.clear()
     OVERRIDES.update(values)
     if module:
         default, after = module.compute({}), module.compute(OVERRIDES)
-        module.__dict__.update(
-            {n: v for n, v in after.items() if n in OVERRIDES or v != default[n]},
-        )
+        module.apply({n: v for n, v in after.items() if n in OVERRIDES or v != default[n]})
 
 
 def use_config_file(path: Path | None) -> None:
@@ -198,18 +202,33 @@ def type_of(value: object) -> str:
     return type(value).__name__
 
 
+def class_name(path: tuple[str, ...]) -> str:
+    """Retourne le nom de la classe du stub pour la section ou le groupe `path`."""
+    return "_" + "".join(word.capitalize() for part in path for word in part.split("_"))
+
+
 def stub_text() -> str:
     """Retourne le texte de `config.pyi`, les types des valeurs de la config."""
-    lines = [
-        "# Types des valeurs de `config.yml`, générés par `uv run poe stub`",
-        "",
-    ]
-    lines += [f"{o.name}: {type_of(o.value)}" for o in options()]
+    groups: dict[tuple[str, ...], list[str]] = {}  # chemin -> lignes de sa classe
+    for option in options():
+        group = option.path[:-1]
+        for depth in range(1, len(group) + 1):  # la section, puis le groupe
+            groups.setdefault(group[:depth], [])
+        groups[group].append(f"    {option.path[-1]}: {type_of(option.value)}")
+    for path in groups:
+        if len(path) > 1:  # le groupe est un attribut de sa section
+            groups[path[:-1]].append(f"    {path[-1]}: {class_name(path)}")
+    lines = ["# Types des valeurs de `config.yml`, générés par `uv run poe stub`"]
+    for path in sorted(groups, key=lambda p: -len(p)):  # les groupes avant leur section
+        lines += ["", f"class {class_name(path)}:", *groups[path]]
+    lines += ["", *(f"{p[0]}: {class_name(p)}" for p in groups if len(p) == 1)]
     return "\n".join([*lines, STUB_DERIVED])
 
 
 STUB_DERIVED = """
 def compute(overrides: dict[str, object]) -> dict[str, object]: ...
+def apply(values: dict[str, object]) -> None: ...
+def current() -> dict[str, object]: ...
 """
 
 

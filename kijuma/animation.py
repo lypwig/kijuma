@@ -15,7 +15,7 @@ def dial_moves() -> list[tuple[int, float]]:
     jusqu'à tous les cadrans. Les cadrans arrière bougent donc le plus, et le 1er finit sur
     le trait du maximum.
     """
-    votes, step = c.viewer_ballot_votes, tick_step()
+    votes, step = c.viewer.ballot.votes, tick_step()
     return [(i + 1, votes[i] * step) for i in range(len(votes))]
 
 
@@ -27,26 +27,26 @@ def dial_angles() -> list[float]:
 
 def step_period() -> float:
     """Retourne l'écart entre les débuts de deux étapes : un déplacement et sa pause."""
-    return c.viewer_animation_dial_duration + c.viewer_animation_step_pause
+    return c.viewer.animation.dial_duration + c.viewer.animation.step_pause
 
 
 def unfold_duration() -> float:
     """Retourne la durée du dépliage : un déplacement par groupe, séparés par des pauses."""
     count = len(dial_moves())
     return (
-        count * c.viewer_animation_dial_duration
-        + (count - 1) * c.viewer_animation_step_pause
+        count * c.viewer.animation.dial_duration
+        + (count - 1) * c.viewer.animation.step_pause
     )
 
 
 def reset_start() -> float:
     """Retourne l'instant où les cadrans commencent à revenir en position initiale."""
-    return unfold_duration() + c.viewer_animation_final_pause
+    return unfold_duration() + c.viewer.animation.final_pause
 
 
 def fold_step() -> float:
     """Retourne la durée d'un déplacement du retour : le repliement dure un dépliage."""
-    return c.viewer_animation_dial_duration / len(dial_moves())
+    return c.viewer.animation.dial_duration / len(dial_moves())
 
 
 def fold_duration() -> float:
@@ -61,7 +61,7 @@ def total_duration() -> float:
 
 def end_time() -> float:
     """Retourne la fin de l'animation, après la toute dernière pause."""
-    return total_duration() + c.viewer_animation_end_pause
+    return total_duration() + c.viewer.animation.end_pause
 
 
 def move_to(track: Track, start: float, end: float, value: float) -> None:
@@ -79,7 +79,7 @@ def dial_tracks() -> dict[str, Track]:
     Retourne la piste de chaque cadran, par label.
 
     Les cadrans se déplient par groupes : d'abord le 1er seul, puis les 2 premiers, et ainsi
-    de suite jusqu'à tous. Chaque déplacement dure `viewer_animation_dial_duration`, suivi
+    de suite jusqu'à tous. Chaque déplacement dure `viewer.animation.dial_duration`, suivi
     d'une petite pause. Après une pause plus longue en position finale, les cadrans
     reviennent à leur position initiale par les mêmes déplacements, dans l'ordre inverse et
     sans pause : d'abord tous, puis tous sauf le dernier, et ainsi de suite jusqu'au 1er
@@ -89,7 +89,7 @@ def dial_tracks() -> dict[str, Track]:
     moves = dial_moves()
     count = len(moves)
     tracks = {}
-    for i, label in enumerate(c.merit_profile_dials_labels):
+    for i, label in enumerate(c.merit_profile.dials.labels):
         track: Track = [0.0], [0.0]
 
         # Le dépliage : chaque déplacement entraîne les cadrans de rang inférieur à `moving`
@@ -99,7 +99,7 @@ def dial_tracks() -> dict[str, Track]:
                 move_to(
                     track,
                     start,
-                    start + c.viewer_animation_dial_duration,
+                    start + c.viewer.animation.dial_duration,
                     track[1][-1] + angle,
                 )
 
@@ -130,7 +130,7 @@ def page_tracks() -> dict[str, Track]:
     pause entre deux feuillets. Ils se partagent la durée du dépliage du présentoir : les
     deux finissent donc ensemble. Ils ne bougent plus ensuite.
     """
-    count, pause = len(c.merit_profile_dials_labels), c.viewer_animation_step_pause
+    count, pause = len(c.merit_profile.dials.labels), c.viewer.animation.step_pause
 
     # Chaque feuillet a une part égale, pause suivante comprise ; le dernier n'en a pas
     period = (unfold_duration() + pause) / count
@@ -138,10 +138,10 @@ def page_tracks() -> dict[str, Track]:
     # Le feuillet s'ouvre, reste ouvert pendant la pause, puis se referme
     swing = (period - 2 * pause) / 2
     tracks = {}
-    for i, label in enumerate(c.merit_profile_dials_labels):
+    for i, label in enumerate(c.merit_profile.dials.labels):
         track: Track = [0.0], [0.0]
         start = i * period
-        move_to(track, start, start + swing, -c.booklet_pages_animation_angle)
+        move_to(track, start, start + swing, -c.booklet.pages.animation_angle)
         move_to(track, start + swing + pause, start + 2 * swing + pause, 0.0)
         tracks[label] = track
     return tracks

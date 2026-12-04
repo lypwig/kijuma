@@ -40,10 +40,10 @@ def test_polar_vertices_are_found_at_the_polar_points() -> None:
 def test_painted_gives_the_label_and_the_color() -> None:
     """La pièce peinte a le label et la couleur du style, et c'est la même pièce."""
     part = Part(Box(1, 1, 1))
-    assert u.painted(part, c.construction_rivets_label, c.construction_rivets_color) is part
-    assert part.label == c.construction_rivets_label
+    assert u.painted(part, c.construction.rivets.label, c.construction.rivets.color) is part
+    assert part.label == c.construction.rivets.label
     assert part.color is not None
-    assert tuple(part.color) == tuple(u.rgb(c.construction_rivets_color))
+    assert tuple(part.color) == tuple(u.rgb(c.construction.rivets.color))
 
 
 def test_paper_sheet_is_thin_paper_in_front_of_the_xz_plane() -> None:
@@ -52,7 +52,7 @@ def test_paper_sheet_is_thin_paper_in_front_of_the_xz_plane() -> None:
     box = sheet.bounding_box()
     assert pytest.approx((10, 20)) == (box.size.X, box.size.Z)
     assert pytest.approx((-u.PAPER_THICKNESS, 0)) == (box.min.Y, box.max.Y)
-    assert sheet.label == c.materials_paper_label
+    assert sheet.label == c.materials.paper.label
 
 
 def test_engrave_gives_lines_the_engraving_style() -> None:
@@ -65,7 +65,7 @@ def test_engrave_gives_lines_the_engraving_style() -> None:
     box = engraving.bounding_box()
     # Le plan XZ a sa normale vers -Y : les lignes sont à y = -1
     assert pytest.approx((-1, -1)) == (box.min.Y, box.max.Y)
-    assert engraving.label == c.assembly_engraving_label
+    assert engraving.label == c.assembly.engraving.label
 
 
 def test_project_info_is_read_from_the_pyproject() -> None:
@@ -82,12 +82,12 @@ def test_project_info_is_read_from_the_pyproject() -> None:
 
 def test_back_front_is_one_board_in_front_of_the_back() -> None:
     """La face avant du panneau arrière est à une épaisseur de carton de son dos."""
-    assert u.base_back - u.back_front == pytest.approx(c.materials_cardboard_thickness)
+    assert u.base_back - u.back_front == pytest.approx(c.materials.cardboard.thickness)
 
 
 def test_paper_thickness_comes_from_its_weight_and_density() -> None:
     """L'épaisseur du papier (mm) est son grammage (g/m²) sur sa masse volumique (kg/m³)."""
-    assert pytest.approx(c.materials_paper_grammage / u.PAPER_DENSITY) == u.PAPER_THICKNESS
+    assert pytest.approx(c.materials.paper.grammage / u.PAPER_DENSITY) == u.PAPER_THICKNESS
     # 240 g/m² à 800 kg/m³ : 0,3 mm
     assert pytest.approx(0.3) == u.PAPER_THICKNESS
 

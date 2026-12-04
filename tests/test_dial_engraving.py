@@ -56,7 +56,7 @@ def mouth_and_eyes(rank: int) -> tuple[Wire, list[Wire]]:
     return wires[-1], wires[:-1]
 
 
-@pytest.mark.parametrize("rank", range(len(c.merit_profile_dials_labels)))
+@pytest.mark.parametrize("rank", range(len(c.merit_profile.dials.labels)))
 def test_engraving_has_a_smiley_a_width_mark_and_an_arc(rank: int) -> None:
     """La gravure est faite d'un smiley, d'un trait de largeur et d'un arc, en lignes."""
     assert len(lines(rank)) == EYES_AND_MOUTH + 2
@@ -64,7 +64,7 @@ def test_engraving_has_a_smiley_a_width_mark_and_an_arc(rank: int) -> None:
     assert not engraving(rank).solids()
 
 
-@pytest.mark.parametrize("rank", range(len(c.merit_profile_dials_labels)))
+@pytest.mark.parametrize("rank", range(len(c.merit_profile.dials.labels)))
 def test_smiley_is_inside_the_visible_tab(rank: int) -> None:
     """Le smiley est sur l'onglet : entre ses rayons, et dans le pas angulaire visible."""
     box_points = points_of(smiley_wires(rank))
@@ -79,7 +79,7 @@ def test_smiley_is_inside_the_visible_tab(rank: int) -> None:
     assert pytest.approx(tab_angle(rank), abs=0.5) == angle
 
 
-@pytest.mark.parametrize("rank", range(len(c.merit_profile_dials_labels)))
+@pytest.mark.parametrize("rank", range(len(c.merit_profile.dials.labels)))
 def test_mouth_faces_the_rivet(rank: int) -> None:
     """Les yeux sont plus loin du rivet que la bouche : la bouche regarde le centre."""
     mouth, eyes = mouth_and_eyes(rank)
@@ -97,7 +97,7 @@ def test_smiley_moods_go_from_big_smile_to_big_frown() -> None:
     # Un sourire bombe vers le rivet : son centre de gravité est plus près de lui que le
     # milieu de sa corde (entre ses bouts), et inversement pour une moue
     bends = []
-    for rank in range(len(c.merit_profile_dials_labels)):
+    for rank in range(len(c.merit_profile.dials.labels)):
         mouth, _ = mouth_and_eyes(rank)
         middle = (mouth.start_point() + mouth.end_point()) * 0.5
         bends.append(hypot(middle.X, middle.Z) - polar_of(mouth)[0])
@@ -105,7 +105,7 @@ def test_smiley_moods_go_from_big_smile_to_big_frown() -> None:
     assert bends[0] > 0 > bends[-1]
 
 
-@pytest.mark.parametrize("rank", range(len(c.merit_profile_dials_labels)))
+@pytest.mark.parametrize("rank", range(len(c.merit_profile.dials.labels)))
 def test_arc_is_centered_on_the_rivet_at_the_base_of_the_tabs(rank: int) -> None:
     """L'arc est une ligne centrée sur le rivet, au rayon de la base des onglets."""
     arc, _ = arc_and_smiley(rank)
@@ -115,7 +115,7 @@ def test_arc_is_centered_on_the_rivet_at_the_base_of_the_tabs(rank: int) -> None
         assert hypot(x, z) == pytest.approx(base, abs=TOLERANCE)
     # Il va du pied arrondi de l'onglet, avant son bord, au bout du cadran, à 360°
     foot = (
-        degrees(asin(c.construction_fillet_large / (base + c.construction_fillet_large)))
+        degrees(asin(c.construction.fillet.large / (base + c.construction.fillet.large)))
         if rank
         else 0
     )
@@ -127,18 +127,18 @@ def test_arc_is_centered_on_the_rivet_at_the_base_of_the_tabs(rank: int) -> None
 def test_smileys_follow_their_dial_and_rest_on_its_front_face() -> None:
     """Chaque gravure est dans le groupe de son cadran, sur sa face avant."""
     group = next(
-        p for p in merit_profile().children if p.label == c.merit_profile_dials_group_label
+        p for p in merit_profile().children if p.label == c.merit_profile.dials.group_label
     )
-    assert [g.label for g in group.children] == list(c.merit_profile_dials_labels)
+    assert [g.label for g in group.children] == list(c.merit_profile.dials.labels)
     for dial_group in group.children:
         dial_part, engraved = dial_group.children
-        assert dial_part.label == c.materials_paper_label
-        assert engraved.label == c.assembly_engraving_label
+        assert dial_part.label == c.materials.paper.label
+        assert engraved.label == c.assembly.engraving.label
         # Le cadran n° i est à la profondeur du pivot n° (nombre de cadrans - i)
-        rank = list(c.merit_profile_dials_labels).index(dial_group.label)
+        rank = list(c.merit_profile.dials.labels).index(dial_group.label)
         face = (
-            c.materials_cardboard_thickness
-            + (len(c.merit_profile_dials_labels) - 1 - rank) * u.dial_thickness
+            c.materials.cardboard.thickness
+            + (len(c.merit_profile.dials.labels) - 1 - rank) * u.dial_thickness
         )
         box = engraved.bounding_box()
         assert pytest.approx(face, abs=TOLERANCE) == box.max.Y
@@ -148,12 +148,12 @@ def test_smileys_follow_their_dial_and_rest_on_its_front_face() -> None:
 def test_engraving_has_its_label_and_color() -> None:
     """La gravure a le label et la couleur configurés."""
     part = engraving(0)
-    assert part.label == c.assembly_engraving_label
+    assert part.label == c.assembly.engraving.label
     assert part.color is not None
-    assert tuple(part.color) == tuple(u.rgb(c.assembly_engraving_color))
+    assert tuple(part.color) == tuple(u.rgb(c.assembly.engraving.color))
 
 
-@pytest.mark.parametrize("rank", range(len(c.merit_profile_dials_labels)))
+@pytest.mark.parametrize("rank", range(len(c.merit_profile.dials.labels)))
 def test_width_mark_is_a_radial_line_on_the_tab_at_one_tab_step(rank: int) -> None:
     """Le trait va vers le rivet, sur l'onglet, à un pas d'onglet de son début."""
     points = points_of([lines(rank)[-2]])

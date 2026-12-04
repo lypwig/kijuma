@@ -14,19 +14,19 @@ from kijuma.export import export
 def default_contents() -> Generator[None]:
     """Les tests ne dépendent pas des propositions ni des jauges choisies dans la config."""
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(c, "viewer_ballot_propositions", ("Proposition",))
-        patch.setattr(c, "viewer_ballot_participants", ())
+        patch.setattr(c.viewer.ballot, "propositions", ("Proposition",))
+        patch.setattr(c.viewer.ballot, "participants", ())
         yield
 
 
 @pytest.fixture(autouse=True)
 def restore_config() -> Generator[None]:
     """Les options de la ligne de commande ne changent la config que le temps du test."""
-    saved = dict(vars(c))
+    saved = c.current()
     yield
     options.OVERRIDES.clear()
     options.USER_CONFIG = None
-    c.__dict__.update(saved)
+    c.apply(saved)
 
 
 @pytest.fixture

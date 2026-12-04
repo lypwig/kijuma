@@ -41,7 +41,7 @@ viewer:
 assembly:
 
   # Paramètres globaux
-  global:
+  general:
     group_label: "Kijuma"
 
   # Fentes sans épaisseur
@@ -111,7 +111,7 @@ construction:
 merit_profile:
 
   # Paramètres globaux
-  global:
+  general:
     group_label: "Profil de mérite"
 
   # Présentoir (pièce principale du profil de mérite)
@@ -143,7 +143,6 @@ merit_profile:
     width: 40
     height: 70
     inset: 20  # position à partir du bas
-    slit: 1  # largeur de la découpe en U, autour du cale-pied
     tab_width: 20  # largeur du tenon
     tab_depth: 5  # profondeur du tenon
 
@@ -165,7 +164,6 @@ merit_profile:
   dipstick_slots:
     diameter: 50
     tail: 10  # longueur des prolongements verticaux
-    angle: 180
 
   # Cadrans
   dials:
@@ -191,7 +189,7 @@ merit_profile:
 booklet:
 
   # Paramètres globaux
-  global:
+  general:
     group_label: "Livret"  # label du groupe du livret
     size: 52.5  # largeur et hauteur des couvertures et des pages
     rivet_inset: 10  # distance du rivet au coin haut gauche
@@ -257,20 +255,20 @@ export:
 
   # Feuille de carton
   cardboard_sheet:
-    export: true
+    enable: true
     width: 650
     height: 500
     mirror: false  # imprimé en miroir, pour le poser verso vers le haut
 
   # Feuille de papier
   paper_sheet:
-    export: true
+    enable: true
     width: 700
     height: 500
 
   # Document PDF de prévisualisation
   pdf:
-    export: true
+    enable: true
     line_thickness: 0.5  # épaisseur des traits
     label_size: 30  # taille du nom de la feuille, en points
 

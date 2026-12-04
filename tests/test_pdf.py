@@ -50,7 +50,7 @@ def test_number_has_no_exponent_nor_useless_zeros() -> None:
 
 def test_stroke_style_has_weight_color_and_dashes(monkeypatch: pytest.MonkeyPatch) -> None:
     """Le trait a l'épaisseur du PDF, la couleur RVB et les pointillés du trait donné."""
-    monkeypatch.setattr(c, "export_pdf_line_thickness", 0.5)
+    monkeypatch.setattr(c.export.pdf, "line_thickness", 0.5)
     assert stroke_style((0.001, "red", "")) == "0.5 w 1 0 0 RG [] 0 d"
     assert stroke_style((0.001, "blue", "3 2")) == "0.5 w 0 0 1 RG [3 2] 0 d"
 
@@ -98,7 +98,7 @@ def test_pdf_draws_cuts_folds_and_engravings_with_their_style() -> None:
     for name in ("cut", "fold", "engrave"):
         assert stroke_style(line_style(name)) in text
     assert (
-        f"[{' '.join(number(d) for d in parse_dashes(c.export_fold_line_dashes))}] 0 d"
+        f"[{' '.join(number(d) for d in parse_dashes(c.export.fold_line.dashes))}] 0 d"
         in text
     )
 
@@ -109,7 +109,7 @@ def test_pdf_draws_two_lines_per_fold_unless_single(
     """Un pli est tracé de deux lignes parallèles, ou d'une seule avec `single`."""
     sheet = square_sheet("a")
     double = build_pdf([sheet]).decode("cp1252").count(" S\n")
-    monkeypatch.setattr(c, "export_fold_line_gap", 0)
+    monkeypatch.setattr(c.export.fold_line, "gap", 0)
     single = build_pdf([sheet]).decode("cp1252").count(" S\n")
     assert double == single + 1
 
@@ -119,10 +119,10 @@ def test_pdf_has_a_line_where_the_placement_ends() -> None:
     text = build_pdf([square_sheet("a", (60, 40))]).decode("cp1252")
     assert stroke_style(line_style("end")) in text
     # Le carré de test finit à 10 mm : la ligne est à l'écart de là, et dans les marges
-    x = number(10 + c.export_nesting_gap)
+    x = number(10 + c.export.nesting.gap)
     assert (
-        f"{x} {number(c.export_nesting_margin)} m "
-        f"{x} {number(40 - c.export_nesting_margin)} l S" in text
+        f"{x} {number(c.export.nesting.margin)} m "
+        f"{x} {number(40 - c.export.nesting.margin)} l S" in text
     )
 
 
@@ -134,12 +134,12 @@ def test_pdf_has_no_end_line_when_the_sheet_is_nearly_full() -> None:
 
 def test_pdf_label_has_the_configured_size(monkeypatch: pytest.MonkeyPatch) -> None:
     """Le nom de la feuille est écrit à la taille de la config, en points."""
-    monkeypatch.setattr(c, "export_pdf_label_size", 12)
+    monkeypatch.setattr(c.export.pdf, "label_size", 12)
     text = build_pdf([square_sheet("carton-1")]).decode("cp1252")
     size = 12 / POINTS_PER_MM  # le contenu est en mm
     assert f"/F1 {number(size)} Tf" in text
     assert "(carton-1) Tj" in text
-    monkeypatch.setattr(c, "export_pdf_label_size", 20)
+    monkeypatch.setattr(c.export.pdf, "label_size", 20)
     other = build_pdf([square_sheet("carton-1")]).decode("cp1252")
     assert f"/F1 {number(20 / POINTS_PER_MM)} Tf" in other
 
@@ -152,12 +152,12 @@ def test_write_pdf_and_main_option(
     write_pdf([square_sheet("a")], tmp_path / "x.pdf")
     assert (tmp_path / "x.pdf").read_bytes().startswith(b"%PDF-")
     config = {"viewer_ballot_participants": (5,)}
-    export_to(tmp_path / "avec", export_cardboard_sheet_export=False, **config)
+    export_to(tmp_path / "avec", export_cardboard_sheet_enable=False, **config)
     assert (tmp_path / "avec" / PDF_FILE).read_bytes().startswith(b"%PDF-")
     export_to(
         tmp_path / "sans",
-        export_cardboard_sheet_export=False,
-        export_pdf_export=False,
+        export_cardboard_sheet_enable=False,
+        export_pdf_enable=False,
         **config,
     )
     assert not (tmp_path / "sans" / PDF_FILE).exists()

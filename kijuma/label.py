@@ -11,19 +11,19 @@ from .text import text_strokes
 def label_outline() -> Face:
     """Construit le contour du libellé, centré sur l'origine."""
     width, height = (
-        c.accessories_proposal_sheets_width,
-        c.accessories_proposal_sheets_height,
+        c.accessories.proposal_sheets.width,
+        c.accessories.proposal_sheets.height,
     )
     with BuildSketch() as sketch:
         Rectangle(width, height)
-        fillet(sketch.vertices(), c.construction_fillet_large)
+        fillet(sketch.vertices(), c.construction.fillet.large)
     return sketch.sketch.face()
 
 
 def proposal_texts() -> list[str]:
-    """Retourne les propositions de `viewer_ballot_propositions`, au moins une (vide)."""
+    """Retourne les propositions de `viewer.ballot.propositions`, au moins une (vide)."""
     return [
-        proposal for text in c.viewer_ballot_propositions if (proposal := text.strip())
+        proposal for text in c.viewer.ballot.propositions if (proposal := text.strip())
     ] or [
         "",
     ]
@@ -33,11 +33,11 @@ def label_text(text: str | None = None) -> list[Wire]:
     """
     Construit les traits du texte du libellé, d'une seule ligne, centrés sur l'origine.
 
-    Sans `text`, c'est la 1ère proposition de `viewer_ballot_propositions`.
+    Sans `text`, c'est la 1ère proposition de `viewer.ballot.propositions`.
     """
     return text_strokes(
         proposal_texts()[0] if text is None else text,
-        c.accessories_proposal_sheets_text_size,
+        c.accessories.proposal_sheets.text_size,
     )
 
 
@@ -52,7 +52,7 @@ def label_location() -> Location:
         (
             0,
             0,
-            -c.merit_profile_display_stand_size / 2 + c.merit_profile_proposal_slots_height,
+            -c.merit_profile.display_stand.size / 2 + c.merit_profile.proposal_slots.height,
         ),
     )
 
@@ -91,7 +91,7 @@ def proposal(text: str | None = None) -> Compound:
     lines = u.engrave(label_engraving(text), Plane.XZ.offset(u.PAPER_THICKNESS))
 
     group = Compound(
-        label=c.accessories_proposal_sheets_group_label,
+        label=c.accessories.proposal_sheets.group_label,
         children=[paper, lines],
     )
     group.locate(label_location())
@@ -106,15 +106,15 @@ def floor_proposal(text: str, rank: int, right: float) -> Compound:
     avant du présentoir. Le texte se lit d'en haut, depuis l'avant.
     """
     group = proposal(text)
-    group.label = f"{c.accessories_proposal_sheets_group_label} {text}"
+    group.label = f"{c.accessories.proposal_sheets.group_label} {text}"
     width, height = (
-        c.accessories_proposal_sheets_width,
-        c.accessories_proposal_sheets_height,
+        c.accessories.proposal_sheets.width,
+        c.accessories.proposal_sheets.height,
     )
 
     # Tourner de -90° autour de X couche le libellé : sa face avant est vers le haut, et
     # son haut vers l'arrière. Il repose sur le sol, au niveau du bas du présentoir.
     x = right - width / 2
-    y = height / 2 + rank * (height + c.viewer_positions_proposals_gap)
+    y = height / 2 + rank * (height + c.viewer.positions.proposals_gap)
     group.locate(Location((x, y, -u.base_half_width), (-90, 0, 0)))
     return group

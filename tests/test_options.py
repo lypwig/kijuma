@@ -71,26 +71,26 @@ def test_type_stub_is_up_to_date() -> None:
 def test_overrides_replace_the_loaded_config() -> None:
     """Les valeurs données remplacent celles de la config, et un rechargement les garde."""
     set_overrides(
-        {"merit_profile_display_stand_size": c.merit_profile_display_stand_size + 10},
+        {"merit_profile_display_stand_size": c.merit_profile.display_stand.size + 10},
     )
     assert (
-        c.merit_profile_display_stand_size
+        c.merit_profile.display_stand.size
         == options.OVERRIDES["merit_profile_display_stand_size"]
     )
-    c.merit_profile_display_stand_size = 0
+    c.merit_profile.display_stand.size = 0
     importlib.reload(c)
     assert (
-        c.merit_profile_display_stand_size
+        c.merit_profile.display_stand.size
         == options.OVERRIDES["merit_profile_display_stand_size"]
     )
 
 
 def test_overrides_given_again_replace_the_previous_ones() -> None:
     """Ce qui n'est plus donné revient à la valeur du fichier."""
-    before = c.merit_profile_display_stand_size
+    before = c.merit_profile.display_stand.size
     set_overrides({"merit_profile_display_stand_size": before + 10})
     set_overrides({})
-    assert c.merit_profile_display_stand_size == before
+    assert c.merit_profile.display_stand.size == before
 
 
 def write(tmp_path: Path, text: str) -> Path:

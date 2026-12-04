@@ -26,16 +26,16 @@ VOLUME_TOLERANCE = 0.1  # mm³
 # arrière mord dans le carton de la différence, ce qui est voulu et n'est pas compté comme
 # un recouvrement.
 STACK = (
-    2 * c.materials_cardboard_thickness
-    + (len(c.merit_profile_dials_labels) + 1) * u.PAPER_THICKNESS
+    2 * c.materials.cardboard.thickness
+    + (len(c.merit_profile.dials.labels) + 1) * u.PAPER_THICKNESS
 )
 
 
 def head_squeeze() -> float:
     """Retourne le volume dont la tête arrière du rivet mord dans le présentoir."""
-    head_diam = c.construction_rivets_head_diam
-    ring = pi * (head_diam**2 - c.construction_rivets_diam**2) / 4
-    return ring * max(0, STACK - c.construction_rivets_length)
+    head_diam = c.construction.rivets.head_diam
+    ring = pi * (head_diam**2 - c.construction.rivets.diam**2) / 4
+    return ring * max(0, STACK - c.construction.rivets.length)
 
 
 # Positions testées, en degrés dans le sens de l'animation, depuis le repos des cadrans :
@@ -43,15 +43,15 @@ def head_squeeze() -> float:
 POSITIONS = {
     "initial": (0, 0, 0, 0, 0),
     "arrière seul": (90, 0, 0, 0, 0),
-    "arrière à fond": (c.merit_profile_dials_travel, 0, 0, 0, 0),
+    "arrière à fond": (c.merit_profile.dials.travel, 0, 0, 0, 0),
     "ensemble 30": (30, 30, 30, 30, 30),
     "ensemble 90": (90, 90, 90, 90, 90),
-    "ensemble à fond": (c.merit_profile_dials_travel,) * 5,
+    "ensemble à fond": (c.merit_profile.dials.travel,) * 5,
     "deux paires": (90, 90, 30, 30, 0),
     "escalier 30": (120, 90, 60, 30, 0),
     "escalier 20": (99, 81, 60, 39, 21),
     "escalier fin": (12, 9, 6, 3, 0),
-    "escalier haut": (c.merit_profile_dials_travel, 150, 120, 90, 60),
+    "escalier haut": (c.merit_profile.dials.travel, 150, 120, 90, 60),
     "fin d'animation": tuple(dial_angles()),
 }
 
@@ -60,14 +60,14 @@ POSITIONS = {
 def parts() -> list[Shape]:
     """Retourne le présentoir, le rivet et les cadrans de l'assemblage."""
     children = {c.label: c for c in merit_profile().children}
-    base_part = children[c.merit_profile_display_stand_group_label]
+    base_part = children[c.merit_profile.display_stand.group_label]
     # Chaque cadran est un groupe avec ses smileys : seul son carton compte ici
     dials = []
-    for group in children[c.merit_profile_dials_group_label].children:
+    for group in children[c.merit_profile.dials.group_label].children:
         dial_part = group.children[0]
         dial_part.label = group.label
         dials.append(dial_part)
-    return [base_part, children[c.construction_rivets_label], *dials]
+    return [base_part, children[c.construction.rivets.label], *dials]
 
 
 def overlaps(parts: list[Shape], angles: tuple[float, ...]) -> list[str]:
@@ -85,8 +85,8 @@ def overlaps(parts: list[Shape], angles: tuple[float, ...]) -> list[str]:
     for first, second in combinations(moved, 2):
         volume = sum(solid.volume for solid in (first & second).solids())
         if {first.label, second.label} == {
-            c.merit_profile_display_stand_group_label,
-            c.construction_rivets_label,
+            c.merit_profile.display_stand.group_label,
+            c.construction.rivets.label,
         }:
             volume -= head_squeeze()
         if volume > VOLUME_TOLERANCE:
@@ -103,18 +103,18 @@ def test_parts_do_not_intersect(parts: list[Shape], angles: tuple[float, ...]) -
 def test_rivet_has_an_identical_head_at_each_end() -> None:
     """Le rivet a une tête à chaque bout, et sa `length` est l'espace entre les deux."""
     head_diam, head_thickness = (
-        c.construction_rivets_head_diam,
-        c.construction_rivets_head_thickness,
+        c.construction.rivets.head_diam,
+        c.construction.rivets.head_thickness,
     )
-    part = rivet(c.construction_rivets_length)
+    part = rivet(c.construction.rivets.length)
     box = part.bounding_box()
     assert pytest.approx(head_thickness) == box.max.Z
-    assert pytest.approx(-c.construction_rivets_length - head_thickness) == box.min.Z
+    assert pytest.approx(-c.construction.rivets.length - head_thickness) == box.min.Z
     assert pytest.approx(head_diam) == box.size.X
     # Les deux têtes, de part et d'autre de la tige, ont le même volume
     size = (head_diam, head_diam, head_thickness)
     top = Pos(0, 0, head_thickness / 2) * Box(*size)
-    bottom = Pos(0, 0, -c.construction_rivets_length - head_thickness / 2) * Box(*size)
+    bottom = Pos(0, 0, -c.construction.rivets.length - head_thickness / 2) * Box(*size)
     assert (part & top).volume == pytest.approx((part & bottom).volume)
 
 
@@ -122,18 +122,18 @@ def test_rivet_heads_rest_on_the_card_and_on_the_back_panel(parts: list[Shape]) 
     """La tête avant est contre la jauge, et la tête arrière contre le panneau arrière."""
     # Si le rivet est plus court que l'empilement, la tête arrière s'enfonce dans le panneau
     rivet_box = parts[1].bounding_box()
-    head_thickness = c.construction_rivets_head_thickness
+    head_thickness = c.construction.rivets.head_thickness
     assert pytest.approx(-u.rivet_seat - head_thickness) == rivet_box.min.Y
     # Une colonne autour du rivet isole le panneau arrière, dont on prend la face arrière :
     # elle s'arrête juste derrière lui, avant le pied, qui longe le dos à 1 mm
     stop = u.base_back + u.min_gap
     column = Pos(0, (stop - 50) / 2, 0) * Box(
-        2 * c.construction_rivets_head_diam,
+        2 * c.construction.rivets.head_diam,
         stop + 50,
-        2 * c.construction_rivets_head_diam,
+        2 * c.construction.rivets.head_diam,
     )
     back = (parts[0] & column).bounding_box().max.Y
-    squeeze = max(0, STACK - c.construction_rivets_length)
+    squeeze = max(0, STACK - c.construction.rivets.length)
     expected = back - squeeze
     assert rivet_box.max.Y - head_thickness == pytest.approx(expected, abs=2 * u.min_gap)
 
@@ -151,8 +151,8 @@ def test_every_engraving_is_labelled_the_same() -> None:
     labels = [*leaf_labels(merit_profile()), *leaf_labels(booklet())]
     # Les cadrans et les pages du livret, le dos, la jauge et le libellé
     assert (
-        labels.count(c.assembly_engraving_label)
-        == 2 * len(c.merit_profile_dials_labels) + 3
+        labels.count(c.assembly.engraving.label)
+        == 2 * len(c.merit_profile.dials.labels) + 3
     )
     assert not {"Graduations", "Smileys", "Texte"} & set(labels)
 
@@ -161,9 +161,9 @@ def test_other_proposals_are_on_the_floor_left_of_the_display(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """La 1ère proposition est sur le rabat, les autres sont posées au sol, une chacune."""
-    monkeypatch.setattr(c, "viewer_ballot_propositions", ("A", "B", "C"))
+    monkeypatch.setattr(c.viewer.ballot, "propositions", ("A", "B", "C"))
     labels = [p.label for p in merit_profile().children]
-    prefix = c.accessories_proposal_sheets_group_label
+    prefix = c.accessories.proposal_sheets.group_label
     assert labels.count(prefix) == 1  # celui du rabat
     assert [lbl for lbl in labels if lbl.startswith(f"{prefix} ")] == [
         f"{prefix} B",
@@ -175,19 +175,19 @@ def test_other_cards_are_between_the_display_and_the_proposals(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """La 1ère jauge est sur le rabat, les autres au sol, avant les libellés."""
-    monkeypatch.setattr(c, "viewer_ballot_participants", (5, 8, 9))
-    monkeypatch.setattr(c, "viewer_ballot_propositions", ("A", "B"))
+    monkeypatch.setattr(c.viewer.ballot, "participants", (5, 8, 9))
+    monkeypatch.setattr(c.viewer.ballot, "propositions", ("A", "B"))
     children = {p.label: p for p in merit_profile().children}
-    assert c.accessories_dipsticks_group_label in children  # celle du rabat
-    cards = [children[f"{c.accessories_dipsticks_group_label} {count}"] for count in (8, 9)]
-    proposal = children[f"{c.accessories_proposal_sheets_group_label} B"]
+    assert c.accessories.dipsticks.group_label in children  # celle du rabat
+    cards = [children[f"{c.accessories.dipsticks.group_label} {count}"] for count in (8, 9)]
+    proposal = children[f"{c.accessories.proposal_sheets.group_label} B"]
     display = base().bounding_box()
     for floor_card in cards:
         box = floor_card.bounding_box()
-        assert display.min.X - c.viewer_positions_dipsticks_distance == pytest.approx(
+        assert display.min.X - c.viewer.positions.dipsticks_distance == pytest.approx(
             box.max.X,
             abs=1,
         )
         assert box.min.X > proposal.bounding_box().max.X
     gap = cards[0].bounding_box().min.X - proposal.bounding_box().max.X
-    assert gap == pytest.approx(c.viewer_positions_proposals_distance)
+    assert gap == pytest.approx(c.viewer.positions.proposals_distance)

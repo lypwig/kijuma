@@ -1,143 +1,281 @@
 # Types des valeurs de `config.yml`, générés par `uv run poe stub`
 
-viewer_animation_dial_duration: int
-viewer_animation_step_pause: float
-viewer_animation_final_pause: int
-viewer_animation_end_pause: int
-viewer_ui_theme: str
-viewer_ballot_votes: tuple[int, ...]
-viewer_ballot_propositions: tuple[str, ...]
-viewer_ballot_participants: tuple[int, ...]
-viewer_positions_booklet_distance: int
-viewer_positions_dipsticks_distance: int
-viewer_positions_dipsticks_gap: int
-viewer_positions_proposals_distance: int
-viewer_positions_proposals_gap: int
-assembly_global_group_label: str
-assembly_cut_label: str
-assembly_cut_color: str
-assembly_engraving_label: str
-assembly_engraving_color: str
-assembly_engraving_thickness: float
-materials_cardboard_thickness: int
-materials_cardboard_label: str
-materials_cardboard_color: str
-materials_paper_grammage: int
-materials_paper_label: str
-materials_paper_color: str
-construction_fillet_large: float
-construction_fillet_light: float
-construction_bend_radius: float
-construction_text_font: str
-construction_rivets_label: str
-construction_rivets_color: str
-construction_rivets_diam: int
-construction_rivets_head_diam: int
-construction_rivets_head_thickness: int
-construction_rivets_length: float
-merit_profile_global_group_label: str
-merit_profile_display_stand_group_label: str
-merit_profile_display_stand_size: int
-merit_profile_display_stand_wrap_length: int
-merit_profile_display_stand_top_arc_margin: int
-merit_profile_strip_right_width: int
-merit_profile_strip_left_width: int
-merit_profile_strip_stop: float
-merit_profile_strip_barb: int
-merit_profile_strip_overhang: int
-merit_profile_foot_width: int
-merit_profile_foot_strip: int
-merit_profile_foot_hole_diam: int
-merit_profile_foot_notch_width: int
-merit_profile_foot_notch_height: int
-merit_profile_foot_notch_inset: int
-merit_profile_wedge_width: int
-merit_profile_wedge_height: int
-merit_profile_wedge_inset: int
-merit_profile_wedge_slit: int
-merit_profile_wedge_tab_width: int
-merit_profile_wedge_tab_depth: int
-merit_profile_foot_text_size: float
-merit_profile_foot_text_offset: int
-merit_profile_foot_text_template: str
-merit_profile_foot_text_date_format: str
-merit_profile_foot_text_spacing: int
-merit_profile_proposal_slots_spacing: int
-merit_profile_proposal_slots_height: int
-merit_profile_proposal_slots_tail: int
-merit_profile_dipstick_slots_diameter: int
-merit_profile_dipstick_slots_tail: int
-merit_profile_dipstick_slots_angle: int
-merit_profile_dials_group_label: str
-merit_profile_dials_labels: tuple[str, ...]
-merit_profile_dials_colors: tuple[str, ...]
-merit_profile_dials_travel: int
-merit_profile_dials_diameter: int
-merit_profile_dials_disc_diameter: int
-merit_profile_dials_tab_step: int
-merit_profile_dials_tab_height: int
-merit_profile_dials_smiley_size: int
-merit_profile_dials_window_width: int
-merit_profile_dials_window_angle: int
-merit_profile_dials_window_margin: int
-merit_profile_dials_notch_size: float
-booklet_global_group_label: str
-booklet_global_size: float
-booklet_global_rivet_inset: int
-booklet_cover_group_label: str
-booklet_cover_clearance: float
-booklet_cover_notch_rib: float
-booklet_pages_group_label: str
-booklet_pages_animation_angle: int
-booklet_pages_smiley_size: float
-booklet_pages_smiley_gap: float
-booklet_tabs_height: int
-booklet_tabs_position: int
-accessories_dipsticks_group_label: str
-accessories_dipsticks_tick_length: float
-accessories_dipsticks_digit_size: float
-accessories_dipsticks_digit_gap: float
-accessories_dipsticks_digit_step_from: int
-accessories_dipsticks_ear_length: int
-accessories_dipsticks_bottom_depth: int
-accessories_dipsticks_notch_width: int
-accessories_proposal_sheets_group_label: str
-accessories_proposal_sheets_width: int
-accessories_proposal_sheets_height: float
-accessories_proposal_sheets_text_size: int
-accessories_test_board_group_label: str
-accessories_test_board_width: int
-accessories_test_board_height: int
-accessories_test_board_margin: int
-accessories_test_board_zigzag_step: int
-accessories_test_board_zigzag_amplitude: int
-export_cardboard_sheet_export: bool
-export_cardboard_sheet_width: int
-export_cardboard_sheet_height: int
-export_cardboard_sheet_mirror: bool
-export_paper_sheet_export: bool
-export_paper_sheet_width: int
-export_paper_sheet_height: int
-export_pdf_export: bool
-export_pdf_line_thickness: float
-export_pdf_label_size: int
-export_nesting_margin: int
-export_nesting_gap: int
-export_pieces_amount_booklets: int
-export_pieces_amount_test_pieces: int
-export_cut_line_thickness: float
-export_cut_line_color: str
-export_cut_line_dashes: str
-export_fold_line_thickness: float
-export_fold_line_color: str
-export_fold_line_dashes: str
-export_fold_line_gap: int
-export_engrave_line_thickness: float
-export_engrave_line_color: str
-export_engrave_line_dashes: str
-export_end_line_thickness: float
-export_end_line_color: str
-export_end_line_dashes: str
-export_end_line_min_free: int
+class _ViewerAnimation:
+    dial_duration: int
+    step_pause: float
+    final_pause: int
+    end_pause: int
+
+class _ViewerUi:
+    theme: str
+
+class _ViewerBallot:
+    votes: tuple[int, ...]
+    propositions: tuple[str, ...]
+    participants: tuple[int, ...]
+
+class _ViewerPositions:
+    booklet_distance: int
+    dipsticks_distance: int
+    dipsticks_gap: int
+    proposals_distance: int
+    proposals_gap: int
+
+class _AssemblyGeneral:
+    group_label: str
+
+class _AssemblyCut:
+    label: str
+    color: str
+
+class _AssemblyEngraving:
+    label: str
+    color: str
+    thickness: float
+
+class _MaterialsCardboard:
+    thickness: int
+    label: str
+    color: str
+
+class _MaterialsPaper:
+    grammage: int
+    label: str
+    color: str
+
+class _ConstructionFillet:
+    large: float
+    light: float
+
+class _ConstructionBend:
+    radius: float
+
+class _ConstructionText:
+    font: str
+
+class _ConstructionRivets:
+    label: str
+    color: str
+    diam: int
+    head_diam: int
+    head_thickness: int
+    length: float
+
+class _MeritProfileGeneral:
+    group_label: str
+
+class _MeritProfileDisplayStand:
+    group_label: str
+    size: int
+    wrap_length: int
+    top_arc_margin: int
+
+class _MeritProfileStrip:
+    right_width: int
+    left_width: int
+    stop: float
+    barb: int
+    overhang: int
+
+class _MeritProfileFoot:
+    width: int
+    strip: int
+    hole_diam: int
+    notch_width: int
+    notch_height: int
+    notch_inset: int
+
+class _MeritProfileWedge:
+    width: int
+    height: int
+    inset: int
+    tab_width: int
+    tab_depth: int
+
+class _MeritProfileFootText:
+    size: float
+    offset: int
+    template: str
+    date_format: str
+    spacing: int
+
+class _MeritProfileProposalSlots:
+    spacing: int
+    height: int
+    tail: int
+
+class _MeritProfileDipstickSlots:
+    diameter: int
+    tail: int
+
+class _MeritProfileDials:
+    group_label: str
+    labels: tuple[str, ...]
+    colors: tuple[str, ...]
+    travel: int
+    diameter: int
+    disc_diameter: int
+    tab_step: int
+    tab_height: int
+    smiley_size: int
+    window_width: int
+    window_angle: int
+    window_margin: int
+    notch_size: float
+
+class _BookletGeneral:
+    group_label: str
+    size: float
+    rivet_inset: int
+
+class _BookletCover:
+    group_label: str
+    clearance: float
+    notch_rib: float
+
+class _BookletPages:
+    group_label: str
+    animation_angle: int
+    smiley_size: float
+    smiley_gap: float
+
+class _BookletTabs:
+    height: int
+    position: int
+
+class _AccessoriesDipsticks:
+    group_label: str
+    tick_length: float
+    digit_size: float
+    digit_gap: float
+    digit_step_from: int
+    ear_length: int
+    bottom_depth: int
+    notch_width: int
+
+class _AccessoriesProposalSheets:
+    group_label: str
+    width: int
+    height: float
+    text_size: int
+
+class _AccessoriesTestBoard:
+    group_label: str
+    width: int
+    height: int
+    margin: int
+    zigzag_step: int
+    zigzag_amplitude: int
+
+class _ExportCardboardSheet:
+    enable: bool
+    width: int
+    height: int
+    mirror: bool
+
+class _ExportPaperSheet:
+    enable: bool
+    width: int
+    height: int
+
+class _ExportPdf:
+    enable: bool
+    line_thickness: float
+    label_size: int
+
+class _ExportNesting:
+    margin: int
+    gap: int
+
+class _ExportPiecesAmount:
+    booklets: int
+    test_pieces: int
+
+class _ExportCutLine:
+    thickness: float
+    color: str
+    dashes: str
+
+class _ExportFoldLine:
+    thickness: float
+    color: str
+    dashes: str
+    gap: int
+
+class _ExportEngraveLine:
+    thickness: float
+    color: str
+    dashes: str
+
+class _ExportEndLine:
+    thickness: float
+    color: str
+    dashes: str
+    min_free: int
+
+class _Viewer:
+    animation: _ViewerAnimation
+    ui: _ViewerUi
+    ballot: _ViewerBallot
+    positions: _ViewerPositions
+
+class _Assembly:
+    general: _AssemblyGeneral
+    cut: _AssemblyCut
+    engraving: _AssemblyEngraving
+
+class _Materials:
+    cardboard: _MaterialsCardboard
+    paper: _MaterialsPaper
+
+class _Construction:
+    fillet: _ConstructionFillet
+    bend: _ConstructionBend
+    text: _ConstructionText
+    rivets: _ConstructionRivets
+
+class _MeritProfile:
+    general: _MeritProfileGeneral
+    display_stand: _MeritProfileDisplayStand
+    strip: _MeritProfileStrip
+    foot: _MeritProfileFoot
+    wedge: _MeritProfileWedge
+    foot_text: _MeritProfileFootText
+    proposal_slots: _MeritProfileProposalSlots
+    dipstick_slots: _MeritProfileDipstickSlots
+    dials: _MeritProfileDials
+
+class _Booklet:
+    general: _BookletGeneral
+    cover: _BookletCover
+    pages: _BookletPages
+    tabs: _BookletTabs
+
+class _Accessories:
+    dipsticks: _AccessoriesDipsticks
+    proposal_sheets: _AccessoriesProposalSheets
+    test_board: _AccessoriesTestBoard
+
+class _Export:
+    cardboard_sheet: _ExportCardboardSheet
+    paper_sheet: _ExportPaperSheet
+    pdf: _ExportPdf
+    nesting: _ExportNesting
+    pieces_amount: _ExportPiecesAmount
+    cut_line: _ExportCutLine
+    fold_line: _ExportFoldLine
+    engrave_line: _ExportEngraveLine
+    end_line: _ExportEndLine
+
+viewer: _Viewer
+assembly: _Assembly
+materials: _Materials
+construction: _Construction
+merit_profile: _MeritProfile
+booklet: _Booklet
+accessories: _Accessories
+export: _Export
 
 def compute(overrides: dict[str, object]) -> dict[str, object]: ...
+def apply(values: dict[str, object]) -> None: ...
+def current() -> dict[str, object]: ...

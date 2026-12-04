@@ -85,17 +85,17 @@ def test_end_line_is_a_gap_after_the_last_piece_within_the_margins() -> None:
     """La ligne de fin est à `gap` des pièces, de marge à marge sur la largeur."""
     ends = end_line([placed_square(10)], (100, 50))
     assert ends == (
-        (10 + c.export_nesting_gap, c.export_nesting_margin),
-        (10 + c.export_nesting_gap, 50 - c.export_nesting_margin),
+        (10 + c.export.nesting.gap, c.export.nesting.margin),
+        (10 + c.export.nesting.gap, 50 - c.export.nesting.margin),
     )
 
 
 def test_end_line_is_dropped_when_little_sheet_is_left() -> None:
     """Sans la part de feuille libre minimale, il n'y a pas de ligne de fin."""
     length = 100
-    free = c.export_end_line_min_free / 100 * length
+    free = c.export.end_line.min_free / 100 * length
     # Juste assez libre : la ligne est là
-    enough = length - free - c.export_nesting_gap
+    enough = length - free - c.export.nesting.gap
     assert end_line([placed_square(enough)], (length, 50))
     # Un peu moins : elle disparaît
     assert end_line([placed_square(enough + 1)], (length, 50)) is None

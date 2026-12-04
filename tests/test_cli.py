@@ -94,8 +94,8 @@ def test_export_refuses_an_invalid_config(
     """Une config invalide fait échouer `kijuma export`, sans rien écrire."""
     file = tmp_path / "kijuma.yml"
     file.write_text(
-        "export:\n  cardboard_sheet:\n    export: false\n"
-        "  paper_sheet:\n    export: false\n",
+        "export:\n  cardboard_sheet:\n    enable: false\n"
+        "  paper_sheet:\n    enable: false\n",
     )
     with pytest.raises(SystemExit):
         cli.main(["--config", str(file), "export", str(tmp_path / "sortie")])
