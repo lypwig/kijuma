@@ -31,7 +31,7 @@ VOLUME_TOLERANCE = 0.05  # mm³, bruit de calcul d'un cylindre confondu avec son
 
 
 def cover_group() -> Shape:
-    """Retourne le groupe de la couverture : son carton et ses smileys."""
+    """Retourne le groupe de la couverture : son carton."""
     return next(p for p in booklet().children if p.label == c.booklet_cover_group_label)
 
 
@@ -44,14 +44,19 @@ def cover() -> Shape:
 @pytest.fixture(scope="module")
 def pages() -> list[Shape]:
     """Retourne les pages du livret, de l'arrière à l'avant."""
+    return [group.children[0] for group in page_groups()]
+
+
+def page_groups() -> list[Shape]:
+    """Retourne les groupes des pages : chacune avec son smiley."""
     group = next(p for p in booklet().children if p.label == c.booklet_pages_group_label)
     return list(group.children)
 
 
 @pytest.fixture(scope="module")
 def engraving() -> Shape:
-    """Retourne les smileys gravés sur la couverture avant."""
-    return next(p for p in cover_group().children if p.label == c.engraving[0])
+    """Retourne les smileys gravés sur les pages, réunis."""
+    return Compound([g.children[1] for g in page_groups()])
 
 
 @pytest.fixture(scope="module")
@@ -414,11 +419,11 @@ def test_pages_are_in_their_own_group() -> None:
         c.booklet_pages_group_label,
         c.rivet[0],
     ]
-    assert [p.label for p in children[0].children] == [
-        c.cardboard[0],
-        c.engraving[0],
-    ]
+    assert [p.label for p in children[0].children] == [c.cardboard[0]]
     assert len(children[1].children) == len(c.dials)
+    # Chaque page est un groupe : son papier, puis son smiley
+    for group in children[1].children:
+        assert [p.label for p in group.children] == [group.label, c.engraving[0]]
 
 
 def test_pages_are_named_like_the_dials(pages: list[Shape]) -> None:
@@ -462,28 +467,32 @@ def smiley_wires(engraving: Shape, rank: int) -> list[Wire]:
     return [w for w in engraving.wires() if abs(w.center().Z - tab_z(rank)) < half]
 
 
-def test_smileys_are_engraved_on_the_front_of_the_cover(
-    cover: Shape,
-    engraving: Shape,
-) -> None:
-    """Les smileys sont gravés sur la face avant de la couverture, contre elle."""
-    outer, box = cover.bounding_box(), engraving.bounding_box()
-    assert pytest.approx(outer.min.Y, abs=TOLERANCE) == box.max.Y
-    assert pytest.approx(0, abs=TOLERANCE) == box.size.Y
-    assert len(engraving.wires()) == 3 * len(c.dials)
+def test_smileys_are_engraved_on_the_front_of_their_page() -> None:
+    """Chaque smiley est gravé sur la face avant de sa page, contre elle."""
+    for group in page_groups():
+        page, mark = group.children
+        assert (
+            pytest.approx(page.bounding_box().min.Y, abs=TOLERANCE)
+            == mark.bounding_box().max.Y
+        )
+        assert pytest.approx(0, abs=TOLERANCE) == mark.bounding_box().size.Y
+        assert len(mark.wires()) == 3  # noqa: PLR2004 - 2 yeux, 1 bouche
 
 
-def test_each_smiley_is_beside_its_tab(engraving: Shape) -> None:
-    """Chaque smiley est centré sur son onglet, à `booklet_smiley_gap` de l'encoche."""
+def test_each_smiley_is_on_the_tab_seen_through_its_notch(engraving: Shape) -> None:
+    """Chaque smiley est sur son onglet, à `booklet_smiley_gap` du bord, dans l'encoche."""
     left = center_x() - c.booklet_size / 2
-    start = left + notch_radius() + c.booklet_smiley_gap
     for rank in range(len(c.dials)):
         wires = smiley_wires(engraving, rank)
         assert len(wires) == 3  # noqa: PLR2004 - 2 yeux, 1 bouche
         box = Compound(wires).bounding_box()
-        assert start - TOLERANCE <= box.min.X
-        assert min(tab_pitch(), c.booklet_smiley_size) + TOLERANCE >= box.size.Z
+        assert left + c.booklet_smiley_gap - TOLERANCE <= box.min.X
         assert pytest.approx(tab_z(rank), abs=c.booklet_smiley_size / 2) == box.center().Z
+        # Tout le smiley est dans le demi-cercle de l'encoche, où l'onglet se voit
+        for wire in wires:
+            for vertex in wire.vertices():
+                reach = sqrt((vertex.X - left) ** 2 + (vertex.Z - tab_z(rank)) ** 2)
+                assert reach <= notch_radius() + TOLERANCE
 
 
 def test_smiley_moods_go_from_big_smile_to_big_frown(engraving: Shape) -> None:
@@ -518,6 +527,6 @@ def test_smiley_eyes_are_vertical_lines_and_symmetric(engraving: Shape) -> None:
         for eye in eyes:
             box = eye.bounding_box()
             assert pytest.approx(0, abs=TOLERANCE) == box.size.X
-            assert 2 * c.line_width < box.size.Z
+            assert c.line_width < box.size.Z
         middle = (left.center().X + right.center().X) / 2
         assert middle == pytest.approx(Compound(wires).bounding_box().center().X, abs=0.01)

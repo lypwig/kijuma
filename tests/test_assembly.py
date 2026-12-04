@@ -139,6 +139,6 @@ def leaf_labels(shape: Shape) -> list[str]:
 def test_every_engraving_is_labelled_the_same() -> None:
     """Toutes les gravures, du dos au livret, portent le même nom."""
     labels = [*leaf_labels(merit_profile()), *leaf_labels(booklet())]
-    # Les cadrans, le dos, la jauge, le libellé, et la couverture du livret
-    assert labels.count(c.engraving[0]) == len(c.dials) + 4
+    # Les cadrans et les pages du livret, le dos, la jauge et le libellé
+    assert labels.count(c.engraving[0]) == 2 * len(c.dials) + 3
     assert not {"Graduations", "Smileys", "Texte"} & set(labels)

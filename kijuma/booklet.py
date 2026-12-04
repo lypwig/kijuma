@@ -270,22 +270,18 @@ def cover() -> Part:
     return u.painted(builder.part, c.cardboard)
 
 
-def smiley_centers() -> list[tuple[float, float]]:
-    """Retourne les centres des smileys de la couverture avant, dans le plan (X, Z)."""
+def smiley_center(rank: int) -> tuple[float, float]:
+    """Retourne le centre du smiley de la page n° `rank`, sur son onglet, dans (X, Z)."""
     left = center_x() - c.booklet_size / 2
-    x = left + notch_radius() + c.booklet_smiley_gap + c.booklet_smiley_size / 2
     top = center_z() + c.booklet_size / 2 - c.booklet_notch_inset
-    return [(x, top - (rank + 0.5) * tab_pitch()) for rank in range(len(c.dials))]
+    x = left + c.booklet_smiley_gap + c.booklet_smiley_size / 2
+    return x, top - (rank + 0.5) * tab_pitch()
 
 
-def smiley_wires() -> list[Wire]:
-    """Retourne les lignes des smileys de la couverture avant, dans le plan (X, Z)."""
-    count = len(c.dials)
-    return [
-        line
-        for rank, center in enumerate(smiley_centers())
-        for line in smiley_lines(center, mood(rank, count), c.booklet_smiley_size)
-    ]
+def smiley_wires(rank: int) -> list[Wire]:
+    """Retourne les lignes du smiley de la page n° `rank`, dans le plan (X, Z)."""
+    mood_of_rank = mood(rank, len(c.dials))
+    return smiley_lines(smiley_center(rank), mood_of_rank, c.booklet_smiley_size)
 
 
 def flat_face(part: Part) -> Face:
@@ -300,9 +296,9 @@ def bend_length() -> float:
     return pi / 2 * (c.bend_radius + c.cardboard_thickness / 2)
 
 
-def flat_cover() -> tuple[Face, list[Wire]]:
+def flat_cover() -> Face:
     """
-    Déplie la couverture en une bande : retourne son contour et ses smileys à plat.
+    Déplie la couverture en une bande : retourne son contour à plat.
 
     Le côté arrière est en haut, avec le bas à y = 0. Viennent ensuite le pli, la tranche,
     le pli, et le côté avant, retourné : il se prolonge vers le bas, comme à l'ouverture.
@@ -327,15 +323,13 @@ def flat_cover() -> tuple[Face, list[Wire]]:
     outline = faces[0]
     for face in faces[1:]:
         outline = outline.fuse(face).clean().face()
-    smileys = [line.moved(shift).mirror(Plane.XZ).moved(down) for line in smiley_wires()]
-    return outline, smileys
+    return outline
 
 
-def smileys() -> Compound:
-    """Construit les smileys gravés sur la couverture avant, à côté de chaque onglet."""
-    # Le plan XZ a sa normale vers -Y : la gravure ressort de la face avant, vers l'avant
-    front = u.base_back - stack_thickness()
-    return u.engrave(smiley_wires(), Plane.XZ.offset(-front))
+def smiley(rank: int, depth: float) -> Compound:
+    """Construit le smiley gravé sur la face avant de la page n° `rank`, à `depth`."""
+    # Le plan XZ a sa normale vers -Y : la face avant est à une profondeur positive
+    return u.engrave(smiley_wires(rank), Plane.XZ.offset(depth + u.PAPER_THICKNESS))
 
 
 def booklet() -> Compound:
@@ -352,8 +346,11 @@ def booklet() -> Compound:
     depth = -u.base_back + c.cardboard_thickness + c.booklet_clearance
     pages = []
     for label, color in c.dials:
-        page = leaf(depth, u.PAPER_THICKNESS, slot=len(pages))
-        pages.append(u.painted(page, (label, color)))
+        rank = len(pages)
+        page = u.painted(leaf(depth, u.PAPER_THICKNESS, slot=rank), (label, color))
+
+        # Chaque page est un groupe avec son smiley, gravé sur son onglet
+        pages.append(Compound(label=label, children=[page, smiley(rank, depth)]))
         depth += u.PAPER_THICKNESS
     depth += c.booklet_clearance + c.cardboard_thickness
 
@@ -362,5 +359,5 @@ def booklet() -> Compound:
     pin = rivet(stack_thickness())
     pin.locate(Location((x, -depth, z), (90, 0, 0)))
     pages_group = Compound(label=c.booklet_pages_group_label, children=pages)
-    cover_group = Compound(label=c.booklet_cover_group_label, children=[cover(), smileys()])
+    cover_group = Compound(label=c.booklet_cover_group_label, children=[cover()])
     return Compound(label=c.booklet_group_label, children=[cover_group, pages_group, pin])

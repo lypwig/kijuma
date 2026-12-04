@@ -152,8 +152,8 @@ booklet_distance = 30  # espace entre le présentoir et le livret
 booklet_tab_depth = 3  # profondeur des onglets : le bord gauche que les pages perdent
 booklet_notch_inset = 15  # distance entre le haut du livret et le 1er onglet, à gauche
 booklet_notch_rib = 1.5  # carton laissé entre deux encoches, en mm
-booklet_smiley_size = 6  # taille des smileys
-booklet_smiley_gap = 2  # écart entre l'encoche et les smileys
+booklet_smiley_size = 2.7  # taille des smileys, gravés sur l'onglet de chaque page
+booklet_smiley_gap = 0.1  # écart entre le bord de l'onglet et son smiley
 booklet_clearance = 0.25  # jeu entre la couverture et les feuillets, de chaque côté
 booklet_rivet_inset = 10  # distance du rivet au coin haut gauche
 

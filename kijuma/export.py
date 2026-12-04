@@ -19,7 +19,7 @@ from . import card as card_module
 from . import config as c
 from . import utils as u
 from .base import base_sheet, foot_frame, foot_strokes, is_foot_inner, wrap_slits
-from .booklet import bend_length, flat_cover, flat_face, leaf, spine_width
+from .booklet import bend_length, flat_cover, flat_face, leaf, smiley_wires, spine_width
 from .card import card_digits, card_outline, card_ticks
 from .dial import dial_angle, dial_sheet, engraving_marks
 from .label import label_engraving, label_outline
@@ -232,9 +232,9 @@ def cover_piece() -> Piece:
     Retourne le patron de la couverture du livret : une bande d'une pièce, pliée deux fois.
 
     Les côtés sont reliés par la tranche, entre deux plis. Les trous du rivet sont à
-    découper, et les smileys de la couverture avant à graver.
+    découper.
     """
-    outline, smileys = flat_cover()
+    outline = flat_cover()
     box = outline.bounding_box()
 
     # Les plis sont tracés à mi-longueur des bandes qui relient les côtés à la tranche
@@ -249,7 +249,7 @@ def cover_piece() -> Piece:
         outline.moved(shift),
         [wire.moved(shift) for wire in (outline.outer_wire(), *outline.inner_wires())],
         [fold.moved(shift) for fold in folds],
-        [wire.moved(shift) for wire in smileys],
+        [],
     )
 
 
@@ -508,7 +508,8 @@ def paper_pieces(
     for i, (label, _) in enumerate(c.dials):
         if amount:
             page = flat_face(leaf(0, u.PAPER_THICKNESS, slot=i))
-            piece = paper_piece(page, f"{c.booklet_pages_group_label} {label}")
+            name = f"{c.booklet_pages_group_label} {label}"
+            piece = paper_piece(page, name, smiley_wires(i))
             pieces.extend(copies(piece, amount))
     return pieces
 

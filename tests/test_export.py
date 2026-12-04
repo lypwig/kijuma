@@ -392,9 +392,9 @@ def test_cover_is_one_strip_with_two_folds() -> None:
     first, second = sorted(piece.folds, key=lambda f: -f.center().Y)
     gap = first.center().Y - second.center().Y
     assert gap == pytest.approx(bend_length() + spine_width())
-    # Les deux trous de rivet sont à découper, et les smileys à graver
+    # Les deux trous de rivet sont à découper
     assert len(piece.cuts) == 3  # noqa: PLR2004
-    assert len(piece.engravings) == 3 * len(c.dials)
+    assert not piece.engravings
 
 
 def test_cover_area_is_the_one_of_the_cover() -> None:
@@ -463,11 +463,13 @@ def test_engravings_are_single_lines() -> None:
 
 
 def test_engravings_have_the_dials_and_the_cover() -> None:
-    """Les cadrans (papier) gravent smiley et arc, la couverture (carton) ses smileys."""
+    """Les cadrans gravent smiley et arc, les pages leur smiley, et la couverture rien."""
     counts = {p.label: len(p.engravings) for p in [*flat_pieces(), *paper_pieces()]}
     for label, _ in c.dials:
         assert counts[label] == EYES_AND_MOUTH + 2
-    assert counts[c.booklet_cover_group_label] == EYES_AND_MOUTH * len(c.dials)
+    assert counts[c.booklet_cover_group_label] == 0
+    for label, _ in c.dials:
+        assert counts[f"{c.booklet_pages_group_label} {label}"] == EYES_AND_MOUTH
     # Le texte du pied est gravé sur le présentoir
     assert counts[c.base_group_label] > 0
 
