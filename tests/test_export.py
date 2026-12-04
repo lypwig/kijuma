@@ -1,5 +1,6 @@
 """Vérifie le rangement des patrons sur la feuille et l'export SVG."""
 
+import re
 from itertools import combinations
 from math import hypot, pi
 from pathlib import Path
@@ -22,6 +23,7 @@ from kijuma.export import (
     calibration_piece,
     calibration_pieces,
     cover_piece,
+    export_cardboard,
     export_svg,
     flat_piece,
     flat_pieces,
@@ -144,6 +146,84 @@ def test_svg_has_no_end_line_when_the_sheet_is_nearly_full(
     export_svg(placements, str(path), (length, SHEET[1]))
     root = ET.parse(path).getroot()  # noqa: S314
     assert "Fin" not in [g.get("id") for g in root]
+
+
+def test_mirrored_piece_is_flipped_along_the_sheet_length(
+    placements: list[Placement],
+) -> None:
+    """Le patron en miroir échange la gauche et la droite de la feuille, pas la hauteur."""
+    length = SHEET[0]
+    for placement in placements:
+        piece = placement.placed()
+        flipped = piece.mirrored(length)
+        box, mirror = piece.outline.bounding_box(), flipped.outline.bounding_box()
+        assert pytest.approx(length - box.max.X, abs=TOLERANCE) == mirror.min.X
+        assert pytest.approx(length - box.min.X, abs=TOLERANCE) == mirror.max.X
+        assert pytest.approx((box.min.Y, box.max.Y)) == (mirror.min.Y, mirror.max.Y)
+        assert len(flipped.cuts) == len(piece.cuts)
+        assert len(flipped.folds) == len(piece.folds)
+        assert len(flipped.engravings) == len(piece.engravings)
+        assert flipped.mirrored(length).outline.area == pytest.approx(piece.outline.area)
+
+
+def test_svg_mirror_flips_cuts_folds_engravings_and_the_end_line(
+    placements: list[Placement],
+    tmp_path: Path,
+) -> None:
+    """En miroir, les tracés du SVG sont retournés dans la feuille, avec la ligne de fin."""
+    straight, flipped = tmp_path / "droit.svg", tmp_path / "miroir.svg"
+    export_svg(placements, str(straight), SHEET)
+    export_svg(placements, str(flipped), SHEET, mirror=True)
+
+    def abscissas(path: Path) -> dict[str, list[float]]:
+        """Retourne les abscisses des lignes de fin et des tracés, par type de calque."""
+        root = ET.parse(path).getroot()  # noqa: S314
+        (end,) = (g for g in root if g.get("id") == "Fin")
+        result = {"Fin": [float(end[0][0].get("x1", ""))]}
+        for kind, layers in svg_layers(root).items():
+            if kind == "Fin":
+                continue
+            xs: list[float] = []
+            for shape in layers:
+                if shape.tag.endswith("}line"):
+                    xs += [float(shape.get("x1", "")), float(shape.get("x2", ""))]
+                    continue
+                # Points d'un tracé : M et L ont (x, y), A finit par (x, y) après 5 nombres
+                for command, numbers in re.findall(r"([MLA])([^MLA]*)", shape.get("d", "")):
+                    values = [
+                        float(n) for n in re.findall(r"-?\d+(?:\.\d+)?(?:e-?\d+)?", numbers)
+                    ]
+                    xs.append(values[5] if command == "A" else values[0])
+            result[kind] = xs
+        return result
+
+    before, after = abscissas(straight), abscissas(flipped)
+    assert after["Fin"][0] == pytest.approx(SHEET[0] - before["Fin"][0], abs=TOLERANCE)
+    for kind in ("Decoupe", "Pliage"):
+        assert before[kind]
+        assert min(after[kind]) == pytest.approx(SHEET[0] - max(before[kind]), abs=0.01)
+        assert max(after[kind]) == pytest.approx(SHEET[0] - min(before[kind]), abs=0.01)
+
+
+def test_cardboard_is_mirrored_only_when_configured(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """Le SVG du carton est en miroir avec `export_cardboard_mirror`, pas sans."""
+    assert c.export_cardboard_mirror is False  # le carton n'est pas retourné par défaut
+    pieces = [flat_pieces(0)[0]]
+    monkeypatch.setattr("kijuma.export.flat_pieces", lambda _=None: pieces)
+    monkeypatch.setattr("kijuma.export.calibration_pieces", lambda _=None: [])
+    size = (1000, 700)
+    ends = []
+    for mirror in (False, True):
+        monkeypatch.setattr(c, "export_cardboard_mirror", mirror)
+        (sheet,) = export_cardboard(tmp_path / f"{mirror}.svg", size)
+        root = ET.parse(tmp_path / f"{mirror}.svg").getroot()  # noqa: S314
+        (end,) = (g for g in root if g.get("id") == "Fin")
+        ends.append(float(end[0][0].get("x1", "")))
+        assert sheet.size == size
+    assert ends[1] == pytest.approx(size[0] - ends[0], abs=TOLERANCE)
 
 
 def test_svg_group_ids_stay_unique_for_copies() -> None:

@@ -29,6 +29,7 @@ export_test_pieces_amount = 1  # nombre de platines de test exportées sur la 1�
 # --- Feuille ---
 export_cardboard_sheet_size = (650, 500)  # longueur et largeur de la feuille de carton
 export_paper_sheet_size = (700, 500)  # longueur et largeur de la feuille de papier
+export_cardboard_mirror = False  # SVG du carton en miroir, pour le poser verso vers le haut
 
 # --- Marges ---
 export_margin = 5  # marge entre les pièces et le bord de la feuille

@@ -387,7 +387,13 @@ def finish_svg(
     tree.write(path, encoding="utf-8", xml_declaration=True)
 
 
-def export_svg(placements: list[Placement], path: str, sheet: tuple[float, float]) -> None:
+def export_svg(
+    placements: list[Placement],
+    path: str,
+    sheet: tuple[float, float],
+    *,
+    mirror: bool = False,
+) -> None:
     """
     Écrit le SVG de la feuille `sheet` (longueur, largeur) : un groupe par pièce.
 
@@ -396,8 +402,14 @@ def export_svg(placements: list[Placement], path: str, sheet: tuple[float, float
     config. Chaque pli est tracé par une ou deux lignes (`Piece.fold_marks`). Un dernier
     groupe, `Fin`, est la ligne verticale où le rangement s'arrête, à l'écart et dans les
     marges de la config, sauf s'il reste trop peu de feuille.
+
+    Avec `mirror`, toute la feuille est retournée en miroir, d'avant en arrière : le carton
+    se pose verso vers le haut, sans que les pièces sortent de la feuille.
     """
+    length = sheet[0]
     moved = [p.placed() for p in placements]
+    if mirror:
+        moved = [piece.mirrored(length) for piece in moved]
     groups = group_ids(moved)
     kinds = (
         ("Decoupe", c.export_cut_line),
@@ -415,7 +427,10 @@ def export_svg(placements: list[Placement], path: str, sheet: tuple[float, float
         svg.add_shape(piece.fold_marks(), f"{group}/Pliage")
         svg.add_shape(piece.engravings, f"{group}/Gravure")
     if ends := end_line(placements, sheet):
-        svg.add_shape(Edge.make_line(*ends), f"{END_GROUP}/{END_GROUP}")
+        line = Edge.make_line(*ends)
+        if mirror:
+            line = line.mirror(Plane.YZ).moved(Location((length, 0, 0)))
+        svg.add_shape(line, f"{END_GROUP}/{END_GROUP}")
     svg.write(path)
     finish_svg(path, [*groups, END_GROUP], sheet, {k: line[2] for k, line in kinds})
 
@@ -551,12 +566,14 @@ def write_sheets(
     sheets: list[list[Placement]],
     path: Path,
     size: tuple[float, float],
+    *,
+    mirror: bool = False,
 ) -> list[Sheet]:
     """Écrit un SVG par feuille, numérotés si plusieurs, et retourne les feuilles."""
     paths = [sheet_path(path, i, len(sheets)) for i in range(len(sheets))]
     for sheet_file, placements in zip(paths, sheets, strict=True):
         logger.info("Écriture de %s", sheet_file)
-        export_svg(placements, str(sheet_file), size)
+        export_svg(placements, str(sheet_file), size, mirror=mirror)
     return [
         Sheet(sheet_file.stem, size, placements)
         for sheet_file, placements in zip(paths, sheets, strict=True)
@@ -572,7 +589,8 @@ def export_cardboard(
     """
     Range les patrons du présentoir et du livret sur du carton, et les écrit.
 
-    Les platines de test sont sur la première feuille seulement.
+    Les platines de test sont sur la première feuille seulement. Les SVG sont en miroir
+    si `export_cardboard_mirror`.
     """
     size = size or c.export_cardboard_sheet_size
     sheets = nest(
@@ -580,7 +598,7 @@ def export_cardboard(
         sheet=size,
         first_sheet=calibration_pieces(test_pieces),
     )
-    written = write_sheets(sheets, path, size)
+    written = write_sheets(sheets, path, size, mirror=c.export_cardboard_mirror)
     for placements in sheets:
         used = used_length(placements)
         area = sum(p.piece.outline.area for p in placements)

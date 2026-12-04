@@ -8,6 +8,7 @@ from math import ceil, hypot
 
 import numpy as np
 from build123d import *
+from build123d.topology.shape_core import Shape
 
 from . import config as c
 
@@ -54,6 +55,18 @@ class Piece:
         folds = [fold.moved(location) for fold in self.folds]
         engravings = [engraving.moved(location) for engraving in self.engravings]
         return Piece(self.label, self.outline.moved(location), cuts, folds, engravings)
+
+    def mirrored(self, length: float) -> "Piece":
+        """Retourne le patron en miroir, d'avant en arrière, sur une feuille de `length`."""
+        shift = Location((length, 0, 0))
+
+        def flip[T: Shape](shape: T) -> T:
+            return shape.mirror(Plane.YZ).moved(shift)
+
+        cuts = [flip(cut) for cut in self.cuts]
+        folds = [flip(fold) for fold in self.folds]
+        engravings = [flip(engraving) for engraving in self.engravings]
+        return Piece(self.label, flip(self.outline), cuts, folds, engravings)
 
     def rotated(self, angle: float) -> "Piece":
         """Retourne le patron pivoté de `angle` degrés, recalé dans l'angle (0, 0)."""
