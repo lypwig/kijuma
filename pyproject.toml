@@ -61,6 +61,7 @@ sequence = [
     { cmd = "ruff format --check" },
     { cmd = "ruff check" },
     { cmd = "ty check" },
+    { cmd = "basedpyright" },
 ]
 
 # necessary for sheet metal until 0.14.0 is out

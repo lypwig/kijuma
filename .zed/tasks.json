@@ -1,0 +1,30 @@
+// Tâches du projet : https://zed.dev/docs/tasks
+[
+  {
+    "label": "apply patch",
+    "command": "nix-shell --run 'wl-paste > git.diff' && git apply git.diff",
+    "reveal": "always",
+    "hide": "never"
+  },
+  {
+    "label": "kijuma show",
+    "command": "nix-shell --run 'uv run kijuma show'",
+    "reveal": "always",
+    "hide": "never",
+    "allow_concurrent_runs": false
+  },
+  {
+    "label": "check",
+    "command": "nix-shell --run 'uv run poe check'",
+    "reveal": "always",
+    "hide": "never",
+    "allow_concurrent_runs": false
+  },
+  {
+    "label": "run tests",
+    "command": "nix-shell --run 'uv run pytest'",
+    "reveal": "always",
+    "hide": "never",
+    "allow_concurrent_runs": false
+  }
+]

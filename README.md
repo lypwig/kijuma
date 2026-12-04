@@ -50,9 +50,9 @@ Via git et uv :
 
 Si vous utilisez Nix, `nix-shell` activera un environnement contenant les dépendances systèmes nécessaires.
 
-Ensuite activez l'environnement Python : `source .venv/bin/activate`.
+Vous pouvez ensuite activer l'environnement Python (`source .venv/bin/activate`) ou lancer les commandes via uv (`uv run <commande>`).
 
-Puis vérifiez l'installation avec `kijuma --version`.
+Vérifiez l'installation avec `kijuma --version`.
 
 ## Usage
 
@@ -95,16 +95,24 @@ Options CLI (`kijuma export --help`) :
 
 ### Analyse statique
 
-Lancez [ruff](https://docs.astral.sh/ruff/) et [ty](https://docs.astral.sh/ty/) :
+La commande [poe](https://poethepoet.natn.io) check lance [ruff](https://docs.astral.sh/ruff/), [ty](https://docs.astral.sh/ty/) et [basedpyright](https://docs.basedpyright.com) :
 
-    uv run ruff check
-    uv run ty check
+    uv run poe check
 
 ### Execution des tests
 
-Ils permettent de vérifier la non-intersection des pièces, la non superposition du développé, etc :
+Les tests [Pytest](https://docs.pytest.org/) permettent de vérifier la non-intersection des pièces, la non superposition du développé, etc :
 
     uv run pytest
+
+### Tâches Zed
+
+Par commodité, les tâches Zed suivantes sont fournies dans `.zed/tasks.json` :
+
+- `apply patch` : copie le contenu du presse-papier dans `git.diff` et applique le patch ;
+- `kijuma show` : lance le viewer ;
+- `check` : lance l'analyse statique ;
+- `run tests` : lance Pyest.
 
 ## Paternité
 
