@@ -50,7 +50,7 @@ def stroke_style(line: tuple[float, str, str]) -> str:
     red, green, blue = (channel / 255 for channel in ImageColor.getrgb(hex_color(color)))
     pattern = " ".join(number(length) for length in parse_dashes(dashes))
     return (
-        f"{number(c.export_pdf_line_width)} w "
+        f"{number(c.export_pdf_line_thickness)} w "
         f"{number(red)} {number(green)} {number(blue)} RG "
         f"[{pattern}] 0 d"
     )
@@ -100,7 +100,7 @@ def page_content(sheet: Sheet) -> bytes:
 
     # Le nom est dans la marge de la feuille, là où il ne gêne aucun patron
     red, green, blue = (channel / 255 for channel in ImageColor.getrgb(LABEL_COLOR)[:3])
-    x, y = c.export_margin, width - c.export_margin - size
+    x, y = c.export_nesting_margin, width - c.export_nesting_margin - size
     commands += [
         "BT",
         f"{number(red)} {number(green)} {number(blue)} rg",

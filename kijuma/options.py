@@ -1,7 +1,8 @@
 """
 Lecture de la config : `config.yml`, et un fichier de config donné avec `--config`.
 
-Le fichier a 2 niveaux : `base:` puis `size:` donne la valeur `base_size`.
+Le fichier a 3 niveaux : section, groupe puis valeur (`merit_profile:`, `display_stand:`,
+`size:` donne `merit_profile_display_stand_size`).
 """
 
 import re
@@ -21,6 +22,7 @@ OVERRIDES: dict[
     object,
 ] = {}  # valeurs du fichier donné, qui remplacent celles de CONFIG
 USER_CONFIG: Path | None = None  # fichier de config donné avec `--config`
+LEVELS = 3  # section, groupe, valeur
 ENTRY = re.compile(r"(\s*)([A-Za-z_]\w*):\s*(.*)$")  # `  nom: valeur  # commentaire`
 
 
@@ -66,23 +68,33 @@ def read_options(source: str, filename: str) -> list[Option]:
     """
     Retourne les valeurs du texte de la config, dans l'ordre.
 
-    Une valeur sous une section est nommée `section_nom`. Lève ValueError, avec `filename`
-    et la ligne, si le texte est invalide ou si une valeur n'est pas sous une section.
+    Le texte a 3 niveaux, section, groupe puis valeur : la valeur `size` du groupe
+    `display_stand` de la section `merit_profile` s'appelle
+    `merit_profile_display_stand_size`. Lève ValueError, avec `filename` et la ligne, si le
+    texte est invalide ou si une valeur n'est pas au 3e niveau.
     """
     found: list[Option] = []
-    section = ""
+    parents: list[tuple[int, str]] = []  # (indentation, nom) de la section, puis du groupe
     for number, line in enumerate(source.splitlines(), 1):
         if not (entry := ENTRY.fullmatch(line)):
             continue
-        indent, key = entry.group(1), entry.group(2)
+        indent, key = len(entry.group(1)), entry.group(2)
         text, _ = split_comment(entry.group(3))
-        if not indent and not text:  # une section : `base:  # Présentoir`
-            section = key
+        while parents and parents[-1][0] >= indent:
+            parents.pop()
+        if not text:  # une section ou un groupe : `merit_profile:`
+            if len(parents) == LEVELS - 1:
+                msg = f"{filename}, ligne {number} : {key} est au {LEVELS + 1}e niveau"
+                raise ValueError(msg)
+            parents.append((indent, key))
             continue
-        if not (indent and section):
-            msg = f"{filename}, ligne {number} : {key} doit être sous une section"
+        name = "_".join([*(parent for _, parent in parents), key])
+        if len(parents) != LEVELS - 1:
+            msg = (
+                f"{filename}, ligne {number} : {name} doit être sous une section "
+                f"et un groupe ({LEVELS} niveaux)"
+            )
             raise ValueError(msg)
-        name = f"{section}_{key}"
         try:
             value = to_tuple(yaml.safe_load(text))
         except yaml.YAMLError as error:

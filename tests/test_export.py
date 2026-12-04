@@ -25,7 +25,6 @@ from kijuma.export import (
     calibration_piece,
     calibration_pieces,
     check_config,
-    check_export_sheets,
     cover_piece,
     export_cardboard,
     export_svg,
@@ -50,7 +49,9 @@ EYES_AND_MOUTH = 3
 TOLERANCE = 1e-3  # mm
 ROTATION_STEP = 90  # pas grossier, pour que le test reste rapide
 SHEET = (1000, 700)  # feuille assez grande pour tout ranger, quelle que soit la config
-DIALS = len(c.dials_labels)  # les patrons des cadrans sont les premiers du papier
+DIALS = len(
+    c.merit_profile_dials_labels,
+)  # les patrons des cadrans sont les premiers du papier
 SMALL_SHEET = (250, 160)  # feuille où un cadran tient, mais pas tout le papier
 
 
@@ -69,27 +70,29 @@ def placed_outlines(placements: list[Placement]) -> list[Face]:
 def test_every_piece_is_placed(placements: list[Placement]) -> None:
     """Le présentoir et la couverture du livret ont un patron, en carton."""
     labels = sorted(p.piece.label for p in placements)
-    assert labels == sorted([c.base_group_label, c.booklet_cover_group_label])
+    assert labels == sorted(
+        [c.merit_profile_display_stand_group_label, c.booklet_cover_group_label],
+    )
 
 
 def test_dials_are_cut_in_paper() -> None:
     """Chaque cadran a son patron, en papier, avant les libellés, jauges et pages."""
     labels = [p.label for p in paper_pieces()]
-    assert labels[:DIALS] == list(c.dials_labels)
-    assert not set(c.dials_labels) & {p.label for p in flat_pieces()}
+    assert labels[:DIALS] == list(c.merit_profile_dials_labels)
+    assert not set(c.merit_profile_dials_labels) & {p.label for p in flat_pieces()}
 
 
 def test_pieces_stay_apart(placements: list[Placement]) -> None:
     """Deux patrons sont séparés d'au moins l'écart demandé, à un pixel près."""
     outlines = placed_outlines(placements)
     gap = min(a.distance_to(b) for a, b in combinations(outlines, 2))
-    assert gap >= c.export_gap - EXPORT_RESOLUTION
+    assert gap >= c.export_nesting_gap - EXPORT_RESOLUTION
 
 
 def test_pieces_stay_within_margins(placements: list[Placement]) -> None:
     """Les patrons restent dans la feuille, à distance de son bord."""
     length, width = SHEET
-    margin = c.export_margin - EXPORT_RESOLUTION
+    margin = c.export_nesting_margin - EXPORT_RESOLUTION
     for outline in placed_outlines(placements):
         box = outline.bounding_box()
         assert margin <= box.min.X <= box.max.X <= length - margin
@@ -135,11 +138,11 @@ def test_svg_has_a_line_where_the_placement_ends(
     (end,) = (g for g in root if g.get("id") == "Fin")
     (layer,) = end
     (line,) = layer
-    x = used_length(placements) + c.export_gap
+    x = used_length(placements) + c.export_nesting_gap
     assert float(line.get("x1", "")) == pytest.approx(x, abs=TOLERANCE)
     assert float(line.get("x2", "")) == pytest.approx(x, abs=TOLERANCE)
     ends = {float(line.get("y1", "")), float(line.get("y2", ""))}
-    assert ends == {c.export_margin, SHEET[1] - c.export_margin}
+    assert ends == {c.export_nesting_margin, SHEET[1] - c.export_nesting_margin}
     red, green, blue = ImageColor.getrgb(hex_color(c.export_end_line_color))[:3]
     assert layer.get("stroke") == f"rgb({red},{green},{blue})"
 
@@ -150,7 +153,7 @@ def test_svg_has_no_end_line_when_the_sheet_is_nearly_full(
 ) -> None:
     """Quand il reste trop peu de feuille après les pièces, il n'y a pas de groupe `Fin`."""
     path = tmp_path / "kijuma.svg"
-    length = used_length(placements) + c.export_gap + 1
+    length = used_length(placements) + c.export_nesting_gap + 1
     export_svg(placements, str(path), (length, SHEET[1]))
     root = ET.parse(path).getroot()  # noqa: S314
     assert "Fin" not in [g.get("id") for g in root]
@@ -217,15 +220,17 @@ def test_cardboard_is_mirrored_only_when_configured(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    """Le SVG du carton est en miroir avec `export_cardboard_mirror`, pas sans."""
-    assert c.export_cardboard_mirror is False  # le carton n'est pas retourné par défaut
+    """Le SVG du carton est en miroir avec `export_cardboard_sheet_mirror`, pas sans."""
+    assert (
+        c.export_cardboard_sheet_mirror is False
+    )  # le carton n'est pas retourné par défaut
     pieces = [flat_pieces(0)[0]]
     monkeypatch.setattr("kijuma.export.flat_pieces", lambda _=None: pieces)
     monkeypatch.setattr("kijuma.export.calibration_pieces", lambda _=None: [])
     size = (1000, 700)
     ends = []
     for mirror in (False, True):
-        monkeypatch.setattr(c, "export_cardboard_mirror", mirror)
+        monkeypatch.setattr(c, "export_cardboard_sheet_mirror", mirror)
         (sheet,) = export_cardboard(tmp_path / f"{mirror}.svg", size)
         root = ET.parse(tmp_path / f"{mirror}.svg").getroot()  # noqa: S314
         (end,) = (g for g in root if g.get("id") == "Fin")
@@ -252,18 +257,20 @@ def test_svg_has_cuts_and_folds(placements: list[Placement], tmp_path: Path) -> 
 
 
 def test_double_fold_is_two_parallel_lines_around_the_fold() -> None:
-    """Un pli est tracé par deux lignes parallèles, écartées de `export_fold_gap`."""
+    """Un pli est tracé par deux lignes parallèles, écartées de `export_fold_line_gap`."""
     fold = Edge.make_line((10, 5, 0), (40, 25, 0))
     first, second = double_fold(fold)
     assert first.length == pytest.approx(fold.length)
     assert second.length == pytest.approx(fold.length)
     assert first.tangent_at(0.5).dot(second.tangent_at(0.5)) == pytest.approx(1)
     # Chacune est à la demi-écart du pli, de part et d'autre
-    half = c.export_fold_gap / 2
+    half = c.export_fold_line_gap / 2
     middle = Vertex(*fold.center())
     assert first.distance_to(middle) == pytest.approx(half)
     assert second.distance_to(middle) == pytest.approx(half)
-    assert (first.center() - second.center()).length == pytest.approx(c.export_fold_gap)
+    assert (first.center() - second.center()).length == pytest.approx(
+        c.export_fold_line_gap,
+    )
 
 
 def test_svg_draws_each_fold_once_when_single(
@@ -271,8 +278,8 @@ def test_svg_draws_each_fold_once_when_single(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Avec `export_fold_gap` nul, le calque de pliage a un seul trait par pli."""
-    monkeypatch.setattr(c, "export_fold_gap", 0)
+    """Avec `export_fold_line_gap` nul, le calque de pliage a un seul trait par pli."""
+    monkeypatch.setattr(c, "export_fold_line_gap", 0)
     path = tmp_path / "kijuma.svg"
     export_svg(placements, str(path), SHEET)
     root = ET.parse(path).getroot()  # noqa: S314
@@ -295,9 +302,9 @@ def test_svg_lines_use_the_configured_dashes(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Chaque type de calque a les pointillés de la config, continu s'ils sont vides."""
-    monkeypatch.setattr(c, "export_fold_line_width", 0.5)
+    monkeypatch.setattr(c, "export_fold_line_thickness", 0.5)
     monkeypatch.setattr(c, "export_fold_line_dashes", "2 1.5")
-    monkeypatch.setattr(c, "export_cut_line_width", 0.5)
+    monkeypatch.setattr(c, "export_cut_line_thickness", 0.5)
     path = tmp_path / "kijuma.svg"
     export_svg(placements, str(path), SHEET)
     root = ET.parse(path).getroot()  # noqa: S314
@@ -330,7 +337,7 @@ def test_paper_svg_has_cuts_and_text(
 ) -> None:
     """Le SVG du papier a ses contours et trous à découper, et le texte du libellé."""
     path = tmp_path / "papier.svg"
-    export_to(tmp_path, export_sheets=("paper",))
+    export_to(tmp_path, export_cardboard_sheet_export=False, export_pdf_export=False)
     root = ET.parse(path).getroot()  # noqa: S314
     layers = svg_layers(root)
     assert len(layers["Decoupe"]) == cut_count([*paper_pieces(), *calibration_pieces()])
@@ -338,60 +345,41 @@ def test_paper_svg_has_cuts_and_text(
 
 
 def test_main_paper_only(tmp_path: Path, export_to: Callable[..., None]) -> None:
-    """Avec `export_sheets`, seul le SVG du papier est écrit."""
+    """Sans carton exporté, seul le SVG du papier est écrit."""
     folder = tmp_path / "sortie"
-    export_to(folder, export_sheets=("paper",))
+    export_to(folder, export_cardboard_sheet_export=False, export_pdf_export=False)
     assert [f.name for f in folder.iterdir()] == [PAPER_FILE]
 
 
-def test_check_export_sheets_reads_what_is_exported() -> None:
-    """La liste est séparée par des virgules, sans espaces, majuscules ni doublons."""
-    assert check_export_sheets(("cardboard", "paper", "pdf")) == {
-        "cardboard",
-        "paper",
-        "pdf",
-    }
-    assert check_export_sheets((" Paper ", "PDF", "paper")) == {"paper", "pdf"}
-    assert check_export_sheets(("cardboard",)) == {"cardboard"}
+def test_check_config_reads_what_is_exported(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Le carton, le papier et le PDF sont exportés selon leurs `export` dans la config."""
+    assert check_config() == {"cardboard", "paper", "pdf"}
+    monkeypatch.setattr(c, "export_pdf_export", False)
+    assert check_config() == {"cardboard", "paper"}
+    monkeypatch.setattr(c, "export_cardboard_sheet_export", False)
+    assert check_config() == {"paper"}
 
 
-@pytest.mark.parametrize("text", ["", "pdf", "carton", "paper,svg"])
-def test_check_export_sheets_rejects_invalid_text(text: str) -> None:
-    """Une feuille inconnue, ou un PDF sans carton ni papier, est refusé."""
-    with pytest.raises(ValueError, match=r"feuille|exporter"):
-        check_export_sheets(tuple(text.split(",")))
-
-
-def test_main_exports_what_the_config_says_by_default(
+def test_main_exports_what_the_config_says(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
     export_to: Callable[..., None],
 ) -> None:
-    """Sans `--export-sheets`, `export_sheets` décide : ici le papier et son PDF."""
-    monkeypatch.setattr(c, "export_sheets", ("paper", "pdf"))
-    export_to(tmp_path, card_participants=(5,))
+    """Ici le papier et son PDF, sans le carton."""
+    export_to(
+        tmp_path,
+        export_cardboard_sheet_export=False,
+        viewer_ballot_participants=(5,),
+    )
     assert sorted(f.name for f in tmp_path.iterdir()) == sorted([PAPER_FILE, PDF_FILE])
 
 
-def test_main_export_sheets_option_overrides_the_config(
-    tmp_path: Path,
+def test_check_config_rejects_a_pdf_without_cardboard_nor_paper(
     monkeypatch: pytest.MonkeyPatch,
-    export_to: Callable[..., None],
 ) -> None:
-    """`--export-sheets` remplace la config."""
-    monkeypatch.setattr(c, "export_sheets", ("paper", "pdf"))
-    export_to(tmp_path / "un", export_sheets=("paper",), card_participants=(5,))
-    assert [f.name for f in (tmp_path / "un").iterdir()] == [PAPER_FILE]
-
-
-@pytest.mark.parametrize("value", ["pdf", "carton"])
-def test_check_config_rejects_invalid_export_sheets(
-    monkeypatch: pytest.MonkeyPatch,
-    value: str,
-) -> None:
-    """Des feuilles invalides, ou sans carton ni papier, sont refusées avec un message."""
-    monkeypatch.setattr(c, "export_sheets", (value,))
-    with pytest.raises(ValueError, match=r"feuille|carton"):
+    """Sans carton ni papier exporté, le PDF seul est refusé avec un message."""
+    monkeypatch.setattr(c, "export_cardboard_sheet_export", False)
+    monkeypatch.setattr(c, "export_paper_sheet_export", False)
+    with pytest.raises(ValueError, match="carton"):
         check_config()
 
 
@@ -400,8 +388,8 @@ def test_paper_has_a_label_per_proposal() -> None:
     pieces = paper_pieces(["Pierre", "Paul"])[DIALS:]
     assert len(pieces) == len(paper_pieces()[DIALS:]) + 1
     assert [p.label for p in pieces[:2]] == [
-        f"{c.proposal_group_label} Pierre",
-        f"{c.proposal_group_label} Paul",
+        f"{c.accessories_proposal_sheets_group_label} Pierre",
+        f"{c.accessories_proposal_sheets_group_label} Paul",
     ]
     # Le texte gravé est celui de la proposition : deux textes différents, deux gravures
     lengths = [sum(w.length for w in p.engravings) for p in pieces[:2]]
@@ -414,11 +402,12 @@ def test_export_proposals_override_the_default_label(
     tmp_path: Path,
     export_to: Callable[..., None],
 ) -> None:
-    """Avec `proposal_text_content`, le SVG a un contour de plus par proposition."""
+    """Avec `viewer_ballot_propositions`, le SVG a un contour de plus par proposition."""
     export_to(
         tmp_path,
-        export_sheets=("paper",),
-        proposal_text_content=("A", "B", "C"),
+        export_cardboard_sheet_export=False,
+        export_pdf_export=False,
+        viewer_ballot_propositions=("A", "B", "C"),
     )
     root = ET.parse(tmp_path / PAPER_FILE).getroot()  # noqa: S314
     layers = svg_layers(root)
@@ -430,10 +419,13 @@ def test_export_proposals_override_the_default_label(
 def test_default_proposals_come_from_the_comma_separated_config(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Sans `proposals`, il y a un libellé par proposition de `proposal_text_content`."""
-    monkeypatch.setattr(c, "proposal_text_content", ("A", "B"))
-    labels = labelled(paper_pieces(booklets=0), c.proposal_group_label)
-    assert labels == [f"{c.proposal_group_label} A", f"{c.proposal_group_label} B"]
+    """Sans `proposals`, il y a un libellé par proposition de la config."""
+    monkeypatch.setattr(c, "viewer_ballot_propositions", ("A", "B"))
+    labels = labelled(paper_pieces(booklets=0), c.accessories_proposal_sheets_group_label)
+    assert labels == [
+        f"{c.accessories_proposal_sheets_group_label} A",
+        f"{c.accessories_proposal_sheets_group_label} B",
+    ]
 
 
 def test_paper_has_a_card_per_participant_count() -> None:
@@ -441,8 +433,8 @@ def test_paper_has_a_card_per_participant_count() -> None:
     before = card.PARTICIPANTS_AMOUNT
     pieces = paper_pieces(cards=[8, 20])[DIALS:]
     assert [p.label for p in pieces[1:3]] == [
-        f"{c.card_group_label} 8",
-        f"{c.card_group_label} 20",
+        f"{c.accessories_dipsticks_group_label} 8",
+        f"{c.accessories_dipsticks_group_label} 20",
     ]
     # Plus il y a de participants, plus il y a de traits gravés
     assert len(pieces[2].engravings) > len(pieces[1].engravings)
@@ -453,8 +445,13 @@ def test_export_cards_add_cards(
     tmp_path: Path,
     export_to: Callable[..., None],
 ) -> None:
-    """Avec `card_participants`, le SVG a un contour de découpe par jauge demandée."""
-    export_to(tmp_path, export_sheets=("paper",), card_participants=(5, 8, 9))
+    """Avec les participants de la config, le SVG a un contour de découpe par jauge."""
+    export_to(
+        tmp_path,
+        export_cardboard_sheet_export=False,
+        export_pdf_export=False,
+        viewer_ballot_participants=(5, 8, 9),
+    )
     root = ET.parse(tmp_path / PAPER_FILE).getroot()  # noqa: S314
     layers = svg_layers(root)
     assert len(layers["Decoupe"]) == cut_count(
@@ -476,9 +473,14 @@ def test_main_writes_one_file_per_sheet(
     export_to: Callable[..., None],
 ) -> None:
     """Quand les pièces ne tiennent pas sur une feuille, chaque feuille a son SVG."""
-    monkeypatch.setattr(c, "export_paper_sheet_length", SMALL_SHEET[0])
-    monkeypatch.setattr(c, "export_paper_sheet_width", SMALL_SHEET[1])
-    export_to(tmp_path, export_sheets=("paper",), card_participants=(5, 8))
+    monkeypatch.setattr(c, "export_paper_sheet_width", SMALL_SHEET[0])
+    monkeypatch.setattr(c, "export_paper_sheet_height", SMALL_SHEET[1])
+    export_to(
+        tmp_path,
+        export_cardboard_sheet_export=False,
+        export_pdf_export=False,
+        viewer_ballot_participants=(5, 8),
+    )
     names = sorted(f.name for f in tmp_path.iterdir())
     assert len(names) > 1
     assert names == [f"papier-{i}.svg" for i in range(1, len(names) + 1)]
@@ -489,11 +491,15 @@ def test_export_paper_size_overrides_the_sheet(
     export_to: Callable[..., None],
 ) -> None:
     """Avec `export_paper_sheet_*`, la feuille de papier a cette taille."""
-    config = {"export_sheets": ("paper",), "card_participants": (5, 8)}
+    config = {
+        "export_cardboard_sheet_export": False,
+        "export_pdf_export": False,
+        "viewer_ballot_participants": (5, 8),
+    }
     export_to(
         tmp_path,
-        export_paper_sheet_length=250,
-        export_paper_sheet_width=160,
+        export_paper_sheet_width=250,
+        export_paper_sheet_height=160,
         **config,
     )
     small = len(list(tmp_path.iterdir()))
@@ -509,13 +515,15 @@ def test_cover_is_one_strip_with_two_folds() -> None:
     """La couverture à plat est une bande : deux côtés, une tranche, deux plis."""
     piece = cover_piece()
     box = piece.outline.bounding_box()
-    flap = c.booklet_size - c.cardboard_thickness - c.bend_radius
-    assert pytest.approx(c.booklet_size) == box.size.X
+    flap = (
+        c.booklet_global_size - c.materials_cardboard_thickness - c.construction_bend_radius
+    )
+    assert pytest.approx(c.booklet_global_size) == box.size.X
     assert pytest.approx(2 * flap + 2 * bend_length() + spine_width()) == box.size.Y
     assert len(piece.folds) == 2  # noqa: PLR2004
     # Chaque pli est sur toute la largeur, au milieu d'un pli de la couverture
     for fold in piece.folds:
-        assert fold.length == pytest.approx(c.booklet_size)
+        assert fold.length == pytest.approx(c.booklet_global_size)
     first, second = sorted(piece.folds, key=lambda f: -f.center().Y)
     gap = first.center().Y - second.center().Y
     assert gap == pytest.approx(bend_length() + spine_width())
@@ -529,14 +537,14 @@ def test_cover_area_is_the_one_of_the_cover() -> None:
     area = cover_piece().outline.area
     flaps = leaf(0, 1, notched=True).faces().sort_by(Axis.Y)[0].area * 2
     assert area == pytest.approx(
-        flaps + c.booklet_size * (2 * bend_length() + spine_width()),
+        flaps + c.booklet_global_size * (2 * bend_length() + spine_width()),
     )
 
 
 def test_paper_pieces_have_the_booklet_pages() -> None:
     """Les pages du livret, une par cadran, ont leur patron sur le papier."""
     pages = [p for p in paper_pieces() if p.label.startswith(c.booklet_pages_group_label)]
-    assert [p.label.split(" ", 1)[1] for p in pages] == list(c.dials_labels)
+    assert [p.label.split(" ", 1)[1] for p in pages] == list(c.merit_profile_dials_labels)
     for page in pages:
         assert len(page.cuts) == 2  # le contour et le trou du rivet  # noqa: PLR2004
 
@@ -554,13 +562,15 @@ def test_flat_placement_brings_the_sketch_onto_the_flat_pattern() -> None:
     )
 
 
-@pytest.mark.parametrize("rank", range(len(c.dials_labels)))
+@pytest.mark.parametrize("rank", range(len(c.merit_profile_dials_labels)))
 def test_dial_pattern_has_its_engraving(rank: int) -> None:
     """Le patron d'un cadran a son smiley et son trait de largeur sur l'onglet, et l'arc."""
     _, sheet = dial_sheet(dial_angle(rank))
     piece = flat_piece("Cadran", sheet, engraving_marks(rank))
     assert len(piece.engravings) == EYES_AND_MOUTH + 2
-    hole = next(w for w in piece.cuts if abs(w.length - pi * c.rivet_diam) < TOLERANCE)
+    hole = next(
+        w for w in piece.cuts if abs(w.length - pi * c.construction_rivets_diam) < TOLERANCE
+    )
     center = hole.edges()[0].arc_center
     # Une rotation autour du rivet garde les distances
     *smiley, mark, arc = (
@@ -575,7 +585,9 @@ def test_dial_pattern_has_its_engraving(rank: int) -> None:
     assert min(mark) == pytest.approx(base, abs=TOLERANCE)
     assert max(mark) == pytest.approx(u.dial_radius, abs=TOLERANCE)
     mean = sum(arc) / len(arc)
-    assert pytest.approx(base, abs=c.line_width) == mean  # l'arc est à sa base
+    assert (
+        pytest.approx(base, abs=c.assembly_engraving_thickness) == mean
+    )  # l'arc est à sa base
     # L'arc est une ligne seule, et non le contour d'un trait épais
     assert max(arc) - min(arc) < TOLERANCE
     assert sum(1 for e in piece.engravings[-1].edges()) == 1
@@ -584,7 +596,10 @@ def test_dial_pattern_has_its_engraving(rank: int) -> None:
 def test_engravings_are_single_lines() -> None:
     """Les gravures du carton sont des lignes ouvertes, pas des contours de traits épais."""
     # Le texte du pied et les chiffres de la platine de test ont des traits fermés
-    exempt = {c.base_group_label, c.test_piece_label}
+    exempt = {
+        c.merit_profile_display_stand_group_label,
+        c.accessories_test_board_group_label,
+    }
     for piece in (p for p in flat_pieces() if p.label not in exempt):
         assert not any(wire.is_closed for wire in piece.engravings)
 
@@ -592,13 +607,13 @@ def test_engravings_are_single_lines() -> None:
 def test_engravings_have_the_dials_and_the_cover() -> None:
     """Les cadrans gravent smiley et arc, les pages leur smiley, et la couverture rien."""
     counts = {p.label: len(p.engravings) for p in [*flat_pieces(), *paper_pieces()]}
-    for label in c.dials_labels:
+    for label in c.merit_profile_dials_labels:
         assert counts[label] == EYES_AND_MOUTH + 2
     assert counts[c.booklet_cover_group_label] == 0
-    for label in c.dials_labels:
+    for label in c.merit_profile_dials_labels:
         assert counts[f"{c.booklet_pages_group_label} {label}"] == EYES_AND_MOUTH
     # Le texte du pied est gravé sur le présentoir
-    assert counts[c.base_group_label] > 0
+    assert counts[c.merit_profile_display_stand_group_label] > 0
 
 
 def labelled(pieces: list[Piece], prefix: str) -> list[str]:
@@ -611,13 +626,13 @@ def test_booklets_amount_gives_one_cover_and_one_set_of_pages_per_copy() -> None
     cover = c.booklet_cover_group_label
     assert labelled(flat_pieces(3), cover) == [f"{cover} {n}" for n in (1, 2, 3)]
     pages = labelled(paper_pieces(booklets=2), c.booklet_pages_group_label)
-    assert len(pages) == 2 * len(c.dials_labels)
+    assert len(pages) == 2 * len(c.merit_profile_dials_labels)
     assert len(set(pages)) == len(pages)  # les exemplaires sont numérotés
 
 
 def test_booklets_amount_defaults_to_the_config() -> None:
-    """Sans nombre donné, le livret est exporté `export_booklets_amount` fois."""
-    with patch.object(c, "export_booklets_amount", 2):
+    """Sans nombre donné, le livret est exporté `export_pieces_amount_booklets` fois."""
+    with patch.object(c, "export_pieces_amount_booklets", 2):
         covers = labelled(flat_pieces(), c.booklet_cover_group_label)
     assert len(covers) == 2  # noqa: PLR2004
 
@@ -635,8 +650,13 @@ def test_export_booklets_set_the_number_of_copies(
     tmp_path: Path,
     export_to: Callable[..., None],
 ) -> None:
-    """Avec `export_booklets_amount`, le papier a les pages d'autant d'exemplaires."""
-    export_to(tmp_path, export_sheets=("paper",), export_booklets_amount=2)
+    """Avec `booklets` exemplaires, le papier a les pages d'autant de livrets."""
+    export_to(
+        tmp_path,
+        export_cardboard_sheet_export=False,
+        export_pdf_export=False,
+        export_pieces_amount_booklets=2,
+    )
     root = ET.parse(tmp_path / PAPER_FILE).getroot()  # noqa: S314
     layers = svg_layers(root)
     assert len(layers["Decoupe"]) == cut_count(
@@ -644,7 +664,10 @@ def test_export_booklets_set_the_number_of_copies(
     )
 
 
-@pytest.mark.parametrize("name", ["export_booklets_amount", "export_test_pieces_amount"])
+@pytest.mark.parametrize(
+    "name",
+    ["export_pieces_amount_booklets", "export_pieces_amount_test_pieces"],
+)
 def test_check_config_rejects_a_negative_number_of_copies(
     monkeypatch: pytest.MonkeyPatch,
     name: str,
@@ -668,20 +691,21 @@ def test_foot_text_is_engraved_on_the_foot_pattern() -> None:
     text = Compound(foot_strokes()).bounding_box()
     assert pytest.approx(text.size.X, abs=1e-3) == box.size.Y
     assert pytest.approx(text.size.Y, abs=1e-3) == box.size.X
-    # Le texte est à `base_foot_text_offset` du milieu du pied, et centré dans sa largeur
+    # Le texte est à `merit_profile_foot_text_offset` du milieu du pied, et centré dans sa
+    # largeur
     fold = max(piece.folds, key=lambda f: f.center().Y)
     middle = box.center().Y - fold.center().Y
     assert middle == pytest.approx(
-        c.base_size / 2 + c.base_foot_text_offset,
-        abs=c.bend_radius + 1,
+        c.merit_profile_display_stand_size / 2 + c.merit_profile_foot_text_offset,
+        abs=c.construction_bend_radius + 1,
     )
     sideways = abs(box.center().X - fold.center().X)
-    assert sideways == pytest.approx(0, abs=c.base_foot_text_size)
+    assert sideways == pytest.approx(0, abs=c.merit_profile_foot_text_size)
 
 
 def test_calibration_piece_is_a_folded_strip_with_a_zigzag_and_digits() -> None:
     """La platine de test mesure 20x50, pliée au milieu, avec un zigzag et 10 chiffres."""
-    width, length = c.test_piece_width, c.test_piece_length
+    length, width = c.accessories_test_board_width, c.accessories_test_board_height
     piece = calibration_piece()
     box = piece.outline.bounding_box()
     assert pytest.approx((width, length)) == (box.size.X, box.size.Y)
@@ -703,38 +727,41 @@ def test_calibration_piece_is_a_folded_strip_with_a_zigzag_and_digits() -> None:
 
 
 def test_calibration_pieces_follow_their_amount() -> None:
-    """Il y a `export_test_pieces_amount` platines, ou le nombre demandé, numérotées."""
-    assert len(calibration_pieces()) == c.export_test_pieces_amount
+    """Il y a `test_pieces` platines, ou le nombre demandé, numérotées."""
+    assert len(calibration_pieces()) == c.export_pieces_amount_test_pieces
     labels = [p.label for p in calibration_pieces(3)]
     assert len(set(labels)) == 3  # noqa: PLR2004
     assert not calibration_pieces(0)
 
 
 def test_calibration_piece_has_rounded_corners() -> None:
-    """Les coins de la platine sont arrondis du rayon `fillet_large`."""
+    """Les coins de la platine sont arrondis du rayon `construction_fillet_large`."""
     outline = calibration_piece().outline
-    width, length = c.test_piece_width, c.test_piece_length
-    assert outline.area < width * length - (4 - pi) * c.fillet_large**2 + TOLERANCE
+    length, width = c.accessories_test_board_width, c.accessories_test_board_height
+    assert (
+        outline.area
+        < width * length - (4 - pi) * c.construction_fillet_large**2 + TOLERANCE
+    )
     assert not any(v.X in (0, width) and v.Y in (0, length) for v in outline.vertices())
 
 
 def test_flat_and_paper_pieces_have_no_test_piece() -> None:
     """Les platines de test ne sont pas dans les patrons : elles vont sur la 1re feuille."""
     for pieces in (flat_pieces(), paper_pieces()):
-        assert not labelled(pieces, c.test_piece_label)
+        assert not labelled(pieces, c.accessories_test_board_group_label)
 
 
 def test_export_test_pieces_set_the_number_of_copies(
     tmp_path: Path,
     export_to: Callable[..., None],
 ) -> None:
-    """Avec `export_test_pieces_amount`, chaque SVG a autant de platines de test."""
+    """Avec `export_pieces_amount_test_pieces`, chaque SVG a autant de platines de test."""
     export_to(
         tmp_path,
-        export_test_pieces_amount=2,
-        export_booklets_amount=0,
-        export_cardboard_sheet_length=1000,
-        export_cardboard_sheet_width=700,
+        export_pieces_amount_test_pieces=2,
+        export_pieces_amount_booklets=0,
+        export_cardboard_sheet_width=1000,
+        export_cardboard_sheet_height=700,
     )
     for name, pieces in (
         (CARDBOARD_FILE, [*flat_pieces(0), *calibration_pieces(2)]),
@@ -762,6 +789,7 @@ def test_wrap_slits_are_cut_lines_on_the_wrap() -> None:
     boxes = [w.bounding_box() for w in slits]
     assert all(piece.outline.is_inside(b.center()) for b in boxes)
     assert (boxes[0].center() - boxes[1].center()).length == pytest.approx(
-        c.base_wrap_slot_spacing - (c.fillet_large + c.base_wrap_slot_v_tail),
+        c.merit_profile_proposal_slots_spacing
+        - (c.construction_fillet_large + c.merit_profile_proposal_slots_tail),
         abs=0.01,
     )

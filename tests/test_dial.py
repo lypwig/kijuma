@@ -15,11 +15,11 @@ TOLERANCE = 0.01  # mm
 def test_dial_angle_follows_the_rank() -> None:
     """Chaque cadran décale son onglet d'un pas."""
     assert dial_angle(0) == 0
-    last = len(c.dials_labels) - 1
+    last = len(c.merit_profile_dials_labels) - 1
     assert dial_angle(last) == pytest.approx(last * u.tab_step_angle)
 
 
-@pytest.mark.parametrize("index", range(len(c.dials_labels)))
+@pytest.mark.parametrize("index", range(len(c.merit_profile_dials_labels)))
 def test_dial_is_flat(index: int) -> None:
     """Le cadran est une plaque plane, d'un seul tenant : ni pli ni languette."""
     part = dial(dial_angle(index))
@@ -31,7 +31,7 @@ def test_dial_is_flat(index: int) -> None:
     assert not any(f.is_bend for f in faces.values())
 
 
-@pytest.mark.parametrize("index", range(len(c.dials_labels)))
+@pytest.mark.parametrize("index", range(len(c.merit_profile_dials_labels)))
 def test_dial_has_only_the_rivet_hole_and_the_window(index: int) -> None:
     """Le cadran n'a ni fente, ni encoche : seulement le trou du rivet et la fenêtre."""
     _, sheet = dial_sheet(dial_angle(index))
@@ -39,7 +39,10 @@ def test_dial_has_only_the_rivet_hole_and_the_window(index: int) -> None:
     (face,) = flat.faces()
     holes = face.inner_wires()
     assert len(holes) == 2  # noqa: PLR2004
-    assert any(h.length == pytest.approx(pi * c.rivet_diam, abs=TOLERANCE) for h in holes)
+    assert any(
+        h.length == pytest.approx(pi * c.construction_rivets_diam, abs=TOLERANCE)
+        for h in holes
+    )
     # Le bord plat est droit, d'un bout à l'autre du disque et de l'arc extérieur
     straight = [e for e in face.outer_wire().edges() if e.geom_type == GeomType.LINE]
     assert any(e.length > u.disc_radius for e in straight)
@@ -47,14 +50,18 @@ def test_dial_has_only_the_rivet_hole_and_the_window(index: int) -> None:
 
 def test_dial_corner_right_of_the_disc_is_rounded() -> None:
     """Le coin à droite du disque, entre son arc et le bord plat, est arrondi."""
-    # Le centre est à `fillet_large` au-dessus du bord plat et à `rayon + fillet_large`
+    # Le centre est à `construction_fillet_large` au-dessus du bord plat et à `rayon +
+    # construction_fillet_large`
     inner = u.disc_radius
-    expected = sqrt((inner + c.fillet_large) ** 2 - c.fillet_large**2), c.fillet_large
+    expected = (
+        sqrt((inner + c.construction_fillet_large) ** 2 - c.construction_fillet_large**2),
+        c.construction_fillet_large,
+    )
     arcs = [
         e
         for e in dial(0).edges()
         if e.geom_type == GeomType.CIRCLE
-        and pytest.approx(c.fillet_large, abs=TOLERANCE) == e.radius
+        and pytest.approx(c.construction_fillet_large, abs=TOLERANCE) == e.radius
         and pytest.approx(expected, abs=TOLERANCE) == (e.arc_center.X, e.arc_center.Z)
     ]
     assert arcs
@@ -74,8 +81,8 @@ def front_arcs(index: int, radius: float) -> list[Edge]:
 
 def test_outer_corners_of_the_flat_edge_are_rounded() -> None:
     """Les coins du bord plat, au départ de l'onglet et au bout de l'arc, sont arrondis."""
-    radius = c.fillet_large
-    index = len(c.dials_labels) // 2
+    radius = c.construction_fillet_large
+    index = len(c.merit_profile_dials_labels) // 2
     inner = u.tab_base_radius
     # Le centre d'un arrondi est à `radius` sous le bord plat, à `rayon - radius` du rivet
     left = -sqrt((inner - radius) ** 2 - radius**2), -radius
@@ -85,7 +92,7 @@ def test_outer_corners_of_the_flat_edge_are_rounded() -> None:
         assert any(center == pytest.approx(expected, abs=TOLERANCE) for center in centers)
 
 
-@pytest.mark.parametrize("index", range(len(c.dials_labels)))
+@pytest.mark.parametrize("index", range(len(c.merit_profile_dials_labels)))
 def test_corner_left_of_the_disc_is_sharp(index: int) -> None:
     """Le coin à gauche du disque, où le bord plat le rejoint, n'est pas arrondi."""
     part = dial(dial_angle(index))
@@ -104,11 +111,11 @@ def window_cylinders(index: int, radius: float) -> list[Face]:
     ]
 
 
-@pytest.mark.parametrize("index", range(len(c.dials_labels)))
+@pytest.mark.parametrize("index", range(len(c.merit_profile_dials_labels)))
 def test_dial_window_is_a_ring_sector_towards_the_outer_half(index: int) -> None:
-    """La fenêtre est un arc de `dial_window_angle` et de largeur `dial_window_width`."""
-    outer = u.disc_radius - c.dial_window_margin
-    inner = outer - c.dial_window_width
+    """La fenêtre est un arc de `window_angle` et de largeur `window_width`."""
+    outer = u.disc_radius - c.merit_profile_dials_window_margin
+    inner = outer - c.merit_profile_dials_window_width
     (wall,) = window_cylinders(index, outer)
     (inner_wall,) = window_cylinders(index, inner)
     # Vers le demi-cercle extérieur : sous le bord plat, symétrique
@@ -116,13 +123,21 @@ def test_dial_window_is_a_ring_sector_towards_the_outer_half(index: int) -> None
     assert pytest.approx(0, abs=TOLERANCE) == wall.center().X
     # La paroi extérieure couvre l'angle de la fenêtre, moins les arrondis des coins
     span = wall.area / (outer * u.dial_thickness)  # en radians
-    rounded = 2 * c.fillet_light / outer
-    assert span == pytest.approx(radians(c.dial_window_angle) - rounded, abs=0.02)
+    rounded = 2 * c.construction_fillet_light / outer
+    assert span == pytest.approx(
+        radians(c.merit_profile_dials_window_angle) - rounded,
+        abs=0.02,
+    )
     assert inner_wall.area / (inner * u.dial_thickness) == pytest.approx(span, abs=0.05)
-    assert outer - inner == c.dial_window_width
+    assert outer - inner == c.merit_profile_dials_window_width
 
 
 def test_dial_window_is_in_the_central_disc_without_touching_the_rivet() -> None:
     """La fenêtre est dans le disque central, entre le trou du rivet et son bord."""
-    assert c.rivet_diam / 2 < u.disc_radius - c.dial_window_margin - c.dial_window_width
-    assert c.dial_window_margin > 0
+    assert (
+        c.construction_rivets_diam / 2
+        < u.disc_radius
+        - c.merit_profile_dials_window_margin
+        - c.merit_profile_dials_window_width
+    )
+    assert c.merit_profile_dials_window_margin > 0

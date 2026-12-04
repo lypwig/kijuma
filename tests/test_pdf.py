@@ -50,7 +50,7 @@ def test_number_has_no_exponent_nor_useless_zeros() -> None:
 
 def test_stroke_style_has_weight_color_and_dashes(monkeypatch: pytest.MonkeyPatch) -> None:
     """Le trait a l'épaisseur du PDF, la couleur RVB et les pointillés du trait donné."""
-    monkeypatch.setattr(c, "export_pdf_line_width", 0.5)
+    monkeypatch.setattr(c, "export_pdf_line_thickness", 0.5)
     assert stroke_style((0.001, "red", "")) == "0.5 w 1 0 0 RG [] 0 d"
     assert stroke_style((0.001, "blue", "3 2")) == "0.5 w 0 0 1 RG [3 2] 0 d"
 
@@ -109,7 +109,7 @@ def test_pdf_draws_two_lines_per_fold_unless_single(
     """Un pli est tracé de deux lignes parallèles, ou d'une seule avec `single`."""
     sheet = square_sheet("a")
     double = build_pdf([sheet]).decode("cp1252").count(" S\n")
-    monkeypatch.setattr(c, "export_fold_gap", 0)
+    monkeypatch.setattr(c, "export_fold_line_gap", 0)
     single = build_pdf([sheet]).decode("cp1252").count(" S\n")
     assert double == single + 1
 
@@ -119,8 +119,11 @@ def test_pdf_has_a_line_where_the_placement_ends() -> None:
     text = build_pdf([square_sheet("a", (60, 40))]).decode("cp1252")
     assert stroke_style(line_style("end")) in text
     # Le carré de test finit à 10 mm : la ligne est à l'écart de là, et dans les marges
-    x = number(10 + c.export_gap)
-    assert f"{x} {number(c.export_margin)} m {x} {number(40 - c.export_margin)} l S" in text
+    x = number(10 + c.export_nesting_gap)
+    assert (
+        f"{x} {number(c.export_nesting_margin)} m "
+        f"{x} {number(40 - c.export_nesting_margin)} l S" in text
+    )
 
 
 def test_pdf_has_no_end_line_when_the_sheet_is_nearly_full() -> None:
@@ -148,8 +151,13 @@ def test_write_pdf_and_main_option(
     """`write_pdf` écrit le fichier, que l'export ajoute avec `pdf` dans la liste."""
     write_pdf([square_sheet("a")], tmp_path / "x.pdf")
     assert (tmp_path / "x.pdf").read_bytes().startswith(b"%PDF-")
-    config = {"card_participants": (5,)}
-    export_to(tmp_path / "avec", export_sheets=("paper", "pdf"), **config)
+    config = {"viewer_ballot_participants": (5,)}
+    export_to(tmp_path / "avec", export_cardboard_sheet_export=False, **config)
     assert (tmp_path / "avec" / PDF_FILE).read_bytes().startswith(b"%PDF-")
-    export_to(tmp_path / "sans", export_sheets=("paper",), **config)
+    export_to(
+        tmp_path / "sans",
+        export_cardboard_sheet_export=False,
+        export_pdf_export=False,
+        **config,
+    )
     assert not (tmp_path / "sans" / PDF_FILE).exists()

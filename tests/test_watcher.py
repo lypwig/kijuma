@@ -39,7 +39,7 @@ def test_config_files_are_the_default_one_and_the_given_one(tmp_path: Path) -> N
     """Le watcher surveille `config.yml`, et le fichier donné avec `--config`."""
     assert config_files() == (options.CONFIG,)
     file = tmp_path / "kijuma.yml"
-    file.write_text("rivet:\n  diam: 7\n")
+    file.write_text("construction:\n  rivets:\n    diam: 7\n")
     options.use_config_file(file)
     try:
         assert config_files() == (options.CONFIG, file)
@@ -68,15 +68,17 @@ def test_reload_config_file_rereads_the_given_file(
     """Le fichier donné est relu après un changement, et refusé s'il est invalide."""
     assert options.reload_config_file()  # sans fichier donné
     file = tmp_path / "kijuma.yml"
-    file.write_text("rivet:\n  diam: 7\n")
+    file.write_text("construction:\n  rivets:\n    diam: 7\n")
     options.use_config_file(file)
     try:
-        file.write_text("rivet:\n  diam: 8\n")
+        file.write_text("construction:\n  rivets:\n    diam: 8\n")
         assert options.reload_config_file()
-        assert options.OVERRIDES == {"rivet_diam": 8}
-        file.write_text("rivet:\n  diam: grand\n")
+        assert options.OVERRIDES == {"construction_rivets_diam": 8}
+        file.write_text("construction:\n  rivets:\n    diam: grand\n")
         assert not options.reload_config_file()
-        assert options.OVERRIDES == {"rivet_diam": 8}  # les valeurs d'avant sont gardées
+        assert options.OVERRIDES == {
+            "construction_rivets_diam": 8,
+        }  # les valeurs d'avant sont gardées
         assert "Config invalide" in capsys.readouterr().out
     finally:
         options.use_config_file(None)

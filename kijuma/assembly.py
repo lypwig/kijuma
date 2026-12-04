@@ -15,7 +15,7 @@ from .rivet import rivet
 def merit_profile() -> Compound:
     """Construit le profil de mérite : présentoir, rivet, cadrans, jauge, libellé, etc."""
     base_part = base()
-    screw_part = rivet(c.rivet_length)
+    screw_part = rivet(c.construction_rivets_length)
 
     # Présentoir : siège de la tête du rivet sur la face avant de la jauge, axe Z vers -Y
     RigidJoint("screw_seat", base_part, Location((0, -u.rivet_seat, 0), (90, 0, 0)))
@@ -24,11 +24,11 @@ def merit_profile() -> Compound:
     RigidJoint("seat", screw_part, Location((0, 0, 0)))
 
     dials = []
-    for i, color in enumerate(c.dials_colors):
-        dial_part = u.painted(dial(dial_angle(i)), c.paper_label, color)
+    for i, color in enumerate(c.merit_profile_dials_colors):
+        dial_part = u.painted(dial(dial_angle(i)), c.materials_paper_label, color)
 
         # Rivet : pivot du cadran, sous la tête : jauge, rabat (le panneau avant), cadrans
-        depth = u.rivet_seat + c.cardboard_thickness + i * u.dial_thickness
+        depth = u.rivet_seat + c.materials_cardboard_thickness + i * u.dial_thickness
         axis = Axis((0, 0, -depth), (0, 0, 1))
         RevoluteJoint(f"pivot {i + 1}", screw_part, axis=axis)
 
@@ -47,15 +47,18 @@ def merit_profile() -> Compound:
         engraving_part = engraving(i)
         engraving_part.location = dial_part.location
         groups.append(
-            Compound(label=c.dials_labels[i], children=[dial_part, engraving_part]),
+            Compound(
+                label=c.merit_profile_dials_labels[i],
+                children=[dial_part, engraving_part],
+            ),
         )
-    dials_group = Compound(label=c.dials_group_label, children=groups)
+    dials_group = Compound(label=c.merit_profile_dials_group_label, children=groups)
 
     # Au repos, les cadrans sont au 0 de la jauge, à la marge de la course du bout gauche
     dials_group.location = (
         Location((0, 0, 0), (0, u.travel_margin, 0)) * dials_group.location
     )
-    base_part.label = c.base_group_label
+    base_part.label = c.merit_profile_display_stand_group_label
 
     # La 1ère jauge et la 1ère proposition sont sur le rabat, les autres à plat au sol, à
     # gauche du présentoir : d'abord les jauges, puis les propositions, plus loin
@@ -64,13 +67,13 @@ def merit_profile() -> Compound:
     right = -u.base_right
     floor = []
     if other_counts:
-        right -= c.card_floor_distance
+        right -= c.viewer_positions_dipsticks_distance
         floor += [floor_card(count, rank, right) for rank, count in enumerate(other_counts)]
         right -= card_width()
-    right -= c.proposal_floor_distance
+    right -= c.viewer_positions_proposals_distance
     floor += [floor_proposal(text, rank, right) for rank, text in enumerate(others)]
     return Compound(
-        label=c.merit_profile_label,
+        label=c.merit_profile_global_group_label,
         children=[
             base_part,
             foot_engraving(),
@@ -86,4 +89,7 @@ def merit_profile() -> Compound:
 
 def assembly() -> Compound:
     """Construit l'assemblage, qui contient le profil de mérite et le livret."""
-    return Compound(label=c.assembly_label, children=[merit_profile(), booklet()])
+    return Compound(
+        label=c.assembly_global_group_label,
+        children=[merit_profile(), booklet()],
+    )

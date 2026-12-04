@@ -41,7 +41,7 @@ def notch_edges(shape: Face | Solid) -> list[Edge]:
         e
         for e in shape.edges()
         if e.geom_type == GeomType.CIRCLE
-        and pytest.approx(c.rivet_diam / 2) == e.radius
+        and pytest.approx(c.construction_rivets_diam / 2) == e.radius
         # Les arrondis des angles ont le même rayon, mais pas le même centre
         and Vector(e.arc_center.X, 0, e.arc_center.Z).length == pytest.approx(0, abs=1e-6)
     ]
@@ -52,10 +52,10 @@ def test_card_is_a_half_disc_of_the_dials_disc_with_a_straight_bottom() -> None:
     outline = card_outline()
     box = outline.bounding_box()
     assert pytest.approx(u.disc_radius) == box.max.Y
-    assert pytest.approx(-c.card_bottom_depth) == box.min.Y
+    assert pytest.approx(-c.accessories_dipsticks_bottom_depth) == box.min.Y
     assert pytest.approx(0, abs=1e-6) == box.center().X
     # Le polygone de l'arc à la corde, plus le segment circulaire, moins l'encoche
-    radius, depth = u.disc_radius, c.card_bottom_depth
+    radius, depth = u.disc_radius, c.accessories_dipsticks_bottom_depth
     (left_start, left_out), (right_start, right_out) = card_ears()
     points = [left_start, left_out, (left_out[0], -depth), (right_out[0], -depth)]
     points += [right_out, right_start]
@@ -64,7 +64,10 @@ def test_card_is_a_half_disc_of_the_dials_disc_with_a_straight_bottom() -> None:
     )
     angle = radians(180 - 2 * u.travel_margin)
     segment = radius**2 / 2 * (angle - sin(angle))
-    notch = c.card_notch_width * depth / 2 + pi * (c.rivet_diam / 2) ** 2 / 2
+    notch = (
+        c.accessories_dipsticks_notch_width * depth / 2
+        + pi * (c.construction_rivets_diam / 2) ** 2 / 2
+    )
     expected = abs(shoelace) / 2 + segment - notch
     # Les arrondis des angles ôtent un peu de papier
     assert expected - 60 < outline.area < expected
@@ -72,9 +75,9 @@ def test_card_is_a_half_disc_of_the_dials_disc_with_a_straight_bottom() -> None:
 
 def test_notch_sides_are_tangent_to_the_rivet_hole() -> None:
     """Les côtés de l'encoche sont les tangentes du trou, qui finissent au coin du bas."""
-    radius, depth = c.rivet_diam / 2, c.card_bottom_depth
+    radius, depth = c.construction_rivets_diam / 2, c.accessories_dipsticks_bottom_depth
     corner_left, touch_left, touch_right, corner_right = card_notch()
-    assert corner_right == (c.card_notch_width / 2, -depth)
+    assert corner_right == (c.accessories_dipsticks_notch_width / 2, -depth)
     assert corner_left == (-corner_right[0], -depth)
     for touch, corner in ((touch_right, corner_right), (touch_left, corner_left)):
         # Le point de contact est sur le trou, et son rayon est perpendiculaire au côté
@@ -88,7 +91,10 @@ def test_notch_sides_are_tangent_to_the_rivet_hole() -> None:
 def test_card_bottom_is_straight_with_a_triangular_notch() -> None:
     """Le bas est droit, avec une encoche qui part du rivet et finit à la largeur voulue."""
     outline = card_outline()
-    depth, half = c.card_bottom_depth, c.card_notch_width / 2
+    depth, half = (
+        c.accessories_dipsticks_bottom_depth,
+        c.accessories_dipsticks_notch_width / 2,
+    )
     # Le long du bas, la matière s'arrête à l'encoche : juste à côté, elle est coupée
     inside = Vector(half + 3, 1 - depth)
     assert outline.is_inside(inside)
@@ -101,7 +107,9 @@ def test_card_bottom_is_straight_with_a_triangular_notch() -> None:
     assert outline.is_inside(Vector(half / 2 + 2, mid))
     # Les côtés sont à la verticale, de l'excroissance au bas : au-delà de l'encoche, les
     # seuls bords droits verticaux sont ceux des 2 côtés
-    reach = (u.disc_radius + c.card_ear_length) * cos(radians(u.travel_margin))
+    reach = (u.disc_radius + c.accessories_dipsticks_ear_length) * cos(
+        radians(u.travel_margin),
+    )
     sides = [
         e
         for e in outline.edges()
@@ -119,7 +127,7 @@ def test_card_center_is_cut_for_the_rivet_stem() -> None:
     # Le centre est un sommet du secteur : le trou y est une encoche, et non un trou fermé
     notch = notch_edges(card_outline())
     assert len(notch) == 1
-    assert pytest.approx(c.rivet_diam / 2) == notch[0].radius
+    assert pytest.approx(c.construction_rivets_diam / 2) == notch[0].radius
 
 
 def test_card_notch_is_centered_on_the_rivet() -> None:
@@ -178,7 +186,7 @@ def test_ordinary_ticks_have_the_tick_length() -> None:
     for angle in ordinary:
         found = [t for t in ticks if abs(tilt_of(t) - angle) < ANGLE_TOLERANCE]
         assert len(found) == 1
-        assert pytest.approx(c.card_tick_length) == found[0].length
+        assert pytest.approx(c.accessories_dipsticks_tick_length) == found[0].length
         outer = max((found[0].position_at(0), found[0].position_at(1)), key=abs)
         assert pytest.approx(u.disc_radius) == abs(outer)
 
@@ -195,7 +203,7 @@ def test_maximum_and_median_lines_run_to_the_circular_slot(
     assert maximum == pytest.approx(angles[0])
     assert median == pytest.approx((angles[0] + angles[-1]) / 2)
     assert minimum == pytest.approx(angles[-1])
-    slot = c.base_wrap_slot_arc_diam / 2
+    slot = c.merit_profile_dipstick_slots_diameter / 2
     for angle in (maximum, median, minimum):
         pieces = [t for t in card_ticks() if abs(tilt_of(t) - angle) < ANGLE_TOLERANCE]
         radii = [abs(p) for t in pieces for p in (t.position_at(0), t.position_at(1))]
@@ -228,15 +236,20 @@ def test_long_line_is_interrupted_where_it_passes_over_a_digit(
     assert len(pieces) == 2  # noqa: PLR2004
     # Le vide entre les morceaux englobe le chiffre, avec le jeu autour
     first = Compound(digit_groups()[0])
-    assert max(p.distance_to(first) for p in pieces) > c.card_digit_gap - 1e-6
-    assert min(p.distance_to(first) for p in pieces) >= c.card_digit_gap - 1e-6
+    assert (
+        max(p.distance_to(first) for p in pieces) > c.accessories_dipsticks_digit_gap - 1e-6
+    )
+    assert (
+        min(p.distance_to(first) for p in pieces)
+        >= c.accessories_dipsticks_digit_gap - 1e-6
+    )
 
 
 def test_digits_are_engraved_inside_the_card_at_the_inner_end_of_ticks() -> None:
     """Chaque trait a son chiffre, entre le rivet et son bout intérieur, sur la jauge."""
     digits = card_digits()
     assert digits
-    inner = u.disc_radius - c.card_tick_length
+    inner = u.disc_radius - c.accessories_dipsticks_tick_length
     outline = card_outline()
     for wire in digits:
         for point in (wire.position_at(0), wire.position_at(1)):
@@ -264,13 +277,13 @@ def test_one_digit_in_two_when_participants_are_many(
 ) -> None:
     """Dès 21 participants, un chiffre sur 2 est gravé, le 0 compris, sans chevauchement."""
     monkeypatch.setattr(card_module, "PARTICIPANTS_AMOUNT", count)
-    monkeypatch.setattr(c, "card_digit_step_from", 21)
+    monkeypatch.setattr(c, "accessories_dipsticks_digit_step_from", 21)
     assert digit_step() == step
     groups = digit_groups()
     assert len(groups) == shown
     # Les traits de deux chiffres voisins ne se touchent pas, même avec 40 participants
     for a, b in pairwise(groups):
-        assert Compound(a).distance_to(Compound(b)) > c.line_width
+        assert Compound(a).distance_to(Compound(b)) > c.assembly_engraving_thickness
 
 
 @pytest.mark.parametrize("participants", range(3, 41))
@@ -284,8 +297,8 @@ def test_ticks_span_the_whole_travel(
     assert len(angles) == participants + 1
     assert angles[-1] == pytest.approx(u.rest_angle)
     assert angles[0] == pytest.approx(u.travel_margin)
-    assert angles[-1] - angles[0] == pytest.approx(c.dial_travel)
-    assert tick_step() == pytest.approx(c.dial_travel / participants)
+    assert angles[-1] - angles[0] == pytest.approx(c.merit_profile_dials_travel)
+    assert tick_step() == pytest.approx(c.merit_profile_dials_travel / participants)
     steps = [b - a for a, b in pairwise(angles)]
     assert steps == pytest.approx([tick_step()] * participants)
 
@@ -295,7 +308,7 @@ def test_odd_maximum_is_engraved_where_the_next_even_number_would_be(
 ) -> None:
     """Avec un chiffre sur 2 et un maximum impair, celui-ci est gravé un pas plus loin."""
     monkeypatch.setattr(card_module, "PARTICIPANTS_AMOUNT", 25)
-    monkeypatch.setattr(c, "card_digit_step_from", 21)
+    monkeypatch.setattr(c, "accessories_dipsticks_digit_step_from", 21)
     first = Compound(digit_groups()[0]).center()
     # Le nombre maximal est à droite de tous les autres, un pas après son trait
     angle = degrees(atan2(first.Y, first.X))
@@ -307,14 +320,18 @@ def test_odd_maximum_is_engraved_where_the_next_even_number_would_be(
 def test_card_has_an_ear_on_each_side() -> None:
     """La jauge a une excroissance de chaque côté, qui suit le bord de la découpe."""
     box = card_outline().bounding_box()
-    reach = (u.disc_radius + c.card_ear_length) * cos(radians(u.travel_margin))
+    reach = (u.disc_radius + c.accessories_dipsticks_ear_length) * cos(
+        radians(u.travel_margin),
+    )
     # Les arrondis rognent le bout : l'avancée est un peu en dessous
     assert reach - 1 < box.max.X <= reach + 1e-6
     assert pytest.approx(-box.min.X, abs=1e-6) == box.max.X
     for (start_x, start_y), (out_x, out_y) in card_ears():
         # Le bord est radial, incliné de `travel_margin` : il prolonge celui de la découpe
         assert out_x * start_x > 0
-        assert hypot(out_x - start_x, out_y - start_y) == pytest.approx(c.card_ear_length)
+        assert hypot(out_x - start_x, out_y - start_y) == pytest.approx(
+            c.accessories_dipsticks_ear_length,
+        )
         slope = abs(out_y - start_y) / abs(out_x - start_x)
         assert slope == pytest.approx(u.cut_slope)
         assert abs(out_y) == pytest.approx(u.cut_height(abs(out_x)))
@@ -323,9 +340,9 @@ def test_card_has_an_ear_on_each_side() -> None:
 def test_card_counts_come_from_the_config(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """`card_participants` donne une jauge chacun, sinon le total des votes."""
+    """`viewer_ballot_participants` donne une jauge chacun, sinon le total des votes."""
     assert card_counts() == [card_module.PARTICIPANTS_AMOUNT]
-    monkeypatch.setattr(c, "card_participants", (5, 10, 11, 12, 25))
+    monkeypatch.setattr(c, "viewer_ballot_participants", (5, 10, 11, 12, 25))
     assert card_counts() == [5, 10, 11, 12, 25]
 
 
@@ -342,11 +359,11 @@ def test_card_of_a_given_count_leaves_the_default_untouched() -> None:
 def test_other_cards_lie_flat_on_the_floor_left_of_the_display() -> None:
     """Une jauge au sol est à plat, sur le niveau du bas du présentoir, vers sa gauche."""
     floor = -u.base_half_width
-    right = -u.base_right - c.card_floor_distance
+    right = -u.base_right - c.viewer_positions_dipsticks_distance
     outline = card_outline().bounding_box()
     for rank in range(3):
         group = floor_card(8, rank, right)
-        assert group.label == f"{c.card_group_label} 8"
+        assert group.label == f"{c.accessories_dipsticks_group_label} 8"
         box = group.bounding_box()
         assert pytest.approx(floor, abs=TOLERANCE) == box.min.Z
         assert pytest.approx(floor + u.PAPER_THICKNESS, abs=TOLERANCE) == box.max.Z
@@ -354,4 +371,7 @@ def test_other_cards_lie_flat_on_the_floor_left_of_the_display() -> None:
         assert pytest.approx(card_width()) == box.size.X
         assert pytest.approx(outline.size.Y) == box.size.Y
         # Elles se suivent vers l'arrière, depuis le plan avant du présentoir
-        assert pytest.approx(rank * (outline.size.Y + c.card_floor_gap)) == box.min.Y
+        assert (
+            pytest.approx(rank * (outline.size.Y + c.viewer_positions_dipsticks_gap))
+            == box.min.Y
+        )

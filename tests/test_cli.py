@@ -93,7 +93,10 @@ def test_export_refuses_an_invalid_config(
 ) -> None:
     """Une config invalide fait échouer `kijuma export`, sans rien écrire."""
     file = tmp_path / "kijuma.yml"
-    file.write_text('export:\n  sheets: ["pdf"]\n')
+    file.write_text(
+        "export:\n  cardboard_sheet:\n    export: false\n"
+        "  paper_sheet:\n    export: false\n",
+    )
     with pytest.raises(SystemExit):
         cli.main(["--config", str(file), "export", str(tmp_path / "sortie")])
     assert "carton" in capsys.readouterr().err
@@ -236,17 +239,30 @@ def test_config_file_gives_its_values(
     """`--config` donne les valeurs à changer, retenues pour le modèle."""
     monkeypatch.setattr(cli, "show", lambda *_, **__: None)
     file = tmp_path / "kijuma.yml"
-    file.write_text("rivet:\n  diam: 7\n  head_diam: 9\nbase:\n  size: 150\n")
+    file.write_text(
+        "construction:\n  rivets:\n    diam: 7\n    head_diam: 9\n"
+        "merit_profile:\n  display_stand:\n    size: 150\n",
+    )
     cli.main(["--config", str(file), "show"])
-    assert options.OVERRIDES == {"rivet_diam": 7, "rivet_head_diam": 9, "base_size": 150}
+    assert options.OVERRIDES == {
+        "construction_rivets_diam": 7,
+        "construction_rivets_head_diam": 9,
+        "merit_profile_display_stand_size": 150,
+    }
 
 
 @pytest.mark.parametrize(
     ("text", "message"),
     [
-        ("rivet:\n  inconnue: 1\n", "valeur inconnue 'rivet_inconnue'"),
-        ("rivet:\n  diam: grand\n", "rivet_diam doit être de type nombre"),
-        ("rivet:\n  diam: [1\n", "ligne 2"),
+        (
+            "construction:\n  rivets:\n    inconnue: 1\n",
+            "valeur inconnue 'construction_rivets_inconnue'",
+        ),
+        (
+            "construction:\n  rivets:\n    diam: grand\n",
+            "construction_rivets_diam doit être de type nombre",
+        ),
+        ("construction:\n  rivets:\n    diam: [1\n", "ligne 3"),
     ],
 )
 def test_config_file_is_checked(
@@ -281,7 +297,7 @@ def test_show_uses_the_config_file_and_watches_it(
     from kijuma import watcher  # noqa: PLC0415
 
     file = tmp_path / "kijuma.conf"
-    file.write_text("rivet:\n  diam: 7\n")
+    file.write_text("construction:\n  rivets:\n    diam: 7\n")
     seen: list[tuple[Path, ...]] = []
     monkeypatch.setattr(cli, "start_viewer", lambda _: None)
     monkeypatch.setattr(

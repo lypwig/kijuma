@@ -8,7 +8,10 @@ from . import utils as u
 
 def rivet(length: float) -> Part:
     """Construit le rivet des cadrans au présentoir, avec une tête à chaque bout."""
-    head_diam, head_thickness = c.rivet_head_diam, c.rivet_head_thickness
+    head_diam, head_thickness = (
+        c.construction_rivets_head_diam,
+        c.construction_rivets_head_thickness,
+    )
     center = Align.CENTER, Align.CENTER
     with BuildPart() as builder:
         # Première tête, au-dessus du repère ; seconde tête identique, `length` plus bas
@@ -16,7 +19,10 @@ def rivet(length: float) -> Part:
             with Locations((0, 0, z)):
                 head = Cylinder(head_diam / 2, head_thickness, align=(*center, align))
             free_face = head.faces().sort_by(Axis.Z)[-1 if align == Align.MIN else 0]
-            fillet(free_face.edges().filter_by(GeomType.CIRCLE), c.fillet_light)
-        Cylinder(c.rivet_diam / 2, length, align=(*center, Align.MAX))
+            fillet(
+                free_face.edges().filter_by(GeomType.CIRCLE),
+                c.construction_fillet_light,
+            )
+        Cylinder(c.construction_rivets_diam / 2, length, align=(*center, Align.MAX))
 
-    return u.painted(builder.part, c.rivet_label, c.rivet_color)
+    return u.painted(builder.part, c.construction_rivets_label, c.construction_rivets_color)

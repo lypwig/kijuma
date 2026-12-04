@@ -33,8 +33,8 @@ def paper() -> Solid:
 def test_label_has_its_paper_size() -> None:
     """Le libellé a la taille de son papier, sans dépendre du rabat ni des fentes."""
     size = label_outline().bounding_box().size
-    assert pytest.approx(c.proposal_width) == size.X
-    assert pytest.approx(c.proposal_height) == size.Y
+    assert pytest.approx(c.accessories_proposal_sheets_width) == size.X
+    assert pytest.approx(c.accessories_proposal_sheets_height) == size.Y
 
 
 def test_label_is_thin_paper(paper: Solid) -> None:
@@ -51,7 +51,12 @@ def test_label_is_centered_on_slots(paper: Solid) -> None:
     center = paper.bounding_box().center()
     assert pytest.approx(0) == center.X
     # En hauteur, il est centré sur les fentes verticales
-    assert pytest.approx(-c.base_size / 2 + c.base_wrap_slot_v_height) == center.Z
+    assert (
+        pytest.approx(
+            -c.merit_profile_display_stand_size / 2 + c.merit_profile_proposal_slots_height,
+        )
+        == center.Z
+    )
 
 
 def test_label_rests_against_wrap(paper: Solid) -> None:
@@ -65,8 +70,11 @@ def test_label_rests_against_wrap(paper: Solid) -> None:
 def test_label_stays_on_wrap(paper: Solid) -> None:
     """Le libellé ne déborde du rabat ni côté droit ni côté bout."""
     box = paper.bounding_box()
-    assert c.base_size / 2 - c.base_wrap_length <= box.min.X
-    assert c.base_size / 2 >= box.max.X
+    assert (
+        c.merit_profile_display_stand_size / 2 - c.merit_profile_display_stand_wrap_length
+        <= box.min.X
+    )
+    assert c.merit_profile_display_stand_size / 2 >= box.max.X
 
 
 def test_label_engraves_the_slits_of_the_wrap() -> None:
@@ -76,13 +84,15 @@ def test_label_engraves_the_slits_of_the_wrap() -> None:
     for slit, side in zip(slits, (-1, 1), strict=True):
         box = slit.bounding_box()
         # Le trait vertical est à la moitié de l'écart, et les congés rentrent de `fillet`
-        edge = side * c.base_wrap_slot_spacing / 2
+        edge = side * c.merit_profile_proposal_slots_spacing / 2
         assert (box.max.X if side < 0 else box.min.X) == pytest.approx(
-            edge - side * c.fillet_large,
+            edge - side * c.construction_fillet_large,
             abs=TOLERANCE,
         )
         assert pytest.approx(0, abs=TOLERANCE) == box.center().Y
-        assert pytest.approx(c.proposal_height, abs=TOLERANCE) == box.size.Y
+        assert (
+            pytest.approx(c.accessories_proposal_sheets_height, abs=TOLERANCE) == box.size.Y
+        )
         assert len(slit.edges().filter_by(GeomType.CIRCLE)) == 2  # noqa: PLR2004
     # Ils tiennent sur le papier
     outline = label_outline().bounding_box()
@@ -97,23 +107,30 @@ def test_label_proposal_holds_text_and_slit_lines() -> None:
 def test_proposal_texts_come_from_the_tuple_config(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """`proposal_text_content` accepte plusieurs propositions, en tuple."""
-    monkeypatch.setattr(c, "proposal_text_content", (" Pierre", " Paul ", "", "Jacques"))
+    """`viewer_ballot_propositions` accepte plusieurs propositions, en tuple."""
+    monkeypatch.setattr(
+        c,
+        "viewer_ballot_propositions",
+        (" Pierre", " Paul ", "", "Jacques"),
+    )
     assert proposal_texts() == ["Pierre", "Paul", "Jacques"]
     # Le libellé du rabat, sans texte donné, porte la 1ère proposition
     assert len(label_text()) == len(label_text("Pierre"))
-    monkeypatch.setattr(c, "proposal_text_content", (" ", ""))
+    monkeypatch.setattr(c, "viewer_ballot_propositions", (" ", ""))
     assert proposal_texts() == [""]
 
 
 def test_other_proposals_lie_flat_on_the_floor_left_of_the_display() -> None:
     """Un libellé au sol est à plat, sur le niveau du bas du présentoir, à gauche."""
-    width, height = c.proposal_width, c.proposal_height
+    width, height = (
+        c.accessories_proposal_sheets_width,
+        c.accessories_proposal_sheets_height,
+    )
     floor = -u.base_half_width
-    right = -u.base_right - c.proposal_floor_distance
+    right = -u.base_right - c.viewer_positions_proposals_distance
     for rank in range(3):
         group = floor_proposal("B", rank, right)
-        assert group.label == f"{c.proposal_group_label} B"
+        assert group.label == f"{c.accessories_proposal_sheets_group_label} B"
         box = group.bounding_box()
         # À plat : posé sur le sol, aussi épais que le papier, et à gauche du présentoir
         assert pytest.approx(floor, abs=TOLERANCE) == box.min.Z
@@ -121,8 +138,11 @@ def test_other_proposals_lie_flat_on_the_floor_left_of_the_display() -> None:
         assert pytest.approx(right) == box.max.X
         assert pytest.approx(width) == box.size.X
         assert pytest.approx(height) == box.size.Y
-        # Ils se suivent vers l'arrière, à `proposal_floor_gap`, depuis le plan avant
-        assert pytest.approx(rank * (height + c.proposal_floor_gap)) == box.min.Y
+        # Ils se suivent vers l'arrière, à `viewer_positions_proposals_gap`, depuis le plan
+        # avant
+        assert (
+            pytest.approx(rank * (height + c.viewer_positions_proposals_gap)) == box.min.Y
+        )
         # Sa gravure est sur la face du dessus, lisible d'en haut
         engraving = group.children[1].moved(group.location)
         assert pytest.approx(box.max.Z) == engraving.bounding_box().max.Z

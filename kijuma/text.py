@@ -32,7 +32,7 @@ def text_strokes(text: str, size: float, spacing: float = 0) -> list[Wire]:
     Un retour à la ligne passe à la ligne suivante, `spacing` plus bas : chaque ligne est
     centrée sur l'origine, et l'ensemble aussi.
     """
-    font = load_font(c.text_font)
+    font = load_font(c.construction_text_font)
     font.normalize_rendering(size)
     lines: list[list[tuple[float, float]]] = []
     for row, line in enumerate(text.split("\n")):

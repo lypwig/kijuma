@@ -12,12 +12,12 @@ from . import config as c
 from . import utils as u
 from .text import text_strokes
 
-PARTICIPANTS_AMOUNT = sum(c.animated_votes)  # nombre de participants sur la jauge
+PARTICIPANTS_AMOUNT = sum(c.viewer_ballot_votes)  # nombre de participants sur la jauge
 
 
 def card_counts() -> list[int]:
-    """Retourne les nombres de participants de `card_participants`, un par jauge."""
-    return list(c.card_participants) or [PARTICIPANTS_AMOUNT]
+    """Retourne les nombres de participants des jauges, un par jauge."""
+    return list(c.viewer_ballot_participants) or [PARTICIPANTS_AMOUNT]
 
 
 @contextmanager
@@ -33,10 +33,10 @@ def card_ears() -> list[tuple[tuple[float, float], tuple[float, float]]]:
 
     Chacune part de l'arc, là où les bords inclinés de la découpe en V du panneau avant le
     rejoignent (à `travel_margin` au-dessus de l'horizontale), et avance de
-    `card_ear_length` vers l'extérieur, en suivant ce bord : ce sont ses deux sommets, le
-    bord de la jauge descend ensuite à la verticale.
+    `accessories_dipsticks_ear_length` vers l'extérieur, en suivant ce bord : ce sont ses
+    deux sommets, le bord de la jauge descend ensuite à la verticale.
     """
-    radius, length = u.disc_radius, c.card_ear_length
+    radius, length = u.disc_radius, c.accessories_dipsticks_ear_length
     angles = u.travel_margin, 180 - u.travel_margin
     return [
         (u.polar_point(radius, angle), u.polar_point(radius + length, angle))
@@ -51,10 +51,15 @@ def card_notch() -> list[tuple[float, float]]:
     Ce sont le coin du bas puis le point de tangente au trou du rivet, à gauche, et leurs
     symétriques à droite.
 
-    L'encoche s'élargit du rivet jusqu'à `card_notch_width`, au bas de la jauge. Ses côtés
-    sont les tangentes du trou, et non des droites qui partent de son centre.
+    L'encoche s'élargit du rivet jusqu'à `accessories_dipsticks_notch_width`, au bas de la
+    jauge. Ses côtés sont les tangentes du trou, et non des droites qui partent de son
+    centre.
     """
-    depth, half, radius = c.card_bottom_depth, c.card_notch_width / 2, c.rivet_diam / 2
+    depth, half, radius = (
+        c.accessories_dipsticks_bottom_depth,
+        c.accessories_dipsticks_notch_width / 2,
+        c.construction_rivets_diam / 2,
+    )
 
     # La tangente du côté droit touche le trou à l'angle du coin, élargi de l'écart acos
     angle = atan2(-depth, half) + acos(radius / hypot(half, depth))
@@ -71,7 +76,7 @@ def card_outline() -> Face:
     V du panneau avant, et le papier descend de là à la verticale.
     """
     ears = card_ears()
-    depth = c.card_bottom_depth
+    depth = c.accessories_dipsticks_bottom_depth
     left_ear, right_ear = ears[0][1], ears[1][1]
     corner_left, touch_left, touch_right, corner_right = card_notch()
     with BuildSketch() as sketch:
@@ -91,7 +96,7 @@ def card_outline() -> Face:
             )
 
             # Le trou du rivet est contourné par le haut, entre les deux tangentes
-            ThreePointArc(touch_left, (0, c.rivet_diam / 2), touch_right)
+            ThreePointArc(touch_left, (0, c.construction_rivets_diam / 2), touch_right)
             Polyline(
                 touch_right,
                 corner_right,
@@ -104,8 +109,8 @@ def card_outline() -> Face:
         # Les excroissances sont petites : leurs deux angles ont un arrondi léger
         ear_points = [point for ear in ears for point in ear]
         corners = [corner_left, corner_right, (left_ear[0], -depth), (right_ear[0], -depth)]
-        fillet(u.point_vertices(sketch.vertices(), corners), c.fillet_large)
-        fillet(u.point_vertices(sketch.vertices(), ear_points), c.fillet_light)
+        fillet(u.point_vertices(sketch.vertices(), corners), c.construction_fillet_large)
+        fillet(u.point_vertices(sketch.vertices(), ear_points), c.construction_fillet_light)
     return sketch.sketch.face()
 
 
@@ -116,7 +121,7 @@ def tick_step() -> float:
     if count < 1:
         msg = f"{count} participants : il en faut au moins un"
         raise ValueError(msg)
-    return c.dial_travel / count
+    return c.merit_profile_dials_travel / count
 
 
 def tick_angles() -> list[float]:
@@ -135,7 +140,10 @@ def tick_ends(angle: float) -> tuple[tuple[float, float], ...]:
     """Retourne les bouts, intérieur puis extérieur, du trait radial à `angle` degrés."""
     # Les traits rayonnent depuis le rivet, centre de l'arc
     outer = u.disc_radius
-    return tuple(u.polar_point(r, angle) for r in (outer - c.card_tick_length, outer))
+    return tuple(
+        u.polar_point(r, angle)
+        for r in (outer - c.accessories_dipsticks_tick_length, outer)
+    )
 
 
 def long_angles() -> list[float]:
@@ -174,24 +182,30 @@ def long_tick_ends(angle: float) -> list[tuple[tuple[float, float], ...]]:
     Le trait va du bord de la jauge à la fente circulaire. Là où il passerait sur un
     chiffre, il s'interrompt, avec un peu de jeu autour du chiffre, au lieu de le barrer.
     """
-    inner = c.base_wrap_slot_arc_diam / 2
+    inner = c.merit_profile_dipstick_slots_diameter / 2
     outer = u.disc_radius
     spans = [
         span
         for group in digit_groups()
-        if (span := radial_span(angle, Compound(group).bounding_box(), c.card_digit_gap))
+        if (
+            span := radial_span(
+                angle,
+                Compound(group).bounding_box(),
+                c.accessories_dipsticks_digit_gap,
+            )
+        )
         # Un trait qui effleure seulement le coin de la boîte d'un chiffre ne le barre pas :
         # on ne l'interrompt pas, pour éviter une coupure de moins de 2 fois le jeu
-        and span[1] - span[0] >= 2 * c.card_digit_gap
+        and span[1] - span[0] >= 2 * c.accessories_dipsticks_digit_gap
     ]
 
     # On retire de [inner, outer] chaque intervalle occupé par un chiffre, en descendant
     pieces, top = [], outer
     for low, high in sorted(spans, key=lambda s: -s[1]):
-        if high < top and top - max(high, inner) > c.line_width:
+        if high < top and top - max(high, inner) > c.assembly_engraving_thickness:
             pieces.append((max(high, inner), top))
         top = min(top, low)
-    if top - inner > c.line_width:
+    if top - inner > c.assembly_engraving_thickness:
         pieces.append((inner, top))
     return [tuple(u.polar_point(r, angle) for r in piece) for piece in pieces]
 
@@ -216,7 +230,7 @@ def card_ticks() -> list[Wire]:
 
 def digit_step() -> int:
     """Retourne l'écart entre deux chiffres gravés : 2 si les participants sont nombreux."""
-    return 2 if c.card_digit_step_from <= PARTICIPANTS_AMOUNT else 1
+    return 2 if c.accessories_dipsticks_digit_step_from <= PARTICIPANTS_AMOUNT else 1
 
 
 def digit_groups() -> list[list[Wire]]:
@@ -228,8 +242,10 @@ def digit_groups() -> list[list[Wire]]:
     Si le nombre maximal est alors impair, il est quand même gravé, à la place du nombre
     pair suivant, où le trait n'existe pas.
     """
-    inner = u.disc_radius - c.card_tick_length
-    radius = inner - c.card_digit_gap - c.card_digit_size / 2
+    inner = u.disc_radius - c.accessories_dipsticks_tick_length
+    radius = (
+        inner - c.accessories_dipsticks_digit_gap - c.accessories_dipsticks_digit_size / 2
+    )
     count, step = PARTICIPANTS_AMOUNT, digit_step()
     numbered = [(count - i, angle) for i, angle in enumerate(tick_angles())]
     shown = [(number, angle) for number, angle in numbered if number % step == 0]
@@ -240,7 +256,7 @@ def digit_groups() -> list[list[Wire]]:
     groups = []
     for number, angle in shown:
         place = Location(u.polar_point(radius, angle))
-        strokes = text_strokes(str(number), c.card_digit_size)
+        strokes = text_strokes(str(number), c.accessories_dipsticks_digit_size)
         groups.append([stroke.moved(place) for stroke in strokes])
     return groups
 
@@ -275,7 +291,7 @@ def card(count: int | None = None) -> Compound:
         marks = [*card_ticks(), *card_digits()]
     ticks = u.engrave(marks, Plane.XZ.offset(u.PAPER_THICKNESS))
 
-    group = Compound(label=c.card_group_label, children=[paper, ticks])
+    group = Compound(label=c.accessories_dipsticks_group_label, children=[paper, ticks])
     group.locate(card_location())
     return group
 
@@ -290,16 +306,16 @@ def floor_card(count: int, rank: int, right: float) -> Compound:
     Construit la jauge de `count` participants posée à plat au sol, du côté du présentoir.
 
     Son bord gauche est à `right`, et les jauges du rang `rank` (de 0) se suivent vers
-    l'arrière, `card_floor_gap` entre elles, la 1ère partant du plan avant du présentoir.
-    Elle se lit d'en haut, depuis l'avant.
+    l'arrière, `viewer_positions_dipsticks_gap` entre elles, la 1ère partant du plan avant
+    du présentoir. Elle se lit d'en haut, depuis l'avant.
     """
     group = card(count)
-    group.label = f"{c.card_group_label} {count}"
+    group.label = f"{c.accessories_dipsticks_group_label} {count}"
     box = card_outline().bounding_box()
 
     # Tourner de -90° autour de X couche la jauge : sa face avant est vers le haut, et son
     # haut vers l'arrière. Elle repose sur le sol, au niveau du bas du présentoir.
     x = right - box.size.X / 2
-    y = -box.min.Y + rank * (box.size.Y + c.card_floor_gap)
+    y = -box.min.Y + rank * (box.size.Y + c.viewer_positions_dipsticks_gap)
     group.locate(Location((x, y, -u.base_half_width), (-90, 0, 0)))
     return group

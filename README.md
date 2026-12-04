@@ -83,15 +83,15 @@ Les fichiers svg pour sont alors générés dans le dossier de sortie (`./export
 
 ### Config
 
-Les valeurs par défaut sont dans `config.yml`, sur 2 niveaux : `base:` puis `size:` donne la valeur `base_size`. `kijuma config` affiche ce fichier : `kijuma config > kijuma.yml` en donne une copie à modifier, à utiliser avec `--config` :
+Les valeurs par défaut sont dans `config.yml`, sur 3 niveaux (section, groupe, valeur : `merit_profile:`, `display_stand:`, `size:` donne `merit_profile_display_stand_size`). `kijuma config` affiche ce fichier : `kijuma config > kijuma.yml` en donne une copie à modifier, à utiliser avec `--config` :
 
     kijuma --config kijuma.yml show
     kijuma --config kijuma.yml export
 
-Le fichier ne donne que les valeurs à changer. Une valeur inconnue ou d'un autre type est refusée.
+Le fichier ne donne que les valeurs à changer. Une valeur inconnue, d'un autre type, ou qui n'est pas au 3e niveau est refusée.
 
 - Une valeur tient sur une seule ligne, avec son commentaire.
-- Les listes s'écrivent entre crochets : `text_content: ["Pizza", "Burger", "Sushis"]` sous `proposal:`, de n'importe quelle longueur. Les textes sont entre guillemets, les couleurs en hexa aussi, avec ou sans `#` (`"aaa"`, `"b3b3b3"`).
+- Les listes s'écrivent entre crochets : `propositions: ["Pizza", "Burger", "Sushis"]` sous `viewer:` puis `ballot:`, de n'importe quelle longueur. Les textes sont entre guillemets, les couleurs en hexa aussi, avec ou sans `#` (`"aaa"`, `"b3b3b3"`).
 - `config.pyi` (types de la config pour les vérificateurs) se régénère avec `uv run poe stub` quand `config.yml` change.
 
 ## Développement

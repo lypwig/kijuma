@@ -10,32 +10,57 @@ from kijuma import options
 from kijuma.options import load_file, read_options, set_overrides, stub_text
 
 
-def test_yaml_entries_are_named_after_their_section() -> None:
-    """Une valeur sous une section est `section_nom`, et un `#` entre guillemets reste."""
+def test_yaml_entries_are_named_after_their_section_and_group() -> None:
+    """Une valeur est `section_groupe_nom`, et un `#` entre guillemets reste."""
     found = read_options(
         "rendu:  # Rendu\n"
-        "  # --- Texte ---\n"
-        '  texte: "a # b"  # un texte\n'
-        "  liste: [1, 2]  # nombres\n",
+        "\n"
+        "  # Texte\n"
+        "  titre:\n"
+        '    texte: "a # b"  # un texte\n'
+        "    liste: [1, 2]  # nombres\n"
+        "\n"
+        "  autre:\n"
+        "    nombre: 3\n"
+        "suite:\n"
+        "  groupe:\n"
+        "    nombre: 4\n",
         "test.yml",
     )
     assert [(o.name, o.value) for o in found] == [
-        ("rendu_texte", "a # b"),
-        ("rendu_liste", (1, 2)),
+        ("rendu_titre_texte", "a # b"),
+        ("rendu_titre_liste", (1, 2)),
+        ("rendu_autre_nombre", 3),
+        ("suite_groupe_nombre", 4),
     ]
 
 
 def test_invalid_yaml_value_is_reported_with_its_line() -> None:
     """Une valeur YAML invalide donne une erreur claire, avec son fichier et sa ligne."""
-    with pytest.raises(ValueError, match=r"test\.yml, ligne 3"):
-        read_options("s:\n  a: 1\n  b: [1, 2\n", "test.yml")
+    with pytest.raises(ValueError, match=r"test\.yml, ligne 4"):
+        read_options("s:\n  g:\n    a: 1\n    b: [1, 2\n", "test.yml")
 
 
-@pytest.mark.parametrize("text", ["a: 1\n", "  a: 1\n", "s:\n  a: 1\nb: 2\n"])
-def test_yaml_value_outside_a_section_is_refused(text: str) -> None:
-    """Une valeur sans section, ou au 1er niveau, est une erreur, avec sa ligne."""
+@pytest.mark.parametrize(
+    "text",
+    [
+        "a: 1\n",
+        "  a: 1\n",
+        "s:\n  a: 1\n",
+        "s:\n  g:\n    a: 1\nb: 2\n",
+        "s:\n  g:\n    a: 1\n  b: 2\n",
+    ],
+)
+def test_yaml_value_not_at_the_third_level_is_refused(text: str) -> None:
+    """Une valeur au 1er ou au 2e niveau est une erreur, avec sa ligne."""
     with pytest.raises(ValueError, match=r"ligne \d+ : \w+ doit être sous une section"):
         read_options(text, "test.yml")
+
+
+def test_yaml_level_deeper_than_the_value_is_refused() -> None:
+    """Un 4e niveau est une erreur, avec sa ligne."""
+    with pytest.raises(ValueError, match=r"ligne 4 : h est au 4e niveau"):
+        read_options("s:\n  g:\n    a: 1\n    h:\n      b: 2\n", "test.yml")
 
 
 def test_type_stub_is_up_to_date() -> None:
@@ -45,19 +70,27 @@ def test_type_stub_is_up_to_date() -> None:
 
 def test_overrides_replace_the_loaded_config() -> None:
     """Les valeurs données remplacent celles de la config, et un rechargement les garde."""
-    set_overrides({"base_size": c.base_size + 10})
-    assert c.base_size == options.OVERRIDES["base_size"]
-    c.base_size = 0
+    set_overrides(
+        {"merit_profile_display_stand_size": c.merit_profile_display_stand_size + 10},
+    )
+    assert (
+        c.merit_profile_display_stand_size
+        == options.OVERRIDES["merit_profile_display_stand_size"]
+    )
+    c.merit_profile_display_stand_size = 0
     importlib.reload(c)
-    assert c.base_size == options.OVERRIDES["base_size"]
+    assert (
+        c.merit_profile_display_stand_size
+        == options.OVERRIDES["merit_profile_display_stand_size"]
+    )
 
 
 def test_overrides_given_again_replace_the_previous_ones() -> None:
     """Ce qui n'est plus donné revient à la valeur du fichier."""
-    before = c.base_size
-    set_overrides({"base_size": before + 10})
+    before = c.merit_profile_display_stand_size
+    set_overrides({"merit_profile_display_stand_size": before + 10})
     set_overrides({})
-    assert c.base_size == before
+    assert c.merit_profile_display_stand_size == before
 
 
 def write(tmp_path: Path, text: str) -> Path:
@@ -69,8 +102,16 @@ def write(tmp_path: Path, text: str) -> Path:
 
 def test_load_file_gives_only_the_values_it_has(tmp_path: Path) -> None:
     """Le fichier donne les valeurs à changer, avec leurs listes en tuples."""
-    file = write(tmp_path, "rivet:\n  diam: 7\n  head_diam: 9\nbase:\n  size: 150\n")
-    assert load_file(file) == {"rivet_diam": 7, "rivet_head_diam": 9, "base_size": 150}
+    file = write(
+        tmp_path,
+        "construction:\n  rivets:\n    diam: 7\n    head_diam: 9\n"
+        "merit_profile:\n  display_stand:\n    size: 150\n",
+    )
+    assert load_file(file) == {
+        "construction_rivets_diam": 7,
+        "construction_rivets_head_diam": 9,
+        "merit_profile_display_stand_size": 150,
+    }
 
 
 def test_load_file_accepts_the_default_config(tmp_path: Path) -> None:
@@ -82,10 +123,19 @@ def test_load_file_accepts_the_default_config(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("text", "message"),
     [
-        ("rivet:\n  inconnue: 1\n", "valeur inconnue 'rivet_inconnue'"),
-        ("rivet:\n  diam: grand\n", "rivet_diam doit être de type nombre"),
-        ("rivet:\n  head_diam: [1, 2]\n", "rivet_head_diam doit être de type nombre"),
-        ("rivet:\n  diam: [1\n", "ligne 2"),
+        (
+            "construction:\n  rivets:\n    inconnue: 1\n",
+            "valeur inconnue 'construction_rivets_inconnue'",
+        ),
+        (
+            "construction:\n  rivets:\n    diam: grand\n",
+            "construction_rivets_diam doit être de type nombre",
+        ),
+        (
+            "construction:\n  rivets:\n    head_diam: [1, 2]\n",
+            "construction_rivets_head_diam doit être de type nombre",
+        ),
+        ("construction:\n  rivets:\n    diam: [1\n", "ligne 3"),
     ],
 )
 def test_load_file_is_checked(tmp_path: Path, text: str, message: str) -> None:
@@ -96,8 +146,8 @@ def test_load_file_is_checked(tmp_path: Path, text: str, message: str) -> None:
 
 def test_load_file_accepts_any_length_for_a_list(tmp_path: Path) -> None:
     """Une liste a n'importe quelle taille."""
-    file = write(tmp_path, "animated:\n  votes: [1, 2, 3]\n")
-    assert load_file(file) == {"animated_votes": (1, 2, 3)}
+    file = write(tmp_path, "viewer:\n  ballot:\n    votes: [1, 2, 3]\n")
+    assert load_file(file) == {"viewer_ballot_votes": (1, 2, 3)}
 
 
 def test_load_file_refuses_a_missing_file(tmp_path: Path) -> None:

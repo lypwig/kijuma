@@ -24,9 +24,9 @@ THRESHOLD = 0.5  # seuil entre un pixel vide et un pixel occupé, après convolu
 
 
 def double_fold(fold: Edge) -> list[Edge]:
-    """Retourne les deux lignes parallèles, écartées de `export_fold_gap`, d'un pli."""
+    """Retourne les deux lignes parallèles, écartées de `export_fold_line_gap`, d'un pli."""
     direction = fold.tangent_at(0.5)
-    shift = Vector(-direction.Y, direction.X, 0) * (c.export_fold_gap / 2)
+    shift = Vector(-direction.Y, direction.X, 0) * (c.export_fold_line_gap / 2)
     return [fold.moved(Location(shift)), fold.moved(Location(-shift))]
 
 
@@ -44,9 +44,10 @@ class Piece:
         """
         Retourne les lignes qui marquent les plis sur le SVG et le PDF.
 
-        Chaque pli est deux lignes parallèles, ou une seule si `export_fold_gap` est nul.
+        Chaque pli est deux lignes parallèles, ou une seule si `export_fold_line_gap` est
+        nul.
         """
-        if not c.export_fold_gap:
+        if not c.export_fold_line_gap:
             return list(self.folds)
         return [line for fold in self.folds for line in double_fold(fold)]
 
@@ -109,15 +110,16 @@ def end_line(
     """
     Retourne les bouts de la ligne verticale où s'arrête le rangement, en mm, ou `None`.
 
-    Elle est à `export_gap` du dernier patron, comme les patrons entre eux, et va d'une
-    marge `export_margin` du bas à une marge du haut de la feuille de taille `size`. Elle
-    n'est pas tracée s'il reste moins de `export_end_line_min_free` % de la longueur.
+    Elle est à `export_nesting_gap` du dernier patron, comme les patrons entre eux, et va
+    d'une marge `export_nesting_margin` du bas à une marge du haut de la feuille de taille
+    `size`. Elle n'est pas tracée s'il reste moins de `export_end_line_min_free` % de la
+    longueur.
     """
     length, width = size
-    x = used_length(placements) + c.export_gap
+    x = used_length(placements) + c.export_nesting_gap
     if length - x < length * c.export_end_line_min_free / 100:
         return None
-    return (x, c.export_margin), (x, width - c.export_margin)
+    return (x, c.export_nesting_margin), (x, width - c.export_nesting_margin)
 
 
 @dataclass
@@ -325,27 +327,27 @@ def line_style(name: str) -> tuple[float, str, str]:
     """
     Retourne l'épaisseur, la couleur et les pointillés d'une ligne de l'export.
 
-    `name` est `cut`, `fold`, `engrave` ou `end` : `export_cut_line_width`, etc.
+    `name` est `cut`, `fold`, `engrave` ou `end` : `export_cut_line_thickness`, etc.
     """
     prefix = f"export_{name}_line_"
     return (
-        getattr(c, prefix + "width"),
+        getattr(c, prefix + "thickness"),
         hex_color(getattr(c, prefix + "color")),
         getattr(c, prefix + "dashes"),
     )
 
 
 def sheet_size(material: str) -> tuple[float, float]:
-    """Retourne la longueur et la largeur de la feuille de `cardboard` ou `paper`."""
+    """Retourne la largeur et la hauteur de la feuille de `cardboard` ou `paper`."""
     prefix = f"export_{material}_sheet_"
-    return getattr(c, prefix + "length"), getattr(c, prefix + "width")
+    return getattr(c, prefix + "width"), getattr(c, prefix + "height")
 
 
 def nest(  # noqa: PLR0913, PLR0917
     pieces: list[Piece],
     sheet: tuple[float, float] = sheet_size("cardboard"),
-    gap: float = c.export_gap,
-    margin: float = c.export_margin,
+    gap: float = c.export_nesting_gap,
+    margin: float = c.export_nesting_margin,
     step: float = EXPORT_ROTATION_STEP,
     first_sheet: Sequence[Piece] = (),
 ) -> list[list[Placement]]:

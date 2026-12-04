@@ -1,8 +1,8 @@
 """
 Valeurs de la config : celles de `config.yml`, remplacées par la ligne de commande.
 
-Chaque valeur du fichier est un attribut de ce module (`config.base_size`). Leurs types
-sont dans `config.pyi`.
+Chaque valeur du fichier est un attribut de ce module
+(`config.merit_profile_display_stand_size`). Leurs types sont dans `config.pyi`.
 """
 
 from . import options

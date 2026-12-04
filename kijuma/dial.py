@@ -30,15 +30,15 @@ def window_face() -> Face:
     """
     Construit la fenêtre circulaire du disque central, dans l'esquisse du cadran.
 
-    C'est un secteur d'anneau de largeur `dial_window_width`, concentrique au rivet, dont le
-    bord extérieur est à `dial_window_margin` du bord du disque. Il s'étend sur
-    `dial_window_angle`, centré à 270° : vers le demi-cercle extérieur, sous le bord plat.
-    Ses coins sont arrondis.
+    C'est un secteur d'anneau de largeur `merit_profile_dials_window_width`, concentrique
+    au rivet, dont le bord extérieur est à `merit_profile_dials_window_margin` du bord du
+    disque. Il s'étend sur `merit_profile_dials_window_angle`, centré à 270° : vers le
+    demi-cercle extérieur, sous le bord plat. Ses coins sont arrondis.
     """
-    outer = u.disc_radius - c.dial_window_margin
-    inner = outer - c.dial_window_width
-    start = 270 - c.dial_window_angle / 2
-    end = 270 + c.dial_window_angle / 2
+    outer = u.disc_radius - c.merit_profile_dials_window_margin
+    inner = outer - c.merit_profile_dials_window_width
+    start = 270 - c.merit_profile_dials_window_angle / 2
+    end = 270 + c.merit_profile_dials_window_angle / 2
     edges = [
         Edge.make_circle(outer, start_angle=start, end_angle=end),
         Edge.make_line(u.polar_point(outer, end), u.polar_point(inner, end)),
@@ -46,7 +46,7 @@ def window_face() -> Face:
         Edge.make_line(u.polar_point(inner, start), u.polar_point(outer, start)),
     ]
     face = Face(Wire(edges))
-    return face.fillet_2d(c.fillet_light, face.vertices())
+    return face.fillet_2d(c.construction_fillet_light, face.vertices())
 
 
 def dial_sheet(tab_angle: float) -> tuple[Part, BuildSheet]:
@@ -55,18 +55,25 @@ def dial_sheet(tab_angle: float) -> tuple[Part, BuildSheet]:
 
     Retourne la pièce épaissie et la tôle de référence, que l'on peut déplier.
     """
-    thickness, radius = u.dial_thickness, c.bend_radius
+    thickness, radius = u.dial_thickness, c.construction_bend_radius
     with BuildPart() as builder:
         with (
-            BuildSheet(Plane.XZ, thickness=thickness, bend_radius=radius) as sheet,
+            BuildSheet(
+                Plane.XZ,
+                thickness=thickness,
+                bend_radius=radius,
+            ) as sheet,
             BuildSketch() as sketch,
         ):
             Circle(u.disc_radius)
             Circle(u.tab_base_radius, -180, None)
             Circle(u.dial_radius, -180 + tab_angle, None)
 
-            fillet(rounded_corners(sketch.vertices(), tab_angle), c.fillet_large)
-            Circle(c.rivet_diam / 2, mode=Mode.SUBTRACT)
+            fillet(
+                rounded_corners(sketch.vertices(), tab_angle),
+                c.construction_fillet_large,
+            )
+            Circle(c.construction_rivets_diam / 2, mode=Mode.SUBTRACT)
             insert(window_face(), mode=Mode.SUBTRACT)
         thicken()
     return builder.part, sheet
@@ -104,7 +111,7 @@ def smiley_placement(rank: int) -> tuple[tuple[float, float], float]:
     rivet.
     """
     angle = tab_start(rank + 0.5)
-    center = u.polar_point(u.dial_radius - c.dial_tab_height / 2, angle)
+    center = u.polar_point(u.dial_radius - c.merit_profile_dials_tab_height / 2, angle)
 
     # La bouche est vers le bas du smiley : la tourner vers le rivet demande `angle - 90`
     return center, angle - 90
@@ -115,8 +122,8 @@ def smiley_lines(rank: int) -> list[Wire]:
     center, angle = smiley_placement(rank)
     return smiley_lines_at(
         center,
-        mood(rank, len(c.dials_labels)),
-        c.dial_smiley_size,
+        mood(rank, len(c.merit_profile_dials_labels)),
+        c.merit_profile_dials_smiley_size,
         angle,
     )
 
@@ -132,7 +139,9 @@ def arc_start(rank: int) -> float:
     if not rank:
         return start
     radius = u.tab_base_radius
-    return start - degrees(asin(c.fillet_large / (radius + c.fillet_large)))
+    return start - degrees(
+        asin(c.construction_fillet_large / (radius + c.construction_fillet_large)),
+    )
 
 
 def arc_line(rank: int) -> Wire:
