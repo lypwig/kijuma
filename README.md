@@ -72,7 +72,6 @@ Options CLI (`kijuma show --help`) :
 
 - `--port` port du viewer (défaut : 3939)
 - `--open` : ouvre le navigateur web par défaut avec l'url du viewer
-- toutes les valeurs de la config (voir plus bas)
 
 ### Export
 
@@ -82,13 +81,11 @@ Pour exporter les fichiers SVG pour la découpe du papier et carton :
 
 Les fichiers svg pour sont alors générés dans le dossier de sortie (`./export` par défaut), ainsi qu'un document PDF de prévisualisation.
 
-Options CLI (`kijuma export --help`) : toutes les valeurs de la config (voir plus bas).
-
 ### Config et options CLI
 
 `kijuma config` affiche le contenu de `config.yml` : `kijuma config > kijuma.yml` en donne une copie à modifier.
 
-Chaque valeur de `config.yml` est aussi une option de `kijuma show` et `kijuma export`, générée automatiquement : même nom avec des tirets (`base:` puis `size:` donne `base_size` et `--base-size`), et le commentaire de la ligne sert de texte d'aide (`--help`, groupé par section, dont le commentaire est le titre). Une option remplace la valeur de la config.
+Chaque valeur de `config.yml` est aussi une option de la commande `kijuma`, générée automatiquement, à placer avant la sous-commande (`kijuma --base-size=100 show`, `kijuma --export-sheets=paper export`) : même nom avec des tirets (`base:` puis `size:` donne `base_size` et `--base-size`), et le commentaire de la ligne sert de texte d'aide (`--help`, groupé par section, dont le commentaire est le titre). Une option remplace la valeur de la config.
 
 - Les tuples s'écrivent avec des tirets, ou des `x` pour les nombres : `--animated-votes=5-5-5-5-5`, `--export-paper-sheet-size=700x500`.
 - Un tiret dans un texte s'écrit `\-` : `--proposal-text-content=Pizza-Burger-Sushis`.

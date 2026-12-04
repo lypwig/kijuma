@@ -14,7 +14,6 @@ from importlib.metadata import version
 from .options import (
     CONFIG,
     add_config_arguments,
-    config_parser,
     overrides_of,
     set_overrides,
 )
@@ -124,7 +123,7 @@ def show(port: int = VIEWER_PORT, *, open_browser: bool = False) -> None:
 
 
 def main(argv: Sequence[str] | None = None) -> None:
-    """Point d'entrée : `kijuma show`, `kijuma export [options]` ou `kijuma config`."""
+    """Point d'entrée : `kijuma show`, `kijuma export [dossier]` ou `kijuma config`."""
     parser = argparse.ArgumentParser(prog="kijuma", description=__doc__)
     parser.add_argument(
         "--version",
@@ -148,11 +147,15 @@ def main(argv: Sequence[str] | None = None) -> None:
         action="store_true",
         help="ouvrir le viewer dans le navigateur (sinon, s'y connecter soi-même)",
     )
-    add_config_arguments(show_parser)
-    commands.add_parser(
+    export_parser = commands.add_parser(
         "export",
-        help="exporter les patrons en SVG, et en PDF (voir `kijuma export --help`)",
-        add_help=False,
+        help="exporter les patrons en SVG, et en PDF",
+    )
+    export_parser.add_argument(
+        "folder",
+        nargs="?",
+        default="export",
+        help="dossier de sortie (défaut : export)",
     )
     commands.add_parser(
         "config",
@@ -160,24 +163,19 @@ def main(argv: Sequence[str] | None = None) -> None:
         "(`kijuma config > kijuma.yml`)",
     )
 
-    # Les options de `export` sont celles de la config, plus le dossier de sortie
-    args, rest = parser.parse_known_args(argv)
+    # Les options de la config se placent avant la commande, et sont retenues avant
+    # d'importer le modèle, qui en déduit des constantes à son import
+    args = parser.parse_args(argv)
+    given = overrides_of(args)
+    set_overrides(given)
     if args.command == "export":
-        # Les valeurs données sont retenues avant d'importer le modèle, qui en déduit des
-        # constantes à son import
-        after = overrides_of(config_parser("kijuma export", folder=True).parse_args(rest))
-        given = {**overrides_of(args), **after}
-        set_overrides(given)
         from .export import main as export_main  # noqa: PLC0415
 
-        export_main(rest, prog="kijuma export", overrides=given)
+        export_main([args.folder], prog="kijuma export", overrides=given)
         return
     if args.command == "config":
         sys.stdout.write(CONFIG.read_text(encoding="utf-8"))
         return
-    if rest:
-        parser.error(f"arguments inconnus : {' '.join(rest)}")
-    set_overrides(overrides_of(args))  # celles d'avant et d'après la commande
     show(args.port, open_browser=args.open)
 
 

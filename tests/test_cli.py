@@ -77,29 +77,43 @@ def test_start_viewer_fails_on_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
     assert started[0].wait(timeout=5) is not None
 
 
-def test_export_forwards_its_arguments(monkeypatch: pytest.MonkeyPatch) -> None:
-    """`kijuma export` passe ses options, telles quelles, à l'export."""
-    calls: list[tuple[list[str], str | None]] = []
+def test_export_forwards_its_folder_and_the_options(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`kijuma export` passe son dossier à l'export, avec les options données avant."""
+    calls: list[tuple[list[str], str | None, dict[str, object] | None]] = []
     monkeypatch.setattr(
         "kijuma.export.main",
-        lambda argv, prog=None, **_: calls.append((list(argv), prog)),
+        lambda argv, prog=None, overrides=None: calls.append((list(argv), prog, overrides)),
     )
-    cli.main(["export", "sortie", "--export-sheets", "paper", "--card-participants", "5"])
+    cli.main(["--export-sheets=paper", "--card-participants=5", "export", "sortie"])
     assert calls == [
         (
-            ["sortie", "--export-sheets", "paper", "--card-participants", "5"],
+            ["sortie"],
             "kijuma export",
+            {"export_sheets": ("paper",), "card_participants": (5,)},
         ),
     ]
+    calls.clear()
+    cli.main(["export"])
+    assert calls[0][0] == ["export"]
 
 
-def test_export_help_is_the_one_of_the_export(capsys: pytest.CaptureFixture[str]) -> None:
-    """`kijuma export --help` décrit les options de l'export, sous le nom de la commande."""
+def test_commands_have_no_config_options(capsys: pytest.CaptureFixture[str]) -> None:
+    """Les options de la config ne vont qu'avant la commande, pas après."""
+    for command in ("show", "export"):
+        with pytest.raises(SystemExit):
+            cli.main([command, "--base-size=90"])
+        assert "unrecognized arguments: --base-size=90" in capsys.readouterr().err
+
+
+def test_top_level_help_lists_the_config_options(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """`kijuma --help` liste les options de la config."""
     with pytest.raises(SystemExit):
-        cli.main(["export", "--help"])
-    out = capsys.readouterr().out
-    assert "usage: kijuma export" in out
-    assert "--export-sheets" in out
+        cli.main(["--help"])
+    assert "--export-sheets" in capsys.readouterr().out
 
 
 class FakeViewer:
@@ -217,22 +231,11 @@ def test_version_option_prints_the_package_version(
     assert capsys.readouterr().out.strip() == f"kijuma {version('kijuma')}"
 
 
-def test_config_options_can_precede_the_command(monkeypatch: pytest.MonkeyPatch) -> None:
-    """`kijuma --rivet-diam=5 export --base-size=90` retient les deux, avant et après."""
-    seen: dict[str, object] = {}
-    monkeypatch.setattr(
-        "kijuma.export.main",
-        lambda *_, overrides=None, **__: seen.update(overrides or {}),
-    )
-    cli.main(["--rivet-diam=5", "export", "sortie", "--base-size=90"])
-    assert seen == {"rivet_diam": 5, "base_size": 90}
-
-
 def test_config_options_before_show(monkeypatch: pytest.MonkeyPatch) -> None:
-    """`kijuma --rivet-diam=5 show` applique l'option, comme après la commande."""
+    """`kijuma --rivet-diam=5 show` applique l'option."""
     monkeypatch.setattr(cli, "show", lambda *_, **__: None)
-    cli.main(["--rivet-diam=5", "show", "--base-size=90"])
-    assert options.OVERRIDES == {"rivet_diam": 5, "base_size": 90}
+    cli.main(["--rivet-diam=5", "show"])
+    assert options.OVERRIDES == {"rivet_diam": 5}
 
 
 def test_config_prints_the_default_config_file(capsys: pytest.CaptureFixture[str]) -> None:
