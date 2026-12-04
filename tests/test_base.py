@@ -22,6 +22,7 @@ from kijuma.base import (
     foot_strokes,
     foot_text,
     strips,
+    tab_line_end,
     top_arc_radius,
     wedge_hinge_z,
     wedge_plane,
@@ -585,12 +586,16 @@ def test_tab_hinge_extends_the_last_dial_engraving_line(body: Solid) -> None:
     )
 
 
-def test_tab_starts_where_the_last_dial_ends() -> None:
-    """Le bord du tenon commence au bord du cadran, sur le prolongement de son trait."""
+def test_tab_is_centered_between_the_last_dial_and_the_side() -> None:
+    """Le tenon est centré entre le bord du cadran et le côté gauche, sur le trait."""
     near, far = wrap_tab_edge()
-    assert hypot(*near) == pytest.approx(u.dial_radius, abs=TOLERANCE)
-    assert hypot(*far) == pytest.approx(
-        u.dial_radius + c.merit_profile.strip.left_width,
+    side = hypot(*tab_line_end())
+    before = hypot(*near) - u.dial_radius  # ce qui reste entre le cadran et le tenon
+    after = side - hypot(*far)  # ce qui reste entre le tenon et le côté
+    assert before > 0
+    assert before == pytest.approx(after, abs=TOLERANCE)
+    assert hypot(*far) - hypot(*near) == pytest.approx(
+        c.merit_profile.strip.left_width,
         abs=TOLERANCE,
     )
     # Les 2 bouts sont sur le même rayon, et le tenon tient dans le côté gauche

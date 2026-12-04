@@ -405,12 +405,13 @@ def wrap_arc_end() -> tuple[float, float]:
 def wrap_tab_edge() -> tuple[tuple[float, float], tuple[float, float]]:
     """Retourne les bouts du tenon gauche, sur son bord radial."""
     # Le bord prolonge le trait de gravure du dernier cadran, qui va de `tab_line_start` au
-    # côté gauche. Le tenon commence là où le cadran s'arrête, à `dial_radius` du rivet : il
-    # ne touche pas le cadran.
+    # côté gauche. La place disponible va du bord du cadran, à `dial_radius` du rivet, au
+    # côté du présentoir : le tenon est centré dans cet espace, sans toucher le cadran.
     (x, y), (end_x, end_y) = tab_line_start(), tab_line_end()
     length = hypot(end_x - x, end_y - y)
     ux, uy = (end_x - x) / length, (end_y - y) / length
-    near = u.dial_radius - hypot(x, y)
+    free = hypot(end_x, end_y) - u.dial_radius - c.merit_profile.strip.left_width
+    near = u.dial_radius - hypot(x, y) + max(0, free) / 2
     far = near + c.merit_profile.strip.left_width
     return (x + near * ux, y + near * uy), (x + far * ux, y + far * uy)
 
