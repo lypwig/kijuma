@@ -44,17 +44,17 @@ export:
   pdf_line_width: 0.5  # épaisseur de tous les traits du PDF, en mm
   pdf_label_size: 30  # taille du nom de la feuille dans le PDF, en points
   cut_line_width: 0.001  # épaisseur du trait de découpe, en mm
-  cut_line_color: "red"  # couleur du trait de découpe
+  cut_line_color: "f00"  # couleur du trait de découpe
   cut_line_dashes: ""  # pointillés du trait de découpe, en mm (vide : continu)
   fold_line_width: 0.001  # épaisseur du trait de pliage, en mm
-  fold_line_color: "blue"  # couleur du trait de pliage
+  fold_line_color: "00f"  # couleur du trait de pliage
   fold_line_dashes: ""  # pointillés du trait de pliage, en mm (vide : continu)
   fold_gap: 1  # écart entre les 2 lignes parallèles d'un pli (0 pour une seule ligne)
   engrave_line_width: 0.001  # épaisseur du trait de gravure, en mm
-  engrave_line_color: "lime"  # couleur du trait de gravure
+  engrave_line_color: "0f0"  # couleur du trait de gravure
   engrave_line_dashes: ""  # pointillés du trait de gravure, en mm (vide : continu)
   end_line_width: 0.001  # épaisseur de la ligne de fin du rangement, en mm
-  end_line_color: "black"  # couleur de la ligne de fin du rangement
+  end_line_color: "000"  # couleur de la ligne de fin du rangement
   end_line_dashes: ""  # pointillés de la ligne de fin du rangement, en mm (vide : continu)
 
 # Carton

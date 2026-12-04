@@ -36,7 +36,15 @@ from kijuma.export import (
     paper_pieces,
     sheet_path,
 )
-from kijuma.nest import EXPORT_RESOLUTION, Piece, Placement, double_fold, nest, used_length
+from kijuma.nest import (
+    EXPORT_RESOLUTION,
+    Piece,
+    Placement,
+    double_fold,
+    hex_color,
+    nest,
+    used_length,
+)
 
 EYES_AND_MOUTH = 3
 TOLERANCE = 1e-3  # mm
@@ -132,7 +140,7 @@ def test_svg_has_a_line_where_the_placement_ends(
     assert float(line.get("x2", "")) == pytest.approx(x, abs=TOLERANCE)
     ends = {float(line.get("y1", "")), float(line.get("y2", ""))}
     assert ends == {c.export_margin, SHEET[1] - c.export_margin}
-    red, green, blue = ImageColor.getrgb(c.export_end_line_color)[:3]
+    red, green, blue = ImageColor.getrgb(hex_color(c.export_end_line_color))[:3]
     assert layer.get("stroke") == f"rgb({red},{green},{blue})"
 
 

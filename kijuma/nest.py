@@ -11,6 +11,7 @@ from build123d import *
 from build123d.topology.shape_core import Shape
 
 from . import config as c
+from . import utils as u
 
 logger = logging.getLogger(__name__)
 
@@ -314,6 +315,12 @@ def find_piece_spot(taken: Grid, piece: Piece, step: float, border: int) -> Spot
     return find_spot(taken, piece, angles, span, border)
 
 
+def hex_color(color: str) -> str:
+    """Retourne la couleur écrite en hexa dans la config sous la forme `#rrggbb`."""
+    red, green, blue = (round(channel * 255) for channel in tuple(u.rgb(color))[:3])
+    return f"#{red:02x}{green:02x}{blue:02x}"
+
+
 def line_style(name: str) -> tuple[float, str, str]:
     """
     Retourne l'épaisseur, la couleur et les pointillés d'une ligne de l'export.
@@ -323,7 +330,7 @@ def line_style(name: str) -> tuple[float, str, str]:
     prefix = f"export_{name}_line_"
     return (
         getattr(c, prefix + "width"),
-        getattr(c, prefix + "color"),
+        hex_color(getattr(c, prefix + "color")),
         getattr(c, prefix + "dashes"),
     )
 

@@ -10,7 +10,7 @@ from build123d.topology.shape_core import Shape
 from PIL import ImageColor
 
 from . import config as c
-from .nest import Piece, Sheet, end_line, line_style
+from .nest import Piece, Sheet, end_line, hex_color, line_style
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +47,7 @@ def stroke_style(line: tuple[float, str, str]) -> str:
     celle du SVG, qui est faite pour la découpe.
     """
     _, color, dashes = line
-    red, green, blue = (channel / 255 for channel in ImageColor.getrgb(color)[:3])
+    red, green, blue = (channel / 255 for channel in ImageColor.getrgb(hex_color(color)))
     pattern = " ".join(number(length) for length in parse_dashes(dashes))
     return (
         f"{number(c.export_pdf_line_width)} w "
