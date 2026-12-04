@@ -37,6 +37,7 @@ logger = logging.getLogger(__name__)
 CARDBOARD_FILE = "carton.svg"
 PAPER_FILE = "papier.svg"
 PDF_FILE = "apercu.pdf"
+EXPORT_SHEETS = ("cardboard", "paper", "pdf")  # ce qui peut être exporté
 END_GROUP = "Fin"  # groupe SVG de la ligne où s'arrête le rangement
 SVG_NAMESPACE = "http://www.w3.org/2000/svg"
 PARALLEL = 0.999  # cosinus minimal entre deux directions considérées parallèles
@@ -513,6 +514,23 @@ def setup_logging() -> None:
     package.setLevel(logging.INFO)
 
 
+def parse_export_sheets(text: str) -> set[str]:
+    """
+    Retourne ce qui est exporté d'un texte séparé par des virgules.
+
+    Les valeurs sont `cardboard` (SVG du carton), `paper` (SVG du papier) et `pdf`, l'aperçu
+    qui regroupe les feuilles exportées. Lève ValueError si le texte est invalide.
+    """
+    chosen = {part.strip().lower() for part in text.split(",") if part.strip()}
+    if unknown := chosen - set(EXPORT_SHEETS):
+        msg = f"feuille inconnue : {min(unknown)!r} (parmi {', '.join(EXPORT_SHEETS)})"
+        raise ValueError(msg)
+    if not chosen & {"cardboard", "paper"}:
+        msg = "il faut exporter au moins le carton (cardboard) ou le papier (paper)"
+        raise ValueError(msg)
+    return chosen
+
+
 def parse_size(text: str) -> tuple[float, float] | None:
     """
     Retourne la taille (longueur, largeur) d'un texte comme "1000x700", ou `None` si vide.
@@ -655,17 +673,20 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> None:
             f"(remplace `export_{name}_sheet_size`)",
         )
     parser.add_argument(
-        "--no-pdf",
-        dest="pdf",
-        action="store_false",
-        help=f"ne pas écrire le PDF qui regroupe toutes les feuilles, {PDF_FILE}",
+        "--export_sheets",
+        "--export-sheets",
+        default=None,
+        metavar="LISTE",
+        help="ce qui est exporté, séparé par des virgules : cardboard (SVG du carton), "
+        f"paper (SVG du papier), pdf (aperçu {PDF_FILE} des feuilles exportées), "
+        'comme "cardboard,paper,pdf" (remplace `export_sheets`)',
     )
-    group = parser.add_mutually_exclusive_group()
-    group.add_argument("--cardboard", action="store_true", help="n'exporter que le carton")
-    group.add_argument("--paper", action="store_true", help="n'exporter que le papier")
     args = parser.parse_args(argv)
     try:
         cards = parse_participants(args.cards)
+        exported = parse_export_sheets(
+            c.export_sheets if args.export_sheets is None else args.export_sheets,
+        )
         cardboard_size = parse_size(args.cardboard_size)
         paper_size = parse_size(args.paper_size)
     except ValueError as error:
@@ -678,14 +699,14 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> None:
     setup_logging()
     args.folder.mkdir(parents=True, exist_ok=True)
     sheets: list[Sheet] = []
-    if not args.paper:
+    if "cardboard" in exported:
         sheets += export_cardboard(
             args.folder / CARDBOARD_FILE,
             cardboard_size,
             args.booklets,
             args.test_pieces,
         )
-    if not args.cardboard:
+    if "paper" in exported:
         proposals = parse_proposals(args.proposals)
         sheets += export_paper(
             args.folder / PAPER_FILE,
@@ -695,7 +716,7 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> None:
             args.booklets,
             args.test_pieces,
         )
-    if args.pdf:
+    if "pdf" in exported:
         write_pdf(sheets, args.folder / PDF_FILE)
 
 

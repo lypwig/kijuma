@@ -140,10 +140,10 @@ def test_pdf_label_has_the_configured_size(monkeypatch: pytest.MonkeyPatch) -> N
 
 
 def test_write_pdf_and_main_option(tmp_path: Path) -> None:
-    """`write_pdf` écrit le fichier, que l'export ajoute sauf avec `--no-pdf`."""
+    """`write_pdf` écrit le fichier, que l'export ajoute avec `pdf` dans la liste."""
     write_pdf([square_sheet("a")], tmp_path / "x.pdf")
     assert (tmp_path / "x.pdf").read_bytes().startswith(b"%PDF-")
-    main([str(tmp_path / "avec"), "--paper", "--cards", "5"])
+    main([str(tmp_path / "avec"), "--export_sheets", "paper,pdf", "--cards", "5"])
     assert (tmp_path / "avec" / PDF_FILE).read_bytes().startswith(b"%PDF-")
-    main([str(tmp_path / "sans"), "--paper", "--no-pdf", "--cards", "5"])
+    main([str(tmp_path / "sans"), "--export_sheets", "paper", "--cards", "5"])
     assert not (tmp_path / "sans" / PDF_FILE).exists()

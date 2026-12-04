@@ -87,9 +87,7 @@ Options CLI (`kijuma export --help`) :
 - `--cards PLAGE` : nombres de participants, une jauge chacun, séparés par des virgules ou en plage avec un tiret, comme "5,10-12,25" (`config.card_participants` par défaut, qui accepte aussi des plages)
 - `--cardboard-size LxL` : longueur et largeur des feuilles de carton en mm (`config.export_cardboard_sheet_size` par défaut)
 - `--paper-size LxL` : longueur et largeur des feuilles de papier en mm (remplace `config.export_paper_sheet_size`  par défaut)
-- `--no-pdf` : ne pas générer le PDF de prévisualisation
-- `--cardboard` : n'exporter que le carton
-- `--paper` : n'exporter que le papier
+- `--export_sheets LISTE` : ce qui est exporté, séparé par des virgules : `cardboard` (SVG du carton), `paper` (SVG du papier) et `pdf` (aperçu des feuilles exportées), comme `cardboard,paper,pdf` (`config.export_sheets` par défaut)
 
 ## Développement
 

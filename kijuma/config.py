@@ -23,6 +23,7 @@ proposal_text_content = "Pizza,Burger,Sushis"  # propositions, séparées par de
 # === Export SVG ===
 
 # --- Contenu ---
+export_sheets = "cardboard,paper,pdf"  # ce qui est exporté : cardboard, paper, pdf
 export_booklets_amount = 1  # nombre d'exemplaires du livret exportés
 export_test_pieces_amount = 1  # nombre de platines de test exportées sur la 1ère feuille
 
