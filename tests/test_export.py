@@ -132,7 +132,7 @@ def test_svg_has_a_line_where_the_placement_ends(
     assert float(line.get("x2", "")) == pytest.approx(x, abs=TOLERANCE)
     ends = {float(line.get("y1", "")), float(line.get("y2", ""))}
     assert ends == {c.export_margin, SHEET[1] - c.export_margin}
-    red, green, blue = ImageColor.getrgb(c.export_end_line[1])[:3]
+    red, green, blue = ImageColor.getrgb(c.export_end_line_color)[:3]
     assert layer.get("stroke") == f"rgb({red},{green},{blue})"
 
 
@@ -287,8 +287,9 @@ def test_svg_lines_use_the_configured_dashes(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Chaque type de calque a les pointillés de la config, continu s'ils sont vides."""
-    monkeypatch.setattr(c, "export_fold_line", (0.5, "blue", "2 1.5"))
-    monkeypatch.setattr(c, "export_cut_line", (0.5, "red", ""))
+    monkeypatch.setattr(c, "export_fold_line_width", 0.5)
+    monkeypatch.setattr(c, "export_fold_line_dashes", "2 1.5")
+    monkeypatch.setattr(c, "export_cut_line_width", 0.5)
     path = tmp_path / "kijuma.svg"
     export_svg(placements, str(path), SHEET)
     root = ET.parse(path).getroot()  # noqa: S314
@@ -467,7 +468,8 @@ def test_main_writes_one_file_per_sheet(
     export_to: Callable[..., None],
 ) -> None:
     """Quand les pièces ne tiennent pas sur une feuille, chaque feuille a son SVG."""
-    monkeypatch.setattr(c, "export_paper_sheet_size", SMALL_SHEET)
+    monkeypatch.setattr(c, "export_paper_sheet_length", SMALL_SHEET[0])
+    monkeypatch.setattr(c, "export_paper_sheet_width", SMALL_SHEET[1])
     export_to(tmp_path, export_sheets=("paper",), card_participants=(5, 8))
     names = sorted(f.name for f in tmp_path.iterdir())
     assert len(names) > 1
@@ -478,9 +480,14 @@ def test_export_paper_size_overrides_the_sheet(
     tmp_path: Path,
     export_to: Callable[..., None],
 ) -> None:
-    """Avec `export_paper_sheet_size`, la feuille de papier a cette taille."""
+    """Avec `export_paper_sheet_*`, la feuille de papier a cette taille."""
     config = {"export_sheets": ("paper",), "card_participants": (5, 8)}
-    export_to(tmp_path, export_paper_sheet_size=(250, 160), **config)
+    export_to(
+        tmp_path,
+        export_paper_sheet_length=250,
+        export_paper_sheet_width=160,
+        **config,
+    )
     small = len(list(tmp_path.iterdir()))
     export_to(tmp_path / "grande", **config)
     assert small > len(list((tmp_path / "grande").iterdir()))
@@ -666,7 +673,7 @@ def test_foot_text_is_engraved_on_the_foot_pattern() -> None:
 
 def test_calibration_piece_is_a_folded_strip_with_a_zigzag_and_digits() -> None:
     """La platine de test mesure 20x50, pliée au milieu, avec un zigzag et 10 chiffres."""
-    width, length = c.test_piece_size
+    width, length = c.test_piece_width, c.test_piece_length
     piece = calibration_piece()
     box = piece.outline.bounding_box()
     assert pytest.approx((width, length)) == (box.size.X, box.size.Y)
@@ -698,7 +705,7 @@ def test_calibration_pieces_follow_their_amount() -> None:
 def test_calibration_piece_has_rounded_corners() -> None:
     """Les coins de la platine sont arrondis du rayon `fillet`."""
     outline = calibration_piece().outline
-    width, length = c.test_piece_size
+    width, length = c.test_piece_width, c.test_piece_length
     assert outline.area < width * length - (4 - pi) * c.fillet**2 + TOLERANCE
     assert not any(v.X in (0, width) and v.Y in (0, length) for v in outline.vertices())
 
@@ -718,7 +725,8 @@ def test_export_test_pieces_set_the_number_of_copies(
         tmp_path,
         export_test_pieces_amount=2,
         export_booklets_amount=0,
-        export_cardboard_sheet_size=(1000, 700),
+        export_cardboard_sheet_length=1000,
+        export_cardboard_sheet_width=700,
     )
     for name, pieces in (
         (CARDBOARD_FILE, [*flat_pieces(0), *calibration_pieces(2)]),

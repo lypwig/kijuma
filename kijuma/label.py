@@ -10,7 +10,7 @@ from .text import text_strokes
 
 def label_outline() -> Face:
     """Construit le contour du libellé, centré sur l'origine."""
-    width, height = c.proposal_size
+    width, height = c.proposal_width, c.proposal_height
     with BuildSketch() as sketch:
         Rectangle(width, height)
         fillet(sketch.vertices(), c.fillet)
@@ -90,7 +90,7 @@ def floor_proposal(text: str, rank: int, right: float) -> Compound:
     """
     group = proposal(text)
     group.label = f"{c.proposal_group_label} {text}"
-    width, height = c.proposal_size
+    width, height = c.proposal_width, c.proposal_height
 
     # Tourner de -90° autour de X couche le libellé : sa face avant est vers le haut, et
     # son haut vers l'arrière. Il repose sur le sol, au niveau du bas du présentoir.

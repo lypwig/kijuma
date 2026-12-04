@@ -33,8 +33,8 @@ def paper() -> Solid:
 def test_label_has_its_paper_size() -> None:
     """Le libellé a la taille de son papier, sans dépendre du rabat ni des fentes."""
     size = label_outline().bounding_box().size
-    assert pytest.approx(c.proposal_size[0]) == size.X
-    assert pytest.approx(c.proposal_size[1]) == size.Y
+    assert pytest.approx(c.proposal_width) == size.X
+    assert pytest.approx(c.proposal_height) == size.Y
 
 
 def test_label_is_thin_paper(paper: Solid) -> None:
@@ -82,7 +82,7 @@ def test_label_engraves_the_slits_of_the_wrap() -> None:
             abs=TOLERANCE,
         )
         assert pytest.approx(0, abs=TOLERANCE) == box.center().Y
-        assert pytest.approx(c.proposal_size[1], abs=TOLERANCE) == box.size.Y
+        assert pytest.approx(c.proposal_height, abs=TOLERANCE) == box.size.Y
         assert len(slit.edges().filter_by(GeomType.CIRCLE)) == 2  # noqa: PLR2004
     # Ils tiennent sur le papier
     outline = label_outline().bounding_box()
@@ -108,7 +108,7 @@ def test_proposal_texts_come_from_the_tuple_config(
 
 def test_other_proposals_lie_flat_on_the_floor_left_of_the_display() -> None:
     """Un libellé au sol est à plat, sur le niveau du bas du présentoir, à gauche."""
-    width, height = c.proposal_size
+    width, height = c.proposal_width, c.proposal_height
     floor = -u.base_half_width
     right = -u.base_right - c.proposal_floor_distance
     for rank in range(3):

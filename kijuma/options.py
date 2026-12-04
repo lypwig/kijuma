@@ -2,8 +2,7 @@
 Lecture de la config : `config.yml`, et un fichier de config donné avec `--config`.
 
 Le fichier a 2 niveaux : `base:` puis `size:` donne la valeur `base_size`. Une valeur dont
-le nom n'a pas de `_` reste au 1er niveau. Les listes de longueur libre ont un commentaire
-qui finit par "(liste)", les autres ont une longueur fixe.
+le nom n'a pas de `_` reste au 1er niveau.
 """
 
 import re
@@ -24,16 +23,14 @@ OVERRIDES: dict[
 ] = {}  # valeurs du fichier donné, qui remplacent celles de CONFIG
 USER_CONFIG: Path | None = None  # fichier de config donné avec `--config`
 ENTRY = re.compile(r"(\s*)([A-Za-z_]\w*):\s*(.*)$")  # `  nom: valeur  # commentaire`
-FREE = "(liste)"  # fin du commentaire d'une liste de longueur libre
 
 
 @dataclass
 class Option:
-    """Une valeur de la config : son nom, sa valeur, et si sa liste est libre."""
+    """Une valeur de la config : son nom et sa valeur."""
 
     name: str
     value: object
-    free: bool
 
 
 def options() -> list[Option]:
@@ -79,7 +76,7 @@ def read_options(source: str, filename: str) -> list[Option]:
         if not (entry := ENTRY.fullmatch(line)):
             continue
         indent, key = entry.group(1), entry.group(2)
-        text, comment = split_comment(entry.group(3))
+        text, _ = split_comment(entry.group(3))
         if not indent and not text:  # une section : `base:  # Présentoir`
             section = key
             continue
@@ -92,7 +89,7 @@ def read_options(source: str, filename: str) -> list[Option]:
         except yaml.YAMLError as error:
             msg = f"{filename}, ligne {number} : valeur de {name} invalide ({error})"
             raise ValueError(msg) from None
-        found.append(Option(name, value, comment.endswith(FREE)))
+        found.append(Option(name, value))
     return found
 
 
@@ -110,7 +107,7 @@ def load_file(path: Path) -> dict[str, object]:
     Retourne les valeurs du fichier de config `path`, au même format que `config.yml`.
 
     Le fichier ne donne que les valeurs à changer. Lève ValueError si l'une n'existe pas,
-    n'est pas du même type que celle de `config.yml`, ou n'a pas la bonne longueur.
+    ou n'est pas du même type que celle de `config.yml`.
     """
     try:
         text = path.read_text(encoding="utf-8")
@@ -128,14 +125,6 @@ def load_file(path: Path) -> dict[str, object]:
                 f"{path.name} : {option.name} doit être de type "
                 f"{kind_of(default.value)}, pas {kind_of(option.value)}"
             )
-            raise ValueError(msg)
-        if (
-            isinstance(default.value, tuple)
-            and isinstance(option.value, tuple)
-            and not default.free
-            and len(option.value) != len(default.value)
-        ):
-            msg = f"{path.name} : {option.name} doit avoir {len(default.value)} valeurs"
             raise ValueError(msg)
         values[option.name] = option.value
     return values
@@ -191,12 +180,10 @@ def reload_config_file() -> bool:
     return True
 
 
-def type_of(value: object, *, free: bool) -> str:
+def type_of(value: object) -> str:
     """Retourne le type, écrit pour le stub, d'une valeur de la config."""
     if isinstance(value, tuple):
-        if free:
-            return f"tuple[{type_of(value[0], free=False) if value else 'str'}, ...]"
-        return f"tuple[{', '.join(type_of(item, free=False) for item in value)}]"
+        return f"tuple[{type_of(value[0]) if value else 'str'}, ...]"
     return type(value).__name__
 
 
@@ -206,7 +193,7 @@ def stub_text() -> str:
         "# Types des valeurs de `config.yml`, générés par `uv run poe stub`",
         "",
     ]
-    lines += [f"{o.name}: {type_of(o.value, free=o.free)}" for o in options()]
+    lines += [f"{o.name}: {type_of(o.value)}" for o in options()]
     return "\n".join([*lines, STUB_DERIVED])
 
 

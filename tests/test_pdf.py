@@ -9,7 +9,7 @@ from build123d import Edge, Face, Location, Wire
 
 from kijuma import config as c
 from kijuma.export import PDF_FILE
-from kijuma.nest import Piece, Placement, Sheet
+from kijuma.nest import Piece, Placement, Sheet, line_style
 from kijuma.pdf import (
     POINTS_PER_MM,
     build_pdf,
@@ -95,10 +95,11 @@ def test_pdf_cross_reference_points_at_every_object() -> None:
 def test_pdf_draws_cuts_folds_and_engravings_with_their_style() -> None:
     """Chaque type de trait a son style, et les pliages leurs pointillés."""
     text = build_pdf([square_sheet("a")]).decode("cp1252")
-    for line in (c.export_cut_line, c.export_fold_line, c.export_engrave_line):
-        assert stroke_style(line) in text
+    for name in ("cut", "fold", "engrave"):
+        assert stroke_style(line_style(name)) in text
     assert (
-        f"[{' '.join(number(d) for d in parse_dashes(c.export_fold_line[2]))}] 0 d" in text
+        f"[{' '.join(number(d) for d in parse_dashes(c.export_fold_line_dashes))}] 0 d"
+        in text
     )
 
 
@@ -116,7 +117,7 @@ def test_pdf_draws_two_lines_per_fold_unless_single(
 def test_pdf_has_a_line_where_the_placement_ends() -> None:
     """Une ligne verticale, sur toute la largeur, est tracée à la fin des pièces."""
     text = build_pdf([square_sheet("a", (60, 40))]).decode("cp1252")
-    assert stroke_style(c.export_end_line) in text
+    assert stroke_style(line_style("end")) in text
     # Le carré de test finit à 10 mm : la ligne est à l'écart de là, et dans les marges
     x = number(10 + c.export_gap)
     assert f"{x} {number(c.export_margin)} m {x} {number(40 - c.export_margin)} l S" in text
@@ -125,7 +126,7 @@ def test_pdf_has_a_line_where_the_placement_ends() -> None:
 def test_pdf_has_no_end_line_when_the_sheet_is_nearly_full() -> None:
     """Quand il reste trop peu de feuille, la ligne de fin n'est pas tracée."""
     text = build_pdf([square_sheet("a", (14.5, 40))]).decode("cp1252")
-    assert stroke_style(c.export_end_line) not in text
+    assert stroke_style(line_style("end")) not in text
 
 
 def test_pdf_label_has_the_configured_size(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -341,7 +341,7 @@ def test_rivet_is_in_the_top_left_corner(pin: Shape) -> None:
 
 def test_rivet_heads_rest_against_the_cover(cover: Shape, pin: Shape) -> None:
     """Chaque tête du rivet est contre la face extérieure d'un côté de la couverture."""
-    head = c.rivet_head[1]
+    head = c.rivet_head_thickness
     box, stack = pin.bounding_box(), cover.bounding_box()
     assert box.max.Y - head == pytest.approx(stack.max.Y, abs=TOLERANCE)
     assert box.min.Y + head == pytest.approx(stack.min.Y, abs=TOLERANCE)

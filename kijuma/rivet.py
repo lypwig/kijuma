@@ -8,7 +8,7 @@ from . import utils as u
 
 def rivet(length: float) -> Part:
     """Construit le rivet des cadrans au présentoir, avec une tête à chaque bout."""
-    head_diam, head_thickness = c.rivet_head
+    head_diam, head_thickness = c.rivet_head_diam, c.rivet_head_thickness
     center = Align.CENTER, Align.CENTER
     with BuildPart() as builder:
         # Première tête, au-dessus du repère ; seconde tête identique, `length` plus bas

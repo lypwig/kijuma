@@ -30,7 +30,7 @@ STACK = 2 * c.cardboard_thickness + (len(c.dials_labels) + 1) * u.PAPER_THICKNES
 
 def head_squeeze() -> float:
     """Retourne le volume dont la tête arrière du rivet mord dans le présentoir."""
-    head_diam = c.rivet_head[0]
+    head_diam = c.rivet_head_diam
     ring = pi * (head_diam**2 - c.rivet_diam**2) / 4
     return ring * max(0, STACK - c.rivet_length)
 
@@ -96,7 +96,7 @@ def test_parts_do_not_intersect(parts: list[Shape], angles: tuple[float, ...]) -
 
 def test_rivet_has_an_identical_head_at_each_end() -> None:
     """Le rivet a une tête à chaque bout, et `rivet_length` est l'espace entre les deux."""
-    head_diam, head_thickness = c.rivet_head
+    head_diam, head_thickness = c.rivet_head_diam, c.rivet_head_thickness
     part = rivet(c.rivet_length)
     box = part.bounding_box()
     assert pytest.approx(head_thickness) == box.max.Z
@@ -113,15 +113,15 @@ def test_rivet_heads_rest_on_the_card_and_on_the_back_panel(parts: list[Shape]) 
     """La tête avant est contre la jauge, et la tête arrière contre le panneau arrière."""
     # Si le rivet est plus court que l'empilement, la tête arrière s'enfonce dans le panneau
     rivet_box = parts[1].bounding_box()
-    head_thickness = c.rivet_head[1]
+    head_thickness = c.rivet_head_thickness
     assert pytest.approx(-u.rivet_seat - head_thickness) == rivet_box.min.Y
     # Une colonne autour du rivet isole le panneau arrière, dont on prend la face arrière :
     # elle s'arrête juste derrière lui, avant le pied, qui longe le dos à 1 mm
     stop = u.base_back + u.min_gap
     column = Pos(0, (stop - 50) / 2, 0) * Box(
-        2 * c.rivet_head[0],
+        2 * c.rivet_head_diam,
         stop + 50,
-        2 * c.rivet_head[0],
+        2 * c.rivet_head_diam,
     )
     back = (parts[0] & column).bounding_box().max.Y
     squeeze = max(0, STACK - c.rivet_length)

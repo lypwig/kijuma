@@ -314,9 +314,29 @@ def find_piece_spot(taken: Grid, piece: Piece, step: float, border: int) -> Spot
     return find_spot(taken, piece, angles, span, border)
 
 
+def line_style(name: str) -> tuple[float, str, str]:
+    """
+    Retourne l'épaisseur, la couleur et les pointillés d'une ligne de l'export.
+
+    `name` est `cut`, `fold`, `engrave` ou `end` : `export_cut_line_width`, etc.
+    """
+    prefix = f"export_{name}_line_"
+    return (
+        getattr(c, prefix + "width"),
+        getattr(c, prefix + "color"),
+        getattr(c, prefix + "dashes"),
+    )
+
+
+def sheet_size(material: str) -> tuple[float, float]:
+    """Retourne la longueur et la largeur de la feuille de `cardboard` ou `paper`."""
+    prefix = f"export_{material}_sheet_"
+    return getattr(c, prefix + "length"), getattr(c, prefix + "width")
+
+
 def nest(  # noqa: PLR0913, PLR0917
     pieces: list[Piece],
-    sheet: tuple[float, float] = c.export_cardboard_sheet_size,
+    sheet: tuple[float, float] = sheet_size("cardboard"),
     gap: float = c.export_gap,
     margin: float = c.export_margin,
     step: float = EXPORT_ROTATION_STEP,

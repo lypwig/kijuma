@@ -10,7 +10,7 @@ from build123d.topology.shape_core import Shape
 from PIL import ImageColor
 
 from . import config as c
-from .nest import Piece, Sheet, end_line
+from .nest import Piece, Sheet, end_line, line_style
 
 logger = logging.getLogger(__name__)
 
@@ -71,9 +71,9 @@ def stroke_shapes(shapes: Sequence[Shape], line: tuple[float, str, str]) -> list
 def piece_commands(piece: Piece) -> list[str]:
     """Retourne les opérateurs d'un patron placé : gravures, pliages, puis découpes."""
     return [
-        *stroke_shapes(piece.engravings, c.export_engrave_line),
-        *stroke_shapes(piece.fold_marks(), c.export_fold_line),
-        *stroke_shapes(piece.cuts, c.export_cut_line),
+        *stroke_shapes(piece.engravings, line_style("engrave")),
+        *stroke_shapes(piece.fold_marks(), line_style("fold")),
+        *stroke_shapes(piece.cuts, line_style("cut")),
     ]
 
 
@@ -94,7 +94,7 @@ def page_content(sheet: Sheet) -> bytes:
     if ends := end_line(sheet.placements, sheet.size):
         (x0, y0), (x1, y1) = ends
         commands += [
-            stroke_style(c.export_end_line),
+            stroke_style(line_style("end")),
             f"{number(x0)} {number(y0)} m {number(x1)} {number(y1)} l S",
         ]
 

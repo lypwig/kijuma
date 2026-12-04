@@ -17,15 +17,13 @@ def test_yaml_entries_are_named_after_their_section() -> None:
         "rendu:  # Rendu\n"
         "  # --- Texte ---\n"
         '  texte: "a # b"  # un texte\n'
-        "  liste: [1, 2]  # nombres (liste)\n"
-        "  couple: [1, 2]  # nombres\n",
+        "  liste: [1, 2]  # nombres\n",
         "test.yml",
     )
-    assert [(o.name, o.value, o.free) for o in found] == [
-        ("plat", 1, False),
-        ("rendu_texte", "a # b", False),
-        ("rendu_liste", (1, 2), True),
-        ("rendu_couple", (1, 2), False),
+    assert [(o.name, o.value) for o in found] == [
+        ("plat", 1),
+        ("rendu_texte", "a # b"),
+        ("rendu_liste", (1, 2)),
     ]
 
 
@@ -72,8 +70,8 @@ def write(tmp_path: Path, text: str) -> Path:
 
 def test_load_file_gives_only_the_values_it_has(tmp_path: Path) -> None:
     """Le fichier donne les valeurs à changer, avec leurs listes en tuples."""
-    file = write(tmp_path, "rivet:\n  diam: 7\n  head: [9, 2]\nbase:\n  size: 150\n")
-    assert load_file(file) == {"rivet_diam": 7, "rivet_head": (9, 2), "base_size": 150}
+    file = write(tmp_path, "rivet:\n  diam: 7\n  head_diam: 9\nbase:\n  size: 150\n")
+    assert load_file(file) == {"rivet_diam": 7, "rivet_head_diam": 9, "base_size": 150}
 
 
 def test_load_file_accepts_the_default_config(tmp_path: Path) -> None:
@@ -87,18 +85,18 @@ def test_load_file_accepts_the_default_config(tmp_path: Path) -> None:
     [
         ("rivet:\n  inconnue: 1\n", "valeur inconnue 'rivet_inconnue'"),
         ("rivet:\n  diam: grand\n", "rivet_diam doit être de type nombre"),
-        ("rivet:\n  head: [1, 2, 3]\n", "rivet_head doit avoir 2 valeurs"),
+        ("rivet:\n  head_diam: [1, 2]\n", "rivet_head_diam doit être de type nombre"),
         ("rivet:\n  diam: [1\n", "ligne 2"),
     ],
 )
 def test_load_file_is_checked(tmp_path: Path, text: str, message: str) -> None:
-    """Une valeur inconnue, d'un autre type ou de la mauvaise longueur est refusée."""
+    """Une valeur inconnue, ou d'un autre type est refusée."""
     with pytest.raises(ValueError, match=message):
         load_file(write(tmp_path, text))
 
 
-def test_load_file_accepts_any_length_for_a_free_list(tmp_path: Path) -> None:
-    """Une liste de longueur libre, marquée `(liste)`, a n'importe quelle taille."""
+def test_load_file_accepts_any_length_for_a_list(tmp_path: Path) -> None:
+    """Une liste a n'importe quelle taille."""
     file = write(tmp_path, "animated:\n  votes: [1, 2, 3]\n")
     assert load_file(file) == {"animated_votes": (1, 2, 3)}
 

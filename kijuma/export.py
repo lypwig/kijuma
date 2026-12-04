@@ -26,7 +26,16 @@ from .card import (
 )
 from .dial import dial_angle, dial_sheet, engraving_marks
 from .label import label_engraving, label_outline, proposal_texts
-from .nest import Piece, Placement, Sheet, end_line, nest, used_length
+from .nest import (
+    Piece,
+    Placement,
+    Sheet,
+    end_line,
+    line_style,
+    nest,
+    sheet_size,
+    used_length,
+)
 from .pdf import write_pdf
 from .text import text_strokes
 
@@ -287,7 +296,7 @@ def calibration_piece() -> Piece:
     Un rectangle aux coins arrondis, plié sur sa longueur, au milieu. Une moitié porte un
     zigzag gravé, l'autre les chiffres de 0 à 9, de la taille de ceux de la jauge.
     """
-    width, length = c.test_piece_size
+    width, length = c.test_piece_width, c.test_piece_length
     rect = Face.make_rect(width, length).moved(Location((width / 2, length / 2, 0)))
     outline = rect.fillet_2d(c.fillet, rect.vertices())
     fold = Edge.make_line((width / 2, 0, 0), (width / 2, length, 0))
@@ -416,16 +425,16 @@ def export_svg(
         moved = [piece.mirrored(length) for piece in moved]
     groups = group_ids(moved)
     kinds = (
-        ("Decoupe", c.export_cut_line),
-        ("Pliage", c.export_fold_line),
-        ("Gravure", c.export_engrave_line),
-        (END_GROUP, c.export_end_line),
+        ("Decoupe", line_style("cut")),
+        ("Pliage", line_style("fold")),
+        ("Gravure", line_style("engrave")),
+        (END_GROUP, line_style("end")),
     )
     svg = ExportSVG(unit=Unit.MM, margin=0)
     for group in groups:
         for kind, line in kinds[:-1]:
             add_layer(svg, f"{group}/{kind}", line)
-    add_layer(svg, f"{END_GROUP}/{END_GROUP}", c.export_end_line)
+    add_layer(svg, f"{END_GROUP}/{END_GROUP}", line_style("end"))
     for group, piece in zip(groups, moved, strict=True):
         svg.add_shape(piece.cuts, f"{group}/Decoupe")
         svg.add_shape(piece.fold_marks(), f"{group}/Pliage")
@@ -564,7 +573,7 @@ def export_cardboard(
     Les platines de test sont sur la première feuille seulement. Les SVG sont en miroir
     si `export_cardboard_mirror`.
     """
-    size = size or c.export_cardboard_sheet_size
+    size = size or sheet_size("cardboard")
     sheets = nest(
         flat_pieces(booklets),
         sheet=size,
@@ -595,7 +604,7 @@ def export_paper(  # noqa: PLR0913, PLR0917
 
     Les platines de test sont sur la première feuille seulement.
     """
-    size = size or c.export_paper_sheet_size
+    size = size or sheet_size("paper")
     pieces = paper_pieces(proposals, cards, booklets)
     sheets = nest(pieces, sheet=size, first_sheet=calibration_pieces(test_pieces))
     return write_sheets(sheets, path, size)

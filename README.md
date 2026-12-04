@@ -88,11 +88,10 @@ Les valeurs par défaut sont dans `config.yml`, sur 2 niveaux : `base:` puis `si
     kijuma --config kijuma.yml show
     kijuma --config kijuma.yml export
 
-Le fichier ne donne que les valeurs à changer. Une valeur inconnue, d'un autre type ou d'une liste de la mauvaise longueur est refusée.
+Le fichier ne donne que les valeurs à changer. Une valeur inconnue ou d'un autre type est refusée.
 
 - Une valeur tient sur une seule ligne, avec son commentaire.
-- Les listes s'écrivent entre crochets : `text_content: ["Pizza", "Burger", "Sushis"]  # propositions (liste)` sous `proposal:`. Un commentaire qui finit par `(liste)` déclare une longueur libre, sinon la longueur est fixe.
-- Les textes sont entre guillemets, les couleurs en hexa aussi, avec ou sans `#` (`"aaa"`, `"b3b3b3"`).
+- Les listes s'écrivent entre crochets : `text_content: ["Pizza", "Burger", "Sushis"]` sous `proposal:`, de n'importe quelle longueur. Les textes sont entre guillemets, les couleurs en hexa aussi, avec ou sans `#` (`"aaa"`, `"b3b3b3"`).
 - `config.pyi` (types de la config pour les vérificateurs) se régénère avec `uv run poe stub` quand `config.yml` change.
 
 ## Développement

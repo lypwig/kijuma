@@ -236,9 +236,9 @@ def test_config_file_gives_its_values(
     """`--config` donne les valeurs à changer, retenues pour le modèle."""
     monkeypatch.setattr(cli, "show", lambda *_, **__: None)
     file = tmp_path / "kijuma.yml"
-    file.write_text("rivet:\n  diam: 7\n  head: [9, 2]\nbase:\n  size: 150\n")
+    file.write_text("rivet:\n  diam: 7\n  head_diam: 9\nbase:\n  size: 150\n")
     cli.main(["--config", str(file), "show"])
-    assert options.OVERRIDES == {"rivet_diam": 7, "rivet_head": (9, 2), "base_size": 150}
+    assert options.OVERRIDES == {"rivet_diam": 7, "rivet_head_diam": 9, "base_size": 150}
 
 
 @pytest.mark.parametrize(

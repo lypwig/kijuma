@@ -422,7 +422,7 @@ def test_wrap_vertical_slits_are_as_high_as_the_proposal_sheet() -> None:
     middle = -c.base_size / 2 + c.base_wrap_slot_v_height
     for slit in wrap_slits():
         box = slit.bounding_box()
-        assert pytest.approx(c.proposal_size[1], abs=TOLERANCE) == box.size.Y
+        assert pytest.approx(c.proposal_height, abs=TOLERANCE) == box.size.Y
         assert pytest.approx(middle, abs=TOLERANCE) == (box.min.Y + box.max.Y) / 2
         # Le trait vertical est sur l'axe, et les queues vont vers le centre
         outer = max(abs(box.min.X), abs(box.max.X))

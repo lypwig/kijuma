@@ -9,26 +9,37 @@ animated_page_angle: int
 animated_votes: tuple[int, ...]
 proposal_text_content: tuple[str, ...]
 proposal_group_label: str
-proposal_size: tuple[int, float]
+proposal_width: int
+proposal_height: float
 proposal_text_size: int
 proposal_floor_distance: int
 proposal_floor_gap: int
 export_sheets: tuple[str, ...]
 export_booklets_amount: int
 export_test_pieces_amount: int
-export_cardboard_sheet_size: tuple[int, int]
-export_paper_sheet_size: tuple[int, int]
+export_cardboard_sheet_length: int
+export_cardboard_sheet_width: int
+export_paper_sheet_length: int
+export_paper_sheet_width: int
 export_cardboard_mirror: bool
 export_margin: int
 export_gap: int
 export_end_line_min_free: int
 export_pdf_line_width: float
 export_pdf_label_size: int
-export_cut_line: tuple[float, str, str]
-export_fold_line: tuple[float, str, str]
+export_cut_line_width: float
+export_cut_line_color: str
+export_cut_line_dashes: str
+export_fold_line_width: float
+export_fold_line_color: str
+export_fold_line_dashes: str
 export_fold_gap: int
-export_engrave_line: tuple[float, str, str]
-export_end_line: tuple[float, str, str]
+export_engrave_line_width: float
+export_engrave_line_color: str
+export_engrave_line_dashes: str
+export_end_line_width: float
+export_end_line_color: str
+export_end_line_dashes: str
 cardboard_thickness: int
 cardboard_label: str
 cardboard_color: str
@@ -47,7 +58,8 @@ cut_line_color: str
 rivet_label: str
 rivet_color: str
 rivet_diam: int
-rivet_head: tuple[int, int]
+rivet_head_diam: int
+rivet_head_thickness: int
 rivet_length: float
 dials_group_label: str
 dials_labels: tuple[str, ...]
@@ -120,7 +132,8 @@ dial_tab_height: int
 dial_smiley_size: int
 dial_notch_size: float
 test_piece_label: str
-test_piece_size: tuple[int, int]
+test_piece_width: int
+test_piece_length: int
 test_piece_margin: int
 test_piece_zigzag_step: int
 test_piece_zigzag_amplitude: int

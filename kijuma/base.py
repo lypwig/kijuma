@@ -288,7 +288,7 @@ def wrap_slot_arc() -> Edge:
 
 def wrap_slot_height() -> float:
     """Retourne la hauteur de l'axe d'une fente verticale : celle du libellé."""
-    return c.proposal_size[1]
+    return c.proposal_height
 
 
 def wrap_slot_vertical(side: int) -> Wire:
