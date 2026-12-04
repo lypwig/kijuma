@@ -12,7 +12,6 @@ from kijuma.label import (
     label_outline,
     label_slits,
     label_text,
-    parse_proposals,
     proposal,
     proposal_texts,
 )
@@ -95,16 +94,15 @@ def test_label_proposal_holds_text_and_slit_lines() -> None:
     assert len(label_engraving()) == len(label_text()) + len(label_slits())
 
 
-def test_proposal_texts_come_from_the_comma_separated_config(
+def test_proposal_texts_come_from_the_tuple_config(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """`proposal_text_content` accepte plusieurs propositions, séparées par des virgules."""
-    monkeypatch.setattr(c, "proposal_text_content", " Pierre, Paul ,,Jacques ")
+    """`proposal_text_content` accepte plusieurs propositions, en tuple."""
+    monkeypatch.setattr(c, "proposal_text_content", (" Pierre", " Paul ", "", "Jacques"))
     assert proposal_texts() == ["Pierre", "Paul", "Jacques"]
-    assert parse_proposals("A,B") == ["A", "B"]
     # Le libellé du rabat, sans texte donné, porte la 1ère proposition
     assert len(label_text()) == len(label_text("Pierre"))
-    monkeypatch.setattr(c, "proposal_text_content", " , ")
+    monkeypatch.setattr(c, "proposal_text_content", (" ", ""))
     assert proposal_texts() == [""]
 
 

@@ -11,6 +11,8 @@ import webbrowser
 from collections.abc import Sequence
 from importlib.metadata import version
 
+from .options import add_config_arguments, config_parser, overrides_of, set_overrides
+
 VIEWER_HOST = "127.0.0.1"
 VIEWER_PORT = 3939  # port par défaut d'OCP Viewer
 VIEWER_TIMEOUT = 20  # temps laissé au viewer pour démarrer, en secondes
@@ -123,6 +125,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         action="version",
         version=f"%(prog)s {version('kijuma')}",
     )
+    add_config_arguments(parser)  # les options de la config se placent avant la commande
     commands = parser.add_subparsers(dest="command", required=True)
     show_parser = commands.add_parser(
         "show",
@@ -139,21 +142,28 @@ def main(argv: Sequence[str] | None = None) -> None:
         action="store_true",
         help="ouvrir le viewer dans le navigateur (sinon, s'y connecter soi-même)",
     )
+    add_config_arguments(show_parser)
     commands.add_parser(
         "export",
         help="exporter les patrons en SVG, et en PDF (voir `kijuma export --help`)",
         add_help=False,
     )
 
-    # Les options de `export` sont celles de `kijuma.export`, qui les décrit lui-même
+    # Les options de `export` sont celles de la config, plus le dossier de sortie
     args, rest = parser.parse_known_args(argv)
     if args.command == "export":
+        # Les valeurs données sont retenues avant d'importer le modèle, qui en déduit des
+        # constantes à son import
+        after = overrides_of(config_parser("kijuma export", folder=True).parse_args(rest))
+        given = {**overrides_of(args), **after}
+        set_overrides(given)
         from .export import main as export_main  # noqa: PLC0415
 
-        export_main(rest, prog="kijuma export")
+        export_main(rest, prog="kijuma export", overrides=given)
         return
     if rest:
         parser.error(f"arguments inconnus : {' '.join(rest)}")
+    set_overrides(overrides_of(args))  # celles d'avant et d'après la commande
     show(args.port, open_browser=args.open)
 
 

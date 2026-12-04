@@ -17,14 +17,11 @@ def label_outline() -> Face:
     return sketch.sketch.face()
 
 
-def parse_proposals(text: str) -> list[str]:
-    """Retourne les propositions d'un texte séparé par des virgules, sans les vides."""
-    return [proposal for part in text.split(",") if (proposal := part.strip())]
-
-
 def proposal_texts() -> list[str]:
     """Retourne les propositions de `proposal_text_content`, au moins une (vide)."""
-    return parse_proposals(c.proposal_text_content) or [""]
+    return [proposal for text in c.proposal_text_content if (proposal := text.strip())] or [
+        "",
+    ]
 
 
 def label_text(text: str | None = None) -> list[Wire]:

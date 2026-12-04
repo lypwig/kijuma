@@ -23,7 +23,6 @@ from kijuma.card import (
     digit_step,
     floor_card,
     long_angles,
-    parse_participants,
     participants,
     tick_angles,
     tick_step,
@@ -321,16 +320,13 @@ def test_card_has_an_ear_on_each_side() -> None:
         assert abs(out_y) == pytest.approx(u.cut_height(abs(out_x)))
 
 
-def test_card_counts_come_from_the_config_with_ranges(
+def test_card_counts_come_from_the_config(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """`card_participants` accepte les plages comme la cli, sinon le total des votes."""
+    """`card_participants` donne une jauge chacun, sinon le total des votes."""
     assert card_counts() == [card_module.PARTICIPANTS_AMOUNT]
-    monkeypatch.setattr(c, "card_participants", "5,10-12, 25")
+    monkeypatch.setattr(c, "card_participants", (5, 10, 11, 12, 25))
     assert card_counts() == [5, 10, 11, 12, 25]
-    assert parse_participants("7-7") == [7]
-    with pytest.raises(ValueError, match="participants"):
-        parse_participants("9-5")
 
 
 def test_card_of_a_given_count_leaves_the_default_untouched() -> None:

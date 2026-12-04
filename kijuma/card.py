@@ -15,34 +15,9 @@ from .text import text_strokes
 PARTICIPANTS_AMOUNT = sum(c.animated_votes)  # nombre de participants sur la jauge
 
 
-def parse_participants(text: str) -> list[int]:
-    """
-    Retourne les nombres de participants d'un texte, comme une plage d'impression.
-
-    Les valeurs sont séparées par des virgules, et une plage s'écrit avec un tiret :
-    "5,10-12,25" donne 5, 10, 11, 12 et 25. Lève ValueError si le texte est invalide.
-    """
-    counts: list[int] = []
-    for raw in text.split(","):
-        part = raw.strip()
-        if not part:
-            continue
-        first, dash, last = part.partition("-")
-        try:
-            start, end = int(first), int(last) if dash else int(first)
-        except ValueError:
-            msg = f"nombre de participants invalide : {part!r}"
-            raise ValueError(msg) from None
-        if not 0 < start <= end:
-            msg = f"plage de participants invalide : {part!r}"
-            raise ValueError(msg)
-        counts += range(start, end + 1)
-    return counts
-
-
 def card_counts() -> list[int]:
     """Retourne les nombres de participants de `card_participants`, un par jauge."""
-    return parse_participants(c.card_participants) or [PARTICIPANTS_AMOUNT]
+    return list(c.card_participants) or [PARTICIPANTS_AMOUNT]
 
 
 @contextmanager

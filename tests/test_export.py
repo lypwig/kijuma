@@ -23,6 +23,7 @@ from kijuma.export import (
     PDF_FILE,
     calibration_piece,
     calibration_pieces,
+    check_export_sheets,
     cover_piece,
     export_cardboard,
     export_svg,
@@ -32,10 +33,6 @@ from kijuma.export import (
     group_ids,
     main,
     paper_pieces,
-    parse_export_sheets,
-    parse_participants,
-    parse_proposals,
-    parse_size,
     sheet_path,
 )
 from kijuma.nest import EXPORT_RESOLUTION, Piece, Placement, double_fold, nest, used_length
@@ -320,7 +317,7 @@ def cut_count(pieces: list[Piece]) -> int:
 def test_paper_svg_has_cuts_and_text(tmp_path: Path) -> None:
     """Le SVG du papier a ses contours et trous à découper, et le texte du libellé."""
     path = tmp_path / "papier.svg"
-    main([str(tmp_path), "--export_sheets", "paper"])
+    main([str(tmp_path), "--export-sheets", "paper"])
     root = ET.parse(path).getroot()  # noqa: S314
     layers = svg_layers(root)
     assert len(layers["Decoupe"]) == cut_count([*paper_pieces(), *calibration_pieces()])
@@ -328,33 +325,37 @@ def test_paper_svg_has_cuts_and_text(tmp_path: Path) -> None:
 
 
 def test_main_paper_only(tmp_path: Path) -> None:
-    """Avec `--paper`, seul le SVG du papier est écrit, dans le dossier créé au besoin."""
+    """Avec `--export-sheets paper`, seul le SVG du papier est écrit."""
     folder = tmp_path / "sortie"
-    main([str(folder), "--export_sheets", "paper"])
+    main([str(folder), "--export-sheets", "paper"])
     assert [f.name for f in folder.iterdir()] == [PAPER_FILE]
 
 
-def test_parse_export_sheets_reads_what_is_exported() -> None:
+def test_check_export_sheets_reads_what_is_exported() -> None:
     """La liste est séparée par des virgules, sans espaces, majuscules ni doublons."""
-    assert parse_export_sheets("cardboard,paper,pdf") == {"cardboard", "paper", "pdf"}
-    assert parse_export_sheets(" Paper , PDF,paper ") == {"paper", "pdf"}
-    assert parse_export_sheets("cardboard") == {"cardboard"}
+    assert check_export_sheets(("cardboard", "paper", "pdf")) == {
+        "cardboard",
+        "paper",
+        "pdf",
+    }
+    assert check_export_sheets((" Paper ", "PDF", "paper")) == {"paper", "pdf"}
+    assert check_export_sheets(("cardboard",)) == {"cardboard"}
 
 
 @pytest.mark.parametrize("text", ["", "pdf", "carton", "paper,svg"])
-def test_parse_export_sheets_rejects_invalid_text(text: str) -> None:
+def test_check_export_sheets_rejects_invalid_text(text: str) -> None:
     """Une feuille inconnue, ou un PDF sans carton ni papier, est refusé."""
     with pytest.raises(ValueError, match=r"feuille|exporter"):
-        parse_export_sheets(text)
+        check_export_sheets(tuple(text.split(",")))
 
 
 def test_main_exports_what_the_config_says_by_default(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Sans `--export_sheets`, `export_sheets` décide : ici le papier et son PDF."""
-    monkeypatch.setattr(c, "export_sheets", "paper,pdf")
-    main([str(tmp_path), "--cards", "5"])
+    """Sans `--export-sheets`, `export_sheets` décide : ici le papier et son PDF."""
+    monkeypatch.setattr(c, "export_sheets", ("paper", "pdf"))
+    main([str(tmp_path), "--card-participants", "5"])
     assert sorted(f.name for f in tmp_path.iterdir()) == sorted([PAPER_FILE, PDF_FILE])
 
 
@@ -362,26 +363,18 @@ def test_main_export_sheets_option_overrides_the_config(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """`--export_sheets` remplace la config, aussi sous son nom avec un tiret."""
-    monkeypatch.setattr(c, "export_sheets", "paper,pdf")
-    main([str(tmp_path / "un"), "--export_sheets", "paper", "--cards", "5"])
+    """`--export-sheets` remplace la config."""
+    monkeypatch.setattr(c, "export_sheets", ("paper", "pdf"))
+    main([str(tmp_path / "un"), "--export-sheets", "paper", "--card-participants", "5"])
     assert [f.name for f in (tmp_path / "un").iterdir()] == [PAPER_FILE]
-    main([str(tmp_path / "deux"), "--export-sheets", "paper", "--cards", "5"])
-    assert [f.name for f in (tmp_path / "deux").iterdir()] == [PAPER_FILE]
 
 
 @pytest.mark.parametrize("value", ["pdf", "carton"])
 def test_main_export_sheets_option_rejects_invalid_text(tmp_path: Path, value: str) -> None:
     """Une liste invalide est refusée avec un message, sans rien écrire."""
     with pytest.raises(SystemExit):
-        main([str(tmp_path), "--export_sheets", value])
+        main([str(tmp_path), "--export-sheets", value])
     assert not list(tmp_path.iterdir())
-
-
-def test_parse_proposals_splits_on_commas() -> None:
-    """Les propositions sont séparées par des virgules, sans espaces ni vides."""
-    assert parse_proposals(" Pierre, Paul ,,Jacques ") == ["Pierre", "Paul", "Jacques"]
-    assert parse_proposals("") == []
 
 
 def test_paper_has_a_label_per_proposal() -> None:
@@ -401,7 +394,7 @@ def test_paper_has_a_label_per_proposal() -> None:
 
 def test_main_proposals_option_overrides_the_default_label(tmp_path: Path) -> None:
     """Avec `--proposals`, le SVG a un contour de découpe de plus par proposition."""
-    main([str(tmp_path), "--export_sheets", "paper", "--proposals", "A,B,C"])
+    main([str(tmp_path), "--export-sheets", "paper", "--proposal-text-content", "A-B-C"])
     root = ET.parse(tmp_path / PAPER_FILE).getroot()  # noqa: S314
     layers = svg_layers(root)
     assert len(layers["Decoupe"]) == cut_count(
@@ -413,23 +406,9 @@ def test_default_proposals_come_from_the_comma_separated_config(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Sans `proposals`, il y a un libellé par proposition de `proposal_text_content`."""
-    monkeypatch.setattr(c, "proposal_text_content", "A, B")
+    monkeypatch.setattr(c, "proposal_text_content", ("A", "B"))
     labels = labelled(paper_pieces(booklets=0), c.proposal_group_label)
     assert labels == [f"{c.proposal_group_label} A", f"{c.proposal_group_label} B"]
-
-
-def test_parse_participants_like_a_print_range() -> None:
-    """Les nombres sont séparés par des virgules, une plage s'écrit avec un tiret."""
-    assert parse_participants("5,10-12, 25") == [5, 10, 11, 12, 25]
-    assert parse_participants("") == []
-    assert parse_participants("7-7") == [7]
-
-
-@pytest.mark.parametrize("text", ["a", "5-", "-5", "12-10", "0", "3-b"])
-def test_parse_participants_rejects_invalid_text(text: str) -> None:
-    """Un texte qui n'est pas un nombre ou une plage croissante est refusé."""
-    with pytest.raises(ValueError, match="participants"):
-        parse_participants(text)
 
 
 def test_paper_has_a_card_per_participant_count() -> None:
@@ -447,7 +426,7 @@ def test_paper_has_a_card_per_participant_count() -> None:
 
 def test_main_cards_option_adds_cards(tmp_path: Path) -> None:
     """Avec `--cards`, le SVG a un contour de découpe par jauge demandée."""
-    main([str(tmp_path), "--export_sheets", "paper", "--cards", "5,8-9"])
+    main([str(tmp_path), "--export-sheets", "paper", "--card-participants", "5-8-9"])
     root = ET.parse(tmp_path / PAPER_FILE).getroot()  # noqa: S314
     layers = svg_layers(root)
     assert len(layers["Decoupe"]) == cut_count(
@@ -455,10 +434,10 @@ def test_main_cards_option_adds_cards(tmp_path: Path) -> None:
     )
 
 
-def test_main_cards_option_rejects_a_bad_range(tmp_path: Path) -> None:
-    """Une plage invalide fait échouer la commande avec une erreur d'usage."""
+def test_main_cards_option_rejects_a_bad_number(tmp_path: Path) -> None:
+    """Un nombre invalide fait échouer la commande avec une erreur d'usage."""
     with pytest.raises(SystemExit):
-        main([str(tmp_path), "--export_sheets", "paper", "--cards", "9-5"])
+        main([str(tmp_path), "--export-sheets", "paper", "--card-participants", "9-x"])
 
 
 def test_sheet_files_are_numbered_only_when_there_are_several() -> None:
@@ -475,24 +454,10 @@ def test_main_writes_one_file_per_sheet(
 ) -> None:
     """Quand les pièces ne tiennent pas sur une feuille, chaque feuille a son SVG."""
     monkeypatch.setattr(c, "export_paper_sheet_size", SMALL_SHEET)
-    main([str(tmp_path), "--export_sheets", "paper", "--cards", "5,8"])
+    main([str(tmp_path), "--export-sheets", "paper", "--card-participants", "5-8"])
     names = sorted(f.name for f in tmp_path.iterdir())
     assert len(names) > 1
     assert names == [f"papier-{i}.svg" for i in range(1, len(names) + 1)]
-
-
-def test_parse_size_reads_length_and_width() -> None:
-    """La taille s'écrit LONGUEURxLARGEUR, et un texte vide laisse la configuration."""
-    assert parse_size("1000x700") == (1000, 700)
-    assert parse_size(" 29.7X21 ") == (29.7, 21)
-    assert parse_size("") is None
-
-
-@pytest.mark.parametrize("text", ["1000", "ax5", "10x", "0x5", "-3x4", "1x2x3"])
-def test_parse_size_rejects_invalid_text(text: str) -> None:
-    """Un texte qui n'est pas deux dimensions positives est refusé."""
-    with pytest.raises(ValueError, match="taille"):
-        parse_size(text)
 
 
 def test_main_paper_size_option_overrides_the_sheet(tmp_path: Path) -> None:
@@ -500,16 +465,24 @@ def test_main_paper_size_option_overrides_the_sheet(tmp_path: Path) -> None:
     main(
         [
             str(tmp_path),
-            "--export_sheets",
+            "--export-sheets",
             "paper",
-            "--paper-size",
+            "--export-paper-sheet-size",
             "250x160",
-            "--cards",
-            "5,8",
+            "--card-participants",
+            "5-8",
         ],
     )
     small = len(list(tmp_path.iterdir()))
-    main([str(tmp_path / "grande"), "--export_sheets", "paper", "--cards", "5,8"])
+    main(
+        [
+            str(tmp_path / "grande"),
+            "--export-sheets",
+            "paper",
+            "--card-participants",
+            "5-8",
+        ],
+    )
     assert small > len(list((tmp_path / "grande").iterdir()))
 
     # Chaque document SVG a la taille demandée
@@ -520,7 +493,15 @@ def test_main_paper_size_option_overrides_the_sheet(tmp_path: Path) -> None:
 def test_main_size_option_rejects_a_bad_size(tmp_path: Path) -> None:
     """Une taille invalide fait échouer la commande avec une erreur d'usage."""
     with pytest.raises(SystemExit):
-        main([str(tmp_path), "--export_sheets", "paper", "--paper-size", "grande"])
+        main(
+            [
+                str(tmp_path),
+                "--export-sheets",
+                "paper",
+                "--export-paper-sheet-size",
+                "grande",
+            ],
+        )
 
 
 def test_cover_is_one_strip_with_two_folds() -> None:
@@ -651,7 +632,7 @@ def test_zero_booklets_exports_none() -> None:
 
 def test_main_booklets_option_sets_the_number_of_copies(tmp_path: Path) -> None:
     """Avec `--booklets`, le papier a les pages d'autant d'exemplaires."""
-    main([str(tmp_path), "--export_sheets", "paper", "--booklets", "2"])
+    main([str(tmp_path), "--export-sheets", "paper", "--export-booklets-amount", "2"])
     root = ET.parse(tmp_path / PAPER_FILE).getroot()  # noqa: S314
     layers = svg_layers(root)
     assert len(layers["Decoupe"]) == cut_count(
@@ -662,7 +643,7 @@ def test_main_booklets_option_sets_the_number_of_copies(tmp_path: Path) -> None:
 def test_main_booklets_option_rejects_a_negative_number(tmp_path: Path) -> None:
     """Un nombre d'exemplaires négatif est refusé."""
     with pytest.raises(SystemExit):
-        main([str(tmp_path), "--booklets", "-1"])
+        main([str(tmp_path), "--export-booklets-amount", "-1"])
 
 
 def test_foot_text_is_engraved_on_the_foot_pattern() -> None:
@@ -739,11 +720,11 @@ def test_main_test_pieces_option_sets_the_number_of_copies(tmp_path: Path) -> No
     main(
         [
             str(tmp_path),
-            "--test-pieces",
+            "--export-test-pieces-amount",
             "2",
-            "--booklets",
+            "--export-booklets-amount",
             "0",
-            "--cardboard-size",
+            "--export-cardboard-sheet-size",
             "1000x700",
         ],
     )

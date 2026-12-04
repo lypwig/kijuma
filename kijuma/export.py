@@ -1,6 +1,5 @@
 """Exporte en SVG les patrons à plat de toutes les pièces, rangés sur une feuille."""
 
-import argparse
 import logging
 from collections import Counter
 from collections.abc import Callable, Sequence
@@ -23,12 +22,12 @@ from .card import (
     card_digits,
     card_outline,
     card_ticks,
-    parse_participants,
     participants,
 )
 from .dial import dial_angle, dial_sheet, engraving_marks
-from .label import label_engraving, label_outline, parse_proposals, proposal_texts
+from .label import label_engraving, label_outline, proposal_texts
 from .nest import Piece, Placement, Sheet, end_line, nest, used_length
+from .options import config_parser, overrides_of, set_overrides
 from .pdf import write_pdf
 from .text import text_strokes
 
@@ -514,14 +513,14 @@ def setup_logging() -> None:
     package.setLevel(logging.INFO)
 
 
-def parse_export_sheets(text: str) -> set[str]:
+def check_export_sheets(sheets: tuple[str, ...]) -> set[str]:
     """
-    Retourne ce qui est exporté d'un texte séparé par des virgules.
+    Retourne ce qui est exporté d'`export_sheets`. Lève ValueError si c'est invalide.
 
     Les valeurs sont `cardboard` (SVG du carton), `paper` (SVG du papier) et `pdf`, l'aperçu
-    qui regroupe les feuilles exportées. Lève ValueError si le texte est invalide.
+    qui regroupe les feuilles exportées.
     """
-    chosen = {part.strip().lower() for part in text.split(",") if part.strip()}
+    chosen = {sheet.strip().lower() for sheet in sheets}
     if unknown := chosen - set(EXPORT_SHEETS):
         msg = f"feuille inconnue : {min(unknown)!r} (parmi {', '.join(EXPORT_SHEETS)})"
         raise ValueError(msg)
@@ -529,25 +528,6 @@ def parse_export_sheets(text: str) -> set[str]:
         msg = "il faut exporter au moins le carton (cardboard) ou le papier (paper)"
         raise ValueError(msg)
     return chosen
-
-
-def parse_size(text: str) -> tuple[float, float] | None:
-    """
-    Retourne la taille (longueur, largeur) d'un texte comme "1000x700", ou `None` si vide.
-
-    Lève ValueError si le texte n'est pas fait de deux dimensions positives.
-    """
-    if not text.strip():
-        return None
-    length, _, width = text.lower().partition("x")
-    try:
-        size = float(length), float(width)
-    except ValueError:
-        size = 0, 0
-    if not all(side > 0 for side in size):
-        msg = f"taille de feuille invalide : {text!r} (attendu : LONGUEURxLARGEUR, en mm)"
-        raise ValueError(msg)
-    return size
 
 
 def sheet_path(path: Path, index: int, count: int) -> Path:
@@ -622,100 +602,36 @@ def export_paper(  # noqa: PLR0913, PLR0917
     return write_sheets(sheets, path, size)
 
 
-def main(argv: list[str] | None = None, prog: str | None = None) -> None:
-    """Écrit les SVG du carton et du papier, dans le dossier donné en paramètre."""
-    parser = argparse.ArgumentParser(prog=prog, description=__doc__)
-    parser.add_argument(
-        "folder",
-        nargs="?",
-        default="export",
-        type=Path,
-        help="dossier de sortie",
-    )
-    parser.add_argument(
-        "--proposals",
-        default="",
-        metavar="TEXTE",
-        help="noms des propositions, séparés par des virgules, un label chacune "
-        "(remplace le texte de `proposal_text_content`)",
-    )
-    parser.add_argument(
-        "--cards",
-        default="",
-        metavar="PLAGE",
-        help="nombres de participants, une jauge chacun, séparés par des virgules ou "
-        'en plage avec un tiret, comme "5,10-12,25" '
-        "(remplace `card_participants`)",
-    )
-    parser.add_argument(
-        "--booklets",
-        type=int,
-        default=None,
-        metavar="N",
-        help="nombre d'exemplaires du livret : N couvertures en carton et N jeux de pages "
-        "en papier, 0 pour aucun (remplace `export_booklets_amount`)",
-    )
-    parser.add_argument(
-        "--test-pieces",
-        type=int,
-        default=None,
-        metavar="N",
-        help="nombre de platines de test des paramètres de découpe, sur la première "
-        "feuille de carton et de papier, 0 pour aucune "
-        "(remplace `export_test_pieces_amount`)",
-    )
-    for name, key in (("cardboard", "carton"), ("paper", "papier")):
-        parser.add_argument(
-            f"--{name}-size",
-            default="",
-            metavar="LxL",
-            help=f"longueur et largeur des feuilles de {key} en mm, comme 1000x700 "
-            f"(remplace `export_{name}_sheet_size`)",
-        )
-    parser.add_argument(
-        "--export_sheets",
-        "--export-sheets",
-        default=None,
-        metavar="LISTE",
-        help="ce qui est exporté, séparé par des virgules : cardboard (SVG du carton), "
-        f"paper (SVG du papier), pdf (aperçu {PDF_FILE} des feuilles exportées), "
-        'comme "cardboard,paper,pdf" (remplace `export_sheets`)',
-    )
+def main(
+    argv: list[str] | None = None,
+    prog: str | None = None,
+    *,
+    overrides: dict[str, object] | None = None,
+) -> None:
+    """
+    Écrit les SVG du carton et du papier, dans le dossier donné en paramètre.
+
+    Les options sont les valeurs de la config, qu'elles remplacent (`--help` les liste).
+    `overrides` sont celles déjà données avant la commande.
+    """
+    parser = config_parser(prog, main.__doc__, folder=True)
     args = parser.parse_args(argv)
+    set_overrides({**(overrides or {}), **overrides_of(args)})
     try:
-        cards = parse_participants(args.cards)
-        exported = parse_export_sheets(
-            c.export_sheets if args.export_sheets is None else args.export_sheets,
-        )
-        cardboard_size = parse_size(args.cardboard_size)
-        paper_size = parse_size(args.paper_size)
+        exported = check_export_sheets(c.export_sheets)
     except ValueError as error:
-        parser.error(str(error))
-    if args.booklets is not None and args.booklets < 0:
-        parser.error("--booklets : le nombre d'exemplaires ne peut pas être négatif")
-    if args.test_pieces is not None and args.test_pieces < 0:
-        parser.error("--test-pieces : le nombre d'exemplaires ne peut pas être négatif")
+        parser.error(f"--export-sheets : {error}")
+    for name in ("export_booklets_amount", "export_test_pieces_amount"):
+        if getattr(c, name) < 0:
+            parser.error(f"--{name.replace('_', '-')} : ne peut pas être négatif")
 
     setup_logging()
     args.folder.mkdir(parents=True, exist_ok=True)
     sheets: list[Sheet] = []
     if "cardboard" in exported:
-        sheets += export_cardboard(
-            args.folder / CARDBOARD_FILE,
-            cardboard_size,
-            args.booklets,
-            args.test_pieces,
-        )
+        sheets += export_cardboard(args.folder / CARDBOARD_FILE)
     if "paper" in exported:
-        proposals = parse_proposals(args.proposals)
-        sheets += export_paper(
-            args.folder / PAPER_FILE,
-            proposals,
-            cards,
-            paper_size,
-            args.booklets,
-            args.test_pieces,
-        )
+        sheets += export_paper(args.folder / PAPER_FILE)
     if "pdf" in exported:
         write_pdf(sheets, args.folder / PDF_FILE)
 

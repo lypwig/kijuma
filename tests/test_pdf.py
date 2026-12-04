@@ -143,7 +143,15 @@ def test_write_pdf_and_main_option(tmp_path: Path) -> None:
     """`write_pdf` écrit le fichier, que l'export ajoute avec `pdf` dans la liste."""
     write_pdf([square_sheet("a")], tmp_path / "x.pdf")
     assert (tmp_path / "x.pdf").read_bytes().startswith(b"%PDF-")
-    main([str(tmp_path / "avec"), "--export_sheets", "paper,pdf", "--cards", "5"])
+    main(
+        [
+            str(tmp_path / "avec"),
+            "--export-sheets",
+            "paper-pdf",
+            "--card-participants",
+            "5",
+        ],
+    )
     assert (tmp_path / "avec" / PDF_FILE).read_bytes().startswith(b"%PDF-")
-    main([str(tmp_path / "sans"), "--export_sheets", "paper", "--cards", "5"])
+    main([str(tmp_path / "sans"), "--export-sheets", "paper", "--card-participants", "5"])
     assert not (tmp_path / "sans" / PDF_FILE).exists()

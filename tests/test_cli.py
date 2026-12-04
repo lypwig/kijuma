@@ -10,7 +10,7 @@ from importlib.metadata import version
 
 import pytest
 
-from kijuma import cli
+from kijuma import cli, options
 
 
 @contextmanager
@@ -82,11 +82,14 @@ def test_export_forwards_its_arguments(monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[tuple[list[str], str | None]] = []
     monkeypatch.setattr(
         "kijuma.export.main",
-        lambda argv, prog=None: calls.append((list(argv), prog)),
+        lambda argv, prog=None, **_: calls.append((list(argv), prog)),
     )
-    cli.main(["export", "sortie", "--export_sheets", "paper", "--cards", "5"])
+    cli.main(["export", "sortie", "--export-sheets", "paper", "--card-participants", "5"])
     assert calls == [
-        (["sortie", "--export_sheets", "paper", "--cards", "5"], "kijuma export"),
+        (
+            ["sortie", "--export-sheets", "paper", "--card-participants", "5"],
+            "kijuma export",
+        ),
     ]
 
 
@@ -96,7 +99,7 @@ def test_export_help_is_the_one_of_the_export(capsys: pytest.CaptureFixture[str]
         cli.main(["export", "--help"])
     out = capsys.readouterr().out
     assert "usage: kijuma export" in out
-    assert "--export_sheets" in out
+    assert "--export-sheets" in out
 
 
 class FakeViewer:
@@ -212,3 +215,21 @@ def test_version_option_prints_the_package_version(
         cli.main(["--version"])
     assert stop.value.code == 0
     assert capsys.readouterr().out.strip() == f"kijuma {version('kijuma')}"
+
+
+def test_config_options_can_precede_the_command(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`kijuma --rivet-diam=5 export --base-size=90` retient les deux, avant et après."""
+    seen: dict[str, object] = {}
+    monkeypatch.setattr(
+        "kijuma.export.main",
+        lambda *_, overrides=None, **__: seen.update(overrides or {}),
+    )
+    cli.main(["--rivet-diam=5", "export", "sortie", "--base-size=90"])
+    assert seen == {"rivet_diam": 5, "base_size": 90}
+
+
+def test_config_options_before_show(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`kijuma --rivet-diam=5 show` applique l'option, comme après la commande."""
+    monkeypatch.setattr(cli, "show", lambda *_, **__: None)
+    cli.main(["--rivet-diam=5", "show", "--base-size=90"])
+    assert options.OVERRIDES == {"rivet_diam": 5, "base_size": 90}

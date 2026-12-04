@@ -2,7 +2,14 @@
 Liste des valeurs utilisées dans le projet.
 
 Unités exprimées en mm, sauf si indiqué.
+
+Chaque valeur est aussi une option de la ligne de commande, de même nom avec des tirets
+(`base_size` est `--base-size`), et son commentaire en est l'aide. Un tuple s'y écrit avec
+des tirets ou des x : `--animated-votes=5-5-5-5-5`. Une valeur de longueur libre se
+déclare par son type : `tuple[int, ...]`.
 """
+
+from .options import apply_overrides
 
 # === Rendu 3D ===
 
@@ -17,13 +24,13 @@ animated_end_pause = 2  # toute dernière pause, à la fin de l'animation
 animated_page_angle = 90  # course des feuillets du livret
 
 # --- Scrutin ---
-animated_votes = (5, 5, 5, 5, 5)  # participants par mention, de la 1ère à la dernière
-proposal_text_content = "Pizza,Burger,Sushis"  # propositions, séparées par des virgules
+animated_votes: tuple[int, ...] = 5, 5, 5, 5, 5  # participants par mention
+proposal_text_content: tuple[str, ...] = "Pizza", "Burger", "Sushis"  # propositions
 
 # === Export SVG ===
 
 # --- Contenu ---
-export_sheets = "cardboard,paper,pdf"  # ce qui est exporté : cardboard, paper, pdf
+export_sheets: tuple[str, ...] = "cardboard", "paper", "pdf"  # cardboard, paper, pdf
 export_booklets_amount = 1  # nombre d'exemplaires du livret exportés
 export_test_pieces_amount = 1  # nombre de platines de test exportées sur la 1ère feuille
 
@@ -69,7 +76,7 @@ rivet = "Rivet", (0.3, 0.3, 0.3)  # label et couleur du rivet
 
 # --- Cadrans ---
 dials_group_label = "Cadrans"  # label du groupe contenant les cadrans
-dials = (  # label et couleur de chaque cadran, de l'arrière à l'avant
+dials: tuple[tuple, ...] = (  # label et couleur de chaque cadran, de l'arrière à l'avant
     ("Excellent", (0.0, 0.4, 0.1)),
     ("Bien", (0.5, 0.8, 0.3)),
     ("Passable", (1.0, 0.9, 0.1)),
@@ -176,7 +183,7 @@ card_digit_step_from = 21  # nombre de participants dès lequel un chiffre sur 2
 card_ear_length = 3  # avancée des excroissances, de part et d'autre de la jauge
 card_bottom_depth = 5  # distance entre le centre du rivet et le bas de la jauge
 card_notch_width = 10  # largeur de l'encoche en bas de la jauge
-card_participants = "5,10-12"  # participants, plages admises (ex : "5,10-12")
+card_participants: tuple[int, ...] = 5, 10, 11, 12  # participants, une jauge chacun
 card_floor_distance = 30  # écart entre le présentoir et les jauges posées au sol
 card_floor_gap = 10  # écart entre deux jauges posées au sol
 
@@ -193,3 +200,6 @@ test_piece_size = (20, 50)  # largeur et longueur de la platine, pliée sur sa l
 test_piece_margin = 2  # marge entre les gravures et le bord de la platine
 test_piece_zigzag_step = 4  # longueur d'un côté du zigzag, mesurée sur la longueur
 test_piece_zigzag_amplitude = 3  # écart du zigzag de part et d'autre de son axe
+
+# Les valeurs données en ligne de commande remplacent celles du fichier
+apply_overrides(globals())
