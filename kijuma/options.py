@@ -22,6 +22,7 @@ OVERRIDES: dict[
     str,
     object,
 ] = {}  # valeurs du fichier donné, qui remplacent celles de CONFIG
+USER_CONFIG: Path | None = None  # fichier de config donné avec `--config`
 ENTRY = re.compile(r"(\s*)([A-Za-z_]\w*):\s*(.*)$")  # `  nom: valeur  # commentaire`
 FREE = "(liste)"  # fin du commentaire d'une liste de longueur libre
 
@@ -160,6 +161,34 @@ def set_overrides(values: dict[str, object]) -> None:
         module.__dict__.update(
             {n: v for n, v in after.items() if n in OVERRIDES or v != default[n]},
         )
+
+
+def use_config_file(path: Path | None) -> None:
+    """
+    Utilise le fichier de config `path` (aucun si `None`), en plus de `config.yml`.
+
+    Lève ValueError, sans rien changer, si le fichier est invalide.
+    """
+    values = load_file(path) if path else {}
+    global USER_CONFIG  # noqa: PLW0603
+    USER_CONFIG = path
+    set_overrides(values)
+
+
+def reload_config_file() -> bool:
+    """
+    Relit le fichier de config donné, qui a pu changer. Retourne s'il est valide.
+
+    S'il ne l'est pas, le message est affiché et les valeurs d'avant sont gardées.
+    """
+    if USER_CONFIG is None:
+        return True
+    try:
+        set_overrides(load_file(USER_CONFIG))
+    except ValueError as error:
+        print(f"Config invalide, modèle inchangé : {error}")
+        return False
+    return True
 
 
 def type_of(value: object, *, free: bool) -> str:

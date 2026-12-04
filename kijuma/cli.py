@@ -12,7 +12,7 @@ from collections.abc import Sequence
 from importlib.metadata import version
 from pathlib import Path
 
-from .options import CONFIG, load_file, set_overrides
+from .options import CONFIG, use_config_file
 
 VIEWER_HOST = "127.0.0.1"
 VIEWER_PORT = 3939  # port par défaut d'OCP Viewer
@@ -169,10 +169,9 @@ def main(argv: Sequence[str] | None = None) -> None:
     # constantes à son import
     args = parser.parse_args(argv)
     try:
-        given = load_file(args.config) if args.config else {}
+        use_config_file(args.config)
     except ValueError as error:
         parser.error(str(error))
-    set_overrides(given)
     if args.command == "export":
         from .export import check_config, export  # noqa: PLC0415
 

@@ -5,9 +5,10 @@ import sys
 import threading
 import time
 import traceback
+from collections.abc import Callable
 from pathlib import Path
 
-from .options import CONFIG
+from . import options
 
 PACKAGE = Path(__file__).parent
 REFRESH_STEP = 500  # délai entre deux vérifications de `refresh`, en ms
@@ -42,14 +43,25 @@ def is_source(_change: object, path: str) -> bool:
     return path.endswith((".py", ".yml")) and "__pycache__" not in path
 
 
+def config_files() -> tuple[Path, ...]:
+    """Retourne les fichiers de config à surveiller : `config.yml` et `--config`."""
+    given = (options.USER_CONFIG,) if options.USER_CONFIG else ()
+    return options.CONFIG, *given
+
+
+def is_watched(files: tuple[Path, ...]) -> Callable[[object, str], bool]:
+    """Retourne le filtre des changements : les sources, et ces fichiers de tout nom."""
+    resolved = {file.resolve() for file in files}
+    return lambda change, path: is_source(change, path) or Path(path).resolve() in resolved
+
+
 def watch_module(
     module: str,
     refresh: threading.Event | None = None,
     root: Path = PACKAGE,
-    config_files: tuple[Path, ...] = (CONFIG,),
 ) -> None:
     """
-    Exécute le module, puis de nouveau dès qu'un fichier de `root` ou la config change.
+    Exécute le module, puis de nouveau dès qu'un fichier de `root` ou de config change.
 
     Il l'est aussi dès que `refresh` est levé, par exemple quand le navigateur se
     reconnecte : il a alors perdu le modèle.
@@ -59,6 +71,7 @@ def watch_module(
     import ocp_viewer  # noqa: F401, PLC0415
     from watchfiles import watch  # noqa: PLC0415
 
+    files = config_files()
     protected = set(sys.modules)
     run_module(module, protected)
     # Sans modification, `watch` rend la main régulièrement : de quoi voir `refresh`. Les
@@ -66,8 +79,8 @@ def watch_module(
     # enregistrement de plusieurs fichiers ne doit pas lancer le modèle à moitié écrit.
     for changes in watch(
         root,
-        *config_files,
-        watch_filter=is_source,
+        *files,
+        watch_filter=is_watched(files),
         step=SETTLE_STEP,
         debounce=SETTLE_MAX,
         rust_timeout=REFRESH_STEP,
@@ -76,4 +89,6 @@ def watch_module(
         if changes or (refresh and refresh.is_set()):
             if refresh:
                 refresh.clear()
-            run_module(module, protected)
+            # Le fichier de `--config` a pu changer : ses valeurs sont relues d'abord
+            if options.reload_config_file():
+                run_module(module, protected)

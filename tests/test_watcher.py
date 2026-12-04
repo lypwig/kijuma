@@ -6,7 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from kijuma.watcher import run_module
+from kijuma import options
+from kijuma.watcher import config_files, is_watched, run_module
 
 
 def test_run_module_reloads_modules_imported_with_from_import(
@@ -32,3 +33,50 @@ def test_run_module_reloads_modules_imported_with_from_import(
         for name in [n for n in sys.modules if n.startswith("pkg_reload")]:
             del sys.modules[name]
     assert capsys.readouterr().out.count("value 22") == 1
+
+
+def test_config_files_are_the_default_one_and_the_given_one(tmp_path: Path) -> None:
+    """Le watcher surveille `config.yml`, et le fichier donné avec `--config`."""
+    assert config_files() == (options.CONFIG,)
+    file = tmp_path / "kijuma.yml"
+    file.write_text("rivet:\n  diam: 7\n")
+    options.use_config_file(file)
+    try:
+        assert config_files() == (options.CONFIG, file)
+    finally:
+        options.use_config_file(None)
+
+
+def test_watched_files_are_the_sources_and_the_config_files_of_any_name(
+    tmp_path: Path,
+) -> None:
+    """Un fichier de config est surveillé quelle que soit son extension, pas les autres."""
+    given = tmp_path / "ma.conf"
+    other = tmp_path / "autre.conf"
+    watched = is_watched((given,))
+    assert watched(None, str(given))
+    assert watched(None, str(tmp_path / "modele.py"))
+    assert watched(None, str(tmp_path / "autre.yml"))
+    assert not watched(None, str(other))
+    assert not watched(None, str(tmp_path / "__pycache__" / "x.py"))
+
+
+def test_reload_config_file_rereads_the_given_file(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Le fichier donné est relu après un changement, et refusé s'il est invalide."""
+    assert options.reload_config_file()  # sans fichier donné
+    file = tmp_path / "kijuma.yml"
+    file.write_text("rivet:\n  diam: 7\n")
+    options.use_config_file(file)
+    try:
+        file.write_text("rivet:\n  diam: 8\n")
+        assert options.reload_config_file()
+        assert options.OVERRIDES == {"rivet_diam": 8}
+        file.write_text("rivet:\n  diam: grand\n")
+        assert not options.reload_config_file()
+        assert options.OVERRIDES == {"rivet_diam": 8}  # les valeurs d'avant sont gardées
+        assert "Config invalide" in capsys.readouterr().out
+    finally:
+        options.use_config_file(None)

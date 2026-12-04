@@ -271,3 +271,22 @@ def test_missing_config_file_is_refused(
     with pytest.raises(SystemExit):
         cli.main(["--config", str(tmp_path / "absent.yml"), "show"])
     assert "illisible" in capsys.readouterr().err
+
+
+def test_show_uses_the_config_file_and_watches_it(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """`kijuma --config f show` retient `f`, que le watcher surveille avec `config.yml`."""
+    from kijuma import watcher  # noqa: PLC0415
+
+    file = tmp_path / "kijuma.conf"
+    file.write_text("rivet:\n  diam: 7\n")
+    seen: list[tuple[Path, ...]] = []
+    monkeypatch.setattr(cli, "start_viewer", lambda _: None)
+    monkeypatch.setattr(
+        "kijuma.watcher.watch_module",
+        lambda *_: seen.append(watcher.config_files()),
+    )
+    cli.main(["--config", str(file), "show"])
+    assert seen == [(options.CONFIG, file)]
