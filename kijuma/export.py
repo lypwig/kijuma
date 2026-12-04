@@ -22,7 +22,7 @@ from .base import base_sheet, foot_frame, foot_strokes, is_foot_inner, wrap_cuts
 from .booklet import bend_length, flat_cover, flat_face, leaf, smiley_wires, spine_width
 from .card import card_digits, card_outline, card_ticks
 from .dial import dial_angle, dial_sheet, engraving_marks
-from .label import label_engraving, label_outline
+from .label import label_engraving, label_outline, parse_proposals, proposal_texts
 from .nest import Piece, Placement, Sheet, end_line, nest, used_length
 from .pdf import write_pdf
 from .text import text_strokes
@@ -448,11 +448,6 @@ def paper_piece(outline: Face, label: str, engravings: list[Wire] | None = None)
     )
 
 
-def parse_proposals(text: str) -> list[str]:
-    """Retourne les propositions d'un texte séparé par des virgules, sans les vides."""
-    return [proposal for part in text.split(",") if (proposal := part.strip())]
-
-
 def parse_participants(text: str) -> list[int]:
     """
     Retourne les nombres de participants d'un texte, comme une plage d'impression.
@@ -496,13 +491,13 @@ def paper_pieces(
     """
     Retourne les patrons des cadrans, libellés, jauges et pages du livret.
 
-    Il y a un libellé par proposition : sans `proposals`, un seul, avec le texte de
+    Il y a un libellé par proposition : sans `proposals`, ceux de
     `proposal_text_content`. Sans `cards`, il n'y a qu'une jauge, avec `PARTICIPANTS_AMOUNT`
     participants. Il y a les pages de `booklets` exemplaires du livret, ou de
     `export_booklets_amount`.
     """
     amount = c.export_booklets_amount if booklets is None else booklets
-    texts = proposals or [c.proposal_text_content]
+    texts = proposals or proposal_texts()
     pieces = dial_pieces()
     pieces += [
         paper_piece(

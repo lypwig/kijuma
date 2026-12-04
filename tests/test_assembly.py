@@ -142,3 +142,17 @@ def test_every_engraving_is_labelled_the_same() -> None:
     # Les cadrans et les pages du livret, le dos, la jauge et le libellé
     assert labels.count(c.engraving[0]) == 2 * len(c.dials) + 3
     assert not {"Graduations", "Smileys", "Texte"} & set(labels)
+
+
+def test_other_proposals_are_on_the_floor_left_of_the_display(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """La 1ère proposition est sur le rabat, les autres sont posées au sol, une chacune."""
+    monkeypatch.setattr(c, "proposal_text_content", "A, B, C")
+    labels = [p.label for p in merit_profile().children]
+    prefix = c.proposal_group_label
+    assert labels.count(prefix) == 1  # celui du rabat
+    assert [lbl for lbl in labels if lbl.startswith(f"{prefix} ")] == [
+        f"{prefix} B",
+        f"{prefix} C",
+    ]

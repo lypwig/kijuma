@@ -83,7 +83,7 @@ Les fichiers svg pour sont alors générés dans le dossier de sortie (`./export
 
 Options CLI (`kijuma export --help`) :
 
-- `--proposals TEXTE` : noms des propositions, séparés par des virgules, un libellé chacune (`config.proposal_text_content` par défaut)
+- `--proposals TEXTE` : noms des propositions, séparés par des virgules, un libellé chacune (`config.proposal_text_content` par défaut, qui accepte aussi des virgules)
 - `--cards PLAGE` : nombres de participants, une jauge chacun, séparés par des virgules ou en plage avec un tiret, comme "5,10-12,25" (`config.participants_amount` par défaut)
 - `--cardboard-size LxL` : longueur et largeur des feuilles de carton en mm (`config.export_cardboard_sheet_size` par défaut)
 - `--paper-size LxL` : longueur et largeur des feuilles de papier en mm (remplace `config.export_paper_sheet_size`  par défaut)

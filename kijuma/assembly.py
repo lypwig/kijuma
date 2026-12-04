@@ -8,7 +8,7 @@ from .base import base, foot_engraving, wrap_lines
 from .booklet import booklet
 from .card import card
 from .dial import dial, dial_angle, engraving
-from .label import proposal
+from .label import floor_proposal, proposal, proposal_texts
 from .rivet import rivet
 
 
@@ -54,6 +54,10 @@ def merit_profile() -> Compound:
         Location((0, 0, 0), (0, u.travel_margin, 0)) * dials_group.location
     )
     base_part.label = c.base_group_label
+
+    # La 1ère proposition est sur le rabat, les autres à plat au sol, à gauche du présentoir
+    first, *others = proposal_texts()
+    floor = [floor_proposal(text, rank) for rank, text in enumerate(others)]
     return Compound(
         label=c.merit_profile_label,
         children=[
@@ -63,7 +67,8 @@ def merit_profile() -> Compound:
             screw_part,
             dials_group,
             card(),
-            proposal(),
+            proposal(first),
+            *floor,
         ],
     )
 

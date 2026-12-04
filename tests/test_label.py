@@ -7,11 +7,14 @@ from kijuma import config as c
 from kijuma import utils as u
 from kijuma.base import base
 from kijuma.label import (
+    floor_proposal,
     label_engraving,
     label_outline,
     label_slits,
     label_text,
+    parse_proposals,
     proposal,
+    proposal_texts,
 )
 
 TOLERANCE = 1e-6  # écart toléré sur les positions, en mm
@@ -90,3 +93,38 @@ def test_label_engraves_the_slits_of_the_wrap() -> None:
 def test_label_proposal_holds_text_and_slit_lines() -> None:
     """Le libellé a un seul jeu de traits gravés : le texte et les fentes."""
     assert len(label_engraving()) == len(label_text()) + len(label_slits())
+
+
+def test_proposal_texts_come_from_the_comma_separated_config(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`proposal_text_content` accepte plusieurs propositions, séparées par des virgules."""
+    monkeypatch.setattr(c, "proposal_text_content", " Pierre, Paul ,,Jacques ")
+    assert proposal_texts() == ["Pierre", "Paul", "Jacques"]
+    assert parse_proposals("A,B") == ["A", "B"]
+    # Le libellé du rabat, sans texte donné, porte la 1ère proposition
+    assert len(label_text()) == len(label_text("Pierre"))
+    monkeypatch.setattr(c, "proposal_text_content", " , ")
+    assert proposal_texts() == [""]
+
+
+def test_other_proposals_lie_flat_on_the_floor_left_of_the_display() -> None:
+    """Un libellé au sol est à plat, sur le niveau du bas du présentoir, à gauche."""
+    width, height = c.proposal_size
+    floor = -u.base_half_width
+    for rank in range(3):
+        group = floor_proposal("B", rank)
+        assert group.label == f"{c.proposal_group_label} B"
+        box = group.bounding_box()
+        # À plat : posé sur le sol, aussi épais que le papier, et à gauche du présentoir
+        assert pytest.approx(floor, abs=TOLERANCE) == box.min.Z
+        assert pytest.approx(floor + u.PAPER_THICKNESS, abs=TOLERANCE) == box.max.Z
+        assert pytest.approx(-u.base_right - c.proposal_floor_distance) == box.max.X
+        assert pytest.approx(width) == box.size.X
+        assert pytest.approx(height) == box.size.Y
+        # Ils se suivent vers l'arrière, à `proposal_floor_gap`, depuis le plan avant
+        assert pytest.approx(rank * (height + c.proposal_floor_gap)) == box.min.Y
+        # Sa gravure est sur la face du dessus, lisible d'en haut
+        engraving = group.children[1].moved(group.location)
+        assert pytest.approx(box.max.Z) == engraving.bounding_box().max.Z
+        assert pytest.approx(box.max.Z) == engraving.bounding_box().min.Z

@@ -363,6 +363,15 @@ def test_main_proposals_option_overrides_the_default_label(tmp_path: Path) -> No
     )
 
 
+def test_default_proposals_come_from_the_comma_separated_config(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Sans `proposals`, il y a un libellé par proposition de `proposal_text_content`."""
+    monkeypatch.setattr(c, "proposal_text_content", "A, B")
+    labels = labelled(paper_pieces(booklets=0), c.proposal_group_label)
+    assert labels == [f"{c.proposal_group_label} A", f"{c.proposal_group_label} B"]
+
+
 def test_parse_participants_like_a_print_range() -> None:
     """Les nombres sont séparés par des virgules, une plage s'écrit avec un tiret."""
     assert parse_participants("5,10-12, 25") == [5, 10, 11, 12, 25]

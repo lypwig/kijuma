@@ -17,16 +17,23 @@ def label_outline() -> Face:
     return sketch.sketch.face()
 
 
+def parse_proposals(text: str) -> list[str]:
+    """Retourne les propositions d'un texte séparé par des virgules, sans les vides."""
+    return [proposal for part in text.split(",") if (proposal := part.strip())]
+
+
+def proposal_texts() -> list[str]:
+    """Retourne les propositions de `proposal_text_content`, au moins une (vide)."""
+    return parse_proposals(c.proposal_text_content) or [""]
+
+
 def label_text(text: str | None = None) -> list[Wire]:
     """
     Construit les traits du texte du libellé, d'une seule ligne, centrés sur l'origine.
 
-    Sans `text`, c'est `proposal_text_content`.
+    Sans `text`, c'est la 1ère proposition de `proposal_text_content`.
     """
-    return text_strokes(
-        c.proposal_text_content if text is None else text,
-        c.proposal_text_size,
-    )
+    return text_strokes(proposal_texts()[0] if text is None else text, c.proposal_text_size)
 
 
 def label_location() -> Location:
@@ -65,13 +72,32 @@ def label_engraving(text: str | None = None) -> list[Wire]:
     return [*label_text(text), *label_slits()]
 
 
-def proposal() -> Compound:
+def proposal(text: str | None = None) -> Compound:
     """Construit le libellé : le papier, son texte et les traits des fentes, devant."""
     paper = u.paper_sheet(label_outline())
 
     # Les traits sont lus depuis l'avant, tracés d'un seul trait, sans épaisseur
-    lines = u.engrave(label_engraving(), Plane.XZ.offset(u.PAPER_THICKNESS))
+    lines = u.engrave(label_engraving(text), Plane.XZ.offset(u.PAPER_THICKNESS))
 
     group = Compound(label=c.proposal_group_label, children=[paper, lines])
     group.locate(label_location())
+    return group
+
+
+def floor_proposal(text: str, rank: int) -> Compound:
+    """
+    Construit le libellé de `text` posé à plat au sol, à gauche du présentoir.
+
+    Les libellés du rang `rank` (de 0) se suivent vers l'arrière, le 1er partant du plan
+    avant du présentoir. Le texte se lit d'en haut, depuis l'avant.
+    """
+    group = proposal(text)
+    group.label = f"{c.proposal_group_label} {text}"
+    width, height = c.proposal_size
+
+    # Tourner de -90° autour de X couche le libellé : sa face avant est vers le haut, et
+    # son haut vers l'arrière. Il repose sur le sol, au niveau du bas du présentoir.
+    x = -u.base_right - c.proposal_floor_distance - width / 2
+    y = height / 2 + rank * (height + c.proposal_floor_gap)
+    group.locate(Location((x, y, -u.base_half_width), (-90, 0, 0)))
     return group

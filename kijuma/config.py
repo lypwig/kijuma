@@ -18,7 +18,7 @@ animated_page_angle = 90  # course des feuillets du livret
 
 # --- Scrutin ---
 animated_votes = (5, 5, 5, 5, 5)  # participants par mention, de la 1ère à la dernière
-proposal_text_content = "Proposition"  # Contenu du texte par défaut à graver sur le libellé
+proposal_text_content = "Pizza,Burger,Sushis"  # propositions, séparées par des virgules
 
 # === Export SVG ===
 
@@ -163,6 +163,8 @@ booklet_rivet_inset = 10  # distance du rivet au coin haut gauche
 
 proposal_size = 150, 52.5  # largeur et hauteur du papier de la proposition
 proposal_text_size = 12  # taille du texte de la proposition
+proposal_floor_distance = 30  # écart entre le présentoir et les libellés posés au sol
+proposal_floor_gap = 10  # écart entre deux libellés posés au sol
 
 # === Jauge ===
 
