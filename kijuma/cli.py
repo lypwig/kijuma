@@ -137,8 +137,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         "--config",
         type=Path,
         metavar="FICHIER",
-        help="fichier de config, au format de `kijuma config`, avec les seules valeurs à "
-        "changer",
+        help=f"fichier de config, au format de `kijuma config`, avec les seules valeurs à "
+        f"changer (défaut : ./{CONFIG_FILE} s'il existe)",
     )
     commands = parser.add_subparsers(dest="command", required=True)
     show_parser = commands.add_parser(
@@ -181,8 +181,11 @@ def main(argv: Sequence[str] | None = None) -> None:
     # Le fichier de config est retenu avant d'importer le modèle, qui en déduit des
     # constantes à son import
     args = parser.parse_args(argv)
+    config = args.config
+    if config is None and args.command != "config" and Path(CONFIG_FILE).is_file():
+        config = Path(CONFIG_FILE)  # sans `--config`, le fichier du dossier courant
     try:
-        use_config_file(args.config)
+        use_config_file(config)
     except ValueError as error:
         parser.error(str(error))
     if args.command == "export":

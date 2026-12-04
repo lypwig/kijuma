@@ -260,6 +260,46 @@ def test_config_refuses_an_existing_file(
     assert target.read_text(encoding="utf-8") == "à garder\n"
 
 
+def test_kijuma_yml_of_the_current_folder_is_used_without_option(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """Sans `--config`, `./kijuma.yml` est la config donnée, s'il existe."""
+    monkeypatch.setattr(cli, "show", lambda *_, **__: None)
+    monkeypatch.chdir(tmp_path)
+    cli.main(["show"])
+    assert options.USER_CONFIG is None
+    (tmp_path / "kijuma.yml").write_text("construction:\n  rivets:\n    diam: 7\n")
+    cli.main(["show"])
+    assert Path("kijuma.yml") == options.USER_CONFIG
+    assert options.OVERRIDES == {"construction_rivets_diam": 7}
+
+
+def test_config_option_replaces_the_kijuma_yml_of_the_current_folder(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """Avec `--config`, `./kijuma.yml` est ignoré."""
+    monkeypatch.setattr(cli, "show", lambda *_, **__: None)
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "kijuma.yml").write_text("construction:\n  rivets:\n    diam: 7\n")
+    other = tmp_path / "autre.yml"
+    other.write_text("construction:\n  rivets:\n    diam: 8\n")
+    cli.main(["--config", str(other), "show"])
+    assert options.OVERRIDES == {"construction_rivets_diam": 8}
+
+
+def test_config_command_does_not_read_kijuma_yml(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """`kijuma config` ne lit pas `./kijuma.yml` : invalide, il est refusé car existant."""
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "kijuma.yml").write_text("invalide: 1\n")
+    with pytest.raises(SystemExit):
+        cli.main(["config"])
+
+
 def test_config_file_gives_its_values(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
