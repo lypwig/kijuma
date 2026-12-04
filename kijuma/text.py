@@ -25,14 +25,33 @@ def load_font(name: str) -> HersheyFonts:
     return font
 
 
-def text_strokes(text: str, size: float) -> list[Wire]:
-    """Construit les traits de `text`, d'une seule ligne, centrés sur l'origine."""
+def text_strokes(text: str, size: float, spacing: float = 0) -> list[Wire]:
+    """
+    Construit les traits de `text`, centrés sur l'origine.
+
+    Un retour à la ligne passe à la ligne suivante, `spacing` plus bas : chaque ligne est
+    centrée sur l'origine, et l'ensemble aussi.
+    """
     font = load_font(c.text_font)
     font.normalize_rendering(size)
+    lines: list[list[tuple[float, float]]] = []
+    for row, line in enumerate(text.split("\n")):
+        strokes = line_strokes(font, line)
+        xs = [p[0] for stroke in strokes for p in stroke]
+        middle = (min(xs) + max(xs)) / 2 if xs else 0
+        lines.extend(
+            [(x - middle, y - row * spacing) for x, y in stroke] for stroke in strokes
+        )
+    ys = [p[1] for stroke in lines for p in stroke]
+    center = (min(ys) + max(ys)) / 2
+    return [smooth_stroke([(x, y - center) for x, y in stroke]) for stroke in lines]
 
+
+def line_strokes(font: HersheyFonts, line: str) -> list[list[tuple[float, float]]]:
+    """Retourne les traits d'une ligne de texte, sans croisement ni retour sur un point."""
     # La police donne des segments : on enchaîne ceux qui se suivent en un seul trait
     strokes: list[list[tuple[float, float]]] = []
-    for start, end in font.lines_for_text(text):
+    for start, end in font.lines_for_text(line):
         if strokes and strokes[-1][-1] == start:
             strokes[-1].append(end)
         else:
@@ -41,14 +60,7 @@ def text_strokes(text: str, size: float) -> list[Wire]:
     # Un trait qui se croise (le « 8 ») ou repasse sur un de ses points (le « e », le « 6 »)
     # est coupé à cet endroit, car une ligne qui se touche ne peut pas être épaissie
     strokes = [add_crossings(stroke) for stroke in strokes]
-    strokes = [part for stroke in strokes for part in split_at_revisits(stroke)]
-    points = [p for stroke in strokes for p in stroke]
-    xs, ys = [p[0] for p in points], [p[1] for p in points]
-    center = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
-    return [
-        smooth_stroke([(x - center[0], y - center[1]) for x, y in stroke])
-        for stroke in strokes
-    ]
+    return [part for stroke in strokes for part in split_at_revisits(stroke)]
 
 
 def crossing(

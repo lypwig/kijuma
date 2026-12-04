@@ -580,7 +580,7 @@ def test_strip_head_widens_in_the_window_then_narrows_behind_the_panel(body: Sol
 def test_foot_text_gathers_the_project_values_and_the_date() -> None:
     """Le texte du pied suit le gabarit : nom, version, date, description, adresse."""
     version = u.project_info().version
-    expected = f"Kijuma v{version} (01/12/26) - Kit de jugement majoritaire - "
+    expected = f"Kijuma v{version} - 01/12/26 - Kit de jugement majoritaire - "
     assert foot_text(date(2026, 12, 1)) == expected + "codeberg.org/lipwig/kijuma"
 
 
@@ -593,6 +593,19 @@ def test_foot_text_follows_the_template(monkeypatch: pytest.MonkeyPatch) -> None
     # Sans variable, le texte est celui du gabarit
     monkeypatch.setattr(c, "base_foot_text", "Rien à remplacer")
     assert foot_text() == "Rien à remplacer"
+
+
+def test_foot_text_can_have_several_lines(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Un retour à la ligne du gabarit grave 2 lignes, hors du trou du rivet."""
+    one = Compound(foot_strokes()).bounding_box()
+    monkeypatch.setattr(c, "base_foot_text", "{{title}} v{{version}}\n{{url}}")
+    box = Compound(foot_strokes()).bounding_box()
+    # Le texte est plus large que haut, et 2 lignes sont plus hautes qu'une
+    assert one.size.Y + c.base_foot_text_spacing / 2 < box.size.Y
+    # Elles restent centrées sur l'axe du texte, hors du trou du rivet, dans le pied
+    assert pytest.approx(c.base_foot_text_offset, abs=TOLERANCE) == box.center().Y
+    assert c.base_foot_hole_diam / 2 < box.min.Y
+    assert c.base_foot_width / 2 > box.max.Y
 
 
 def test_foot_text_refuses_an_unknown_variable(monkeypatch: pytest.MonkeyPatch) -> None:

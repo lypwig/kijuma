@@ -664,7 +664,7 @@ def foot_text(today: date | None = None) -> str:
     Retourne le texte du pied, d'après le gabarit `base_foot_text`.
 
     Dans le gabarit, `{{variable}}` est remplacé par la valeur du projet : `title` (le nom
-    en capitales), `name`, `version`, `date`, `description`, `homepage` ou `address` (la
+    en capitales), `name`, `version`, `date`, `description`, `homepage` ou `url` (la
     page du projet, sans son protocole). Une autre variable est une erreur.
     """
     day = (today or datetime.now().astimezone().date()).strftime(c.base_foot_date_format)
@@ -676,7 +676,7 @@ def foot_text(today: date | None = None) -> str:
         "date": day,
         "description": info.description,
         "homepage": info.homepage,
-        "address": info.homepage.split("://")[-1].rstrip("/"),
+        "url": info.homepage.split("://")[-1].rstrip("/"),
     }
 
     def value(match: re.Match[str]) -> str:
@@ -698,9 +698,8 @@ def foot_strokes() -> list[Wire]:
     longueur. Il est décalé de l'axe du pied, où est le trou du rivet.
     """
     shift = Location((c.base_size / 2, c.base_foot_text_offset, 0))
-    return [
-        stroke.moved(shift) for stroke in text_strokes(foot_text(), c.base_foot_text_size)
-    ]
+    size, spacing = c.base_foot_text_size, c.base_foot_text_spacing
+    return [stroke.moved(shift) for stroke in text_strokes(foot_text(), size, spacing)]
 
 
 def foot_inner_plane() -> Plane:

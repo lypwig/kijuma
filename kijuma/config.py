@@ -94,9 +94,9 @@ base_size = 210  # largeur et hauteur du présentoir
 base_top_arc_margin = 25  # écart entre le rayon des cadrans et l'arc du haut du présentoir
 
 # --- Texte gravé à l'intérieur du pied ---
-# gabarit du texte : {{title}} {{name}} {{version}} {{date}} {{description}} {{address}}
-base_foot_text = "{{title}} v{{version}} - {{date}} - {{description}} - {{address}}"
+base_foot_text = "{{description}}\n{{title}} v{{version}} - {{date}}\n{{url}}"  # gabarit
 base_foot_text_size = 2  # taille du texte du pied, qui doit tenir dans sa longueur
+base_foot_text_spacing = 4  # écart entre deux lignes du texte du pied
 base_foot_text_offset = 15  # décalage du texte par rapport à l'axe du pied, où est le trou
 base_foot_date_format = "%d/%m/%y"  # format de la date de l'export dans le texte
 
