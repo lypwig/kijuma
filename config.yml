@@ -165,6 +165,9 @@ dial:  # Cadran
   travel: 160  # course des cadrans en °, centrée vers le haut
   diam: 205  # diamètre extérieur du cadran
   disc_diam: 85  # diamètre du disque central
+  window_width: 10  # largeur de la fenêtre circulaire du disque central
+  window_angle: 140  # angle de la fenêtre, centrée vers le demi-cercle extérieur
+  window_margin: 5  # écart entre la fenêtre et le bord du disque central
   tab_step: 15  # espace entre onglets en périphérie du cadran
   tab_height: 5  # largeur des onglets des cadrans
   smiley_size: 5  # taille des smileys gravés sur les onglets

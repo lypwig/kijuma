@@ -26,6 +26,29 @@ def rounded_corners(vertices: ShapeList[Vertex], tab_angle: float) -> list[Verte
     return corners + [p for p in outer if p not in corners]
 
 
+def window_face() -> Face:
+    """
+    Construit la fenêtre circulaire du disque central, dans l'esquisse du cadran.
+
+    C'est un secteur d'anneau de largeur `dial_window_width`, concentrique au rivet, dont le
+    bord extérieur est à `dial_window_margin` du bord du disque. Il s'étend sur
+    `dial_window_angle`, centré à 270° : vers le demi-cercle extérieur, sous le bord plat.
+    Ses coins sont arrondis.
+    """
+    outer = u.disc_radius - c.dial_window_margin
+    inner = outer - c.dial_window_width
+    start = 270 - c.dial_window_angle / 2
+    end = 270 + c.dial_window_angle / 2
+    edges = [
+        Edge.make_circle(outer, start_angle=start, end_angle=end),
+        Edge.make_line(u.polar_point(outer, end), u.polar_point(inner, end)),
+        Edge.make_circle(inner, start_angle=start, end_angle=end).reversed(),
+        Edge.make_line(u.polar_point(inner, start), u.polar_point(outer, start)),
+    ]
+    face = Face(Wire(edges))
+    return face.fillet_2d(c.light_fillet, face.vertices())
+
+
 def dial_sheet(tab_angle: float) -> tuple[Part, BuildSheet]:
     """
     Construit la tôle du cadran, côté +Y.
@@ -44,6 +67,7 @@ def dial_sheet(tab_angle: float) -> tuple[Part, BuildSheet]:
 
             fillet(rounded_corners(sketch.vertices(), tab_angle), c.fillet)
             Circle(c.rivet_diam / 2, mode=Mode.SUBTRACT)
+            insert(window_face(), mode=Mode.SUBTRACT)
         thicken()
     return builder.part, sheet
 

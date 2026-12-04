@@ -112,6 +112,9 @@ card_floor_gap: int
 dial_travel: int
 dial_diam: int
 dial_disc_diam: int
+dial_window_width: int
+dial_window_angle: int
+dial_window_margin: int
 dial_tab_step: int
 dial_tab_height: int
 dial_smiley_size: int

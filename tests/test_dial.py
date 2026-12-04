@@ -1,6 +1,6 @@
 """Vérifie que le développé des cadrans ne se superpose pas."""
 
-from math import hypot, pi, sqrt
+from math import hypot, pi, radians, sqrt
 
 import pytest
 from build123d import *
@@ -32,13 +32,14 @@ def test_dial_is_flat(index: int) -> None:
 
 
 @pytest.mark.parametrize("index", range(len(c.dials_labels)))
-def test_dial_has_only_the_rivet_hole(index: int) -> None:
-    """Le cadran n'a ni fente, ni encoche, ni butée : son seul trou est celui du rivet."""
+def test_dial_has_only_the_rivet_hole_and_the_window(index: int) -> None:
+    """Le cadran n'a ni fente, ni encoche : seulement le trou du rivet et la fenêtre."""
     _, sheet = dial_sheet(dial_angle(index))
     flat, _ = unfold(sheet.sheet_local, sheet_parameters=sheet.sheet_parameters)
     (face,) = flat.faces()
-    (hole,) = face.inner_wires()
-    assert hole.length == pytest.approx(pi * c.rivet_diam, abs=TOLERANCE)
+    holes = face.inner_wires()
+    assert len(holes) == 2  # noqa: PLR2004
+    assert any(h.length == pytest.approx(pi * c.rivet_diam, abs=TOLERANCE) for h in holes)
     # Le bord plat est droit, d'un bout à l'autre du disque et de l'arc extérieur
     straight = [e for e in face.outer_wire().edges() if e.geom_type == GeomType.LINE]
     assert any(e.length > u.disc_radius for e in straight)
@@ -91,3 +92,37 @@ def test_corner_left_of_the_disc_is_sharp(index: int) -> None:
     corner = Vector(-u.disc_radius, 0, 0)
     near = [v for v in part.vertices() if hypot(v.X - corner.X, v.Z) < TOLERANCE]
     assert near
+
+
+def window_cylinders(index: int, radius: float) -> list[Face]:
+    """Retourne les parois cylindriques de rayon `radius` du cadran n° `index`."""
+    return [
+        f
+        for f in dial(dial_angle(index)).faces()
+        if f.geom_type == GeomType.CYLINDER
+        and f.radius == pytest.approx(radius, abs=TOLERANCE)
+    ]
+
+
+@pytest.mark.parametrize("index", range(len(c.dials_labels)))
+def test_dial_window_is_a_ring_sector_towards_the_outer_half(index: int) -> None:
+    """La fenêtre est un arc de `dial_window_angle` et de largeur `dial_window_width`."""
+    outer = u.disc_radius - c.dial_window_margin
+    inner = outer - c.dial_window_width
+    (wall,) = window_cylinders(index, outer)
+    (inner_wall,) = window_cylinders(index, inner)
+    # Vers le demi-cercle extérieur : sous le bord plat, symétrique
+    assert wall.center().Z < 0
+    assert pytest.approx(0, abs=TOLERANCE) == wall.center().X
+    # La paroi extérieure couvre l'angle de la fenêtre, moins les arrondis des coins
+    span = wall.area / (outer * u.dial_thickness)  # en radians
+    rounded = 2 * c.light_fillet / outer
+    assert span == pytest.approx(radians(c.dial_window_angle) - rounded, abs=0.02)
+    assert inner_wall.area / (inner * u.dial_thickness) == pytest.approx(span, abs=0.05)
+    assert outer - inner == c.dial_window_width
+
+
+def test_dial_window_is_in_the_central_disc_without_touching_the_rivet() -> None:
+    """La fenêtre est dans le disque central, entre le trou du rivet et son bord."""
+    assert c.rivet_diam / 2 < u.disc_radius - c.dial_window_margin - c.dial_window_width
+    assert c.dial_window_margin > 0
