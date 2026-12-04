@@ -578,9 +578,9 @@ def test_strip_head_widens_in_the_window_then_narrows_behind_the_panel(body: Sol
 
 
 def test_foot_text_gathers_the_project_values_and_the_date() -> None:
-    """Le texte du pied suit le gabarit : nom, version, date, description, adresse."""
+    """Le texte du pied suit le gabarit : description, nom, version, date, adresse."""
     version = u.project_info().version
-    expected = f"Kijuma v{version} - 01/12/26 - Kit de jugement majoritaire - "
+    expected = f"Kit de jugement majoritaire\nKijuma v{version} - 01/12/26\n"
     assert foot_text(date(2026, 12, 1)) == expected + "codeberg.org/lipwig/kijuma"
 
 
@@ -600,12 +600,23 @@ def test_foot_text_can_have_several_lines(monkeypatch: pytest.MonkeyPatch) -> No
     one = Compound(foot_strokes()).bounding_box()
     monkeypatch.setattr(c, "base_foot_text", "{{title}} v{{version}}\n{{url}}")
     box = Compound(foot_strokes()).bounding_box()
-    # Le texte est plus large que haut, et 2 lignes sont plus hautes qu'une
-    assert one.size.Y + c.base_foot_text_spacing / 2 < box.size.Y
-    # Elles restent centrées sur l'axe du texte, hors du trou du rivet, dans le pied
-    assert pytest.approx(c.base_foot_text_offset, abs=TOLERANCE) == box.center().Y
-    assert c.base_foot_hole_diam / 2 < box.min.Y
+    # Les lignes se suivent le long du pied : 2 lignes sont moins hautes que 3
+    assert box.size.X + c.base_foot_text_spacing / 2 < one.size.X
+    # Elles restent centrées sur l'axe du pied, hors du trou du rivet, dans le pied
+    assert pytest.approx(0, abs=TOLERANCE) == box.center().Y
+    assert c.base_size / 2 + c.base_foot_hole_diam / 2 < box.min.X
     assert c.base_foot_width / 2 > box.max.Y
+
+
+def test_foot_text_must_fit_the_foot(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Un texte trop large, ou qui passe sur le trou du rivet, est refusé."""
+    monkeypatch.setattr(c, "base_foot_text", "x" * 60)  # plus large que le pied
+    with pytest.raises(ValueError, match="trop large"):
+        foot_strokes()
+    monkeypatch.undo()
+    monkeypatch.setattr(c, "base_foot_text_offset", 0)  # sur le trou
+    with pytest.raises(ValueError, match="trou"):
+        foot_strokes()
 
 
 def test_foot_text_refuses_an_unknown_variable(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -626,20 +637,20 @@ def test_foot_engraving_is_on_the_inner_face_of_the_foot() -> None:
     assert pytest.approx(c.cardboard_thickness / 2, abs=TOLERANCE) == (
         mid.to_local_coords(plane.origin).Z
     )
-    # Il est lu le long du pied, au milieu de sa longueur, et tient dans sa longueur
-    xs = [p.X for p in points]
-    assert pytest.approx(c.base_size / 2, abs=TOLERANCE) == (min(xs) + max(xs)) / 2
-    assert min(xs) > 0
-    assert max(xs) < c.base_size
-    assert max(xs) - min(xs) > 10 * (max(p.Y for p in points) - min(p.Y for p in points))
-    # Il passe à `base_foot_text_offset` de l'axe, hors du trou du rivet, dans la largeur
-    ys = [p.Y for p in points]
-    assert (min(ys) + max(ys)) / 2 == pytest.approx(
-        c.base_foot_text_offset,
+    # Il est perpendiculaire au pied : plus large que le long du pied, et centré sur son
+    # axe, dans sa largeur
+    xs, ys = [p.X for p in points], [p.Y for p in points]
+    assert max(ys) - min(ys) > max(xs) - min(xs)
+    assert pytest.approx(0, abs=TOLERANCE) == (min(ys) + max(ys)) / 2
+    assert max(ys) < c.base_foot_width / 2
+    # Il est à `base_foot_text_offset` du milieu du pied, vers son bout, hors du trou
+    middle = c.base_size / 2
+    assert (min(xs) + max(xs)) / 2 == pytest.approx(
+        middle + c.base_foot_text_offset,
         abs=c.base_foot_text_size,
     )
-    assert min(abs(y) for y in ys) > c.base_foot_hole_diam / 2
-    assert max(abs(y) for y in ys) < c.base_foot_width / 2
+    assert min(xs) > middle + c.base_foot_hole_diam / 2
+    assert max(xs) < c.base_size
 
 
 def test_foot_text_reads_from_the_side_of_the_back_panel() -> None:

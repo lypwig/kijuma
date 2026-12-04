@@ -694,12 +694,30 @@ def foot_strokes() -> list[Wire]:
     """
     Retourne les traits du texte du pied, dans le repère de son plan moyen.
 
-    Le texte est lu de gauche à droite le long du pied, depuis son pli, au milieu de sa
-    longueur. Il est décalé de l'axe du pied, où est le trou du rivet.
+    Le texte est perpendiculaire au pied : il est lu en travers de sa largeur, de gauche à
+    droite, pied pendant, et ses lignes se suivent vers le bout. Il est centré sur l'axe
+    du pied. Il est décalé vers le bout depuis le milieu du pied, où est le trou du rivet.
     """
-    shift = Location((c.base_size / 2, c.base_foot_text_offset, 0))
     size, spacing = c.base_foot_text_size, c.base_foot_text_spacing
-    return [stroke.moved(shift) for stroke in text_strokes(foot_text(), size, spacing)]
+    shift = Location((c.base_size / 2 + c.base_foot_text_offset, 0, 0))
+    strokes = [
+        stroke.rotate(Axis.Z, 90).moved(shift)
+        for stroke in text_strokes(foot_text(), size, spacing)
+    ]
+
+    # Il doit tenir dans la largeur du pied, sans passer sur le trou du rivet ni sur le pli
+    box = Compound(strokes).bounding_box()
+    hole = c.base_foot_hole_diam / 2
+    overlaps_hole = (
+        c.base_size / 2 + hole > box.min.X and c.base_size / 2 - hole < box.max.X
+    )
+    if c.base_foot_width / 2 < box.max.Y or -c.base_foot_width / 2 > box.min.Y:
+        message = f"Le texte du pied est trop large : {box.size.Y:.1f} mm pour le pied"
+        raise ValueError(message)
+    if overlaps_hole or c.base_size < box.max.X or box.min.X < 0:
+        message = "Le texte du pied passe sur le trou du rivet ou dépasse du pied"
+        raise ValueError(message)
+    return strokes
 
 
 def foot_inner_plane() -> Plane:

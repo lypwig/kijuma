@@ -519,25 +519,27 @@ def test_main_booklets_option_rejects_a_negative_number(tmp_path: Path) -> None:
 
 
 def test_foot_text_is_engraved_on_the_foot_pattern() -> None:
-    """Le texte du pied est gravé sur son patron, le long de lui, tout entier dedans."""
+    """Le texte du pied est gravé sur son patron, en travers de lui, tout entier dedans."""
     piece = flat_pieces()[0]
     assert piece.engravings
     box = Compound(piece.engravings).bounding_box()
-    # Le pied est plié depuis le haut du patron : il est dans sa longueur, le texte aussi
-    assert box.size.Y > box.size.X
+    # Le pied est plié depuis le haut du patron, dans sa hauteur : le texte est en travers
+    assert box.size.X > box.size.Y
     for wire in piece.engravings:
         for vertex in wire.vertices():
             assert piece.outline.is_inside(vertex.center(), tolerance=1e-3)
     text = Compound(foot_strokes()).bounding_box()
     assert pytest.approx(text.size.X, abs=1e-3) == box.size.Y
     assert pytest.approx(text.size.Y, abs=1e-3) == box.size.X
-    # Le texte commence à `base_size / 2 - sa moitié` du pli du pied, et à son bord
-    # le plus proche à moins de la demi-largeur du pied : dans sa largeur
+    # Le texte est à `base_foot_text_offset` du milieu du pied, et centré dans sa largeur
     fold = max(piece.folds, key=lambda f: f.center().Y)
-    near = box.min.Y - fold.center().Y
-    assert near == pytest.approx(c.base_size / 2 - text.size.X / 2, abs=c.bend_radius + 1)
+    middle = box.center().Y - fold.center().Y
+    assert middle == pytest.approx(
+        c.base_size / 2 + c.base_foot_text_offset,
+        abs=c.bend_radius + 1,
+    )
     sideways = abs(box.center().X - fold.center().X)
-    assert sideways == pytest.approx(c.base_foot_text_offset, abs=c.base_foot_text_size)
+    assert sideways == pytest.approx(0, abs=c.base_foot_text_size)
 
 
 def test_calibration_piece_is_a_folded_strip_with_a_zigzag_and_digits() -> None:

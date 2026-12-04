@@ -94,11 +94,11 @@ base_size = 210  # largeur et hauteur du présentoir
 base_top_arc_margin = 25  # écart entre le rayon des cadrans et l'arc du haut du présentoir
 
 # --- Texte gravé à l'intérieur du pied ---
-base_foot_text = "{{description}}\n{{title}} v{{version}} - {{date}}\n{{url}}"  # gabarit
-base_foot_text_size = 2  # taille du texte du pied, qui doit tenir dans sa longueur
-base_foot_text_spacing = 4  # écart entre deux lignes du texte du pied
-base_foot_text_offset = 15  # décalage du texte par rapport à l'axe du pied, où est le trou
-base_foot_date_format = "%d/%m/%y"  # format de la date de l'export dans le texte
+base_foot_text = "{{description}}\n{{title}} v{{version}}\n{{url}}\n{{date}}"  # gabarit
+base_foot_text_size = 2.5  # taille du texte du pied, qui doit tenir dans sa largeur
+base_foot_text_spacing = 5  # écart entre deux lignes du texte du pied
+base_foot_text_offset = 75  # décalage du texte vers le bout, depuis le milieu du pied
+base_foot_date_format = "%d/%m/%Y"  # format de la date de l'export dans le texte
 
 # --- Tenons (fixation traversant le carton via une fenêtre) ---
 base_right_strip_width = 20  # largeur de la base du tenon horizontal à droite
