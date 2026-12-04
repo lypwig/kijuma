@@ -11,7 +11,13 @@ import webbrowser
 from collections.abc import Sequence
 from importlib.metadata import version
 
-from .options import add_config_arguments, config_parser, overrides_of, set_overrides
+from .options import (
+    CONFIG,
+    add_config_arguments,
+    config_parser,
+    overrides_of,
+    set_overrides,
+)
 
 VIEWER_HOST = "127.0.0.1"
 VIEWER_PORT = 3939  # port par défaut d'OCP Viewer
@@ -118,7 +124,7 @@ def show(port: int = VIEWER_PORT, *, open_browser: bool = False) -> None:
 
 
 def main(argv: Sequence[str] | None = None) -> None:
-    """Point d'entrée : `kijuma show` ou `kijuma export [options]`."""
+    """Point d'entrée : `kijuma show`, `kijuma export [options]` ou `kijuma config`."""
     parser = argparse.ArgumentParser(prog="kijuma", description=__doc__)
     parser.add_argument(
         "--version",
@@ -148,6 +154,11 @@ def main(argv: Sequence[str] | None = None) -> None:
         help="exporter les patrons en SVG, et en PDF (voir `kijuma export --help`)",
         add_help=False,
     )
+    commands.add_parser(
+        "config",
+        help="afficher le fichier de config par défaut, à enregistrer et modifier "
+        "(`kijuma config > kijuma.yml`)",
+    )
 
     # Les options de `export` sont celles de la config, plus le dossier de sortie
     args, rest = parser.parse_known_args(argv)
@@ -160,6 +171,9 @@ def main(argv: Sequence[str] | None = None) -> None:
         from .export import main as export_main  # noqa: PLC0415
 
         export_main(rest, prog="kijuma export", overrides=given)
+        return
+    if args.command == "config":
+        sys.stdout.write(CONFIG.read_text(encoding="utf-8"))
         return
     if rest:
         parser.error(f"arguments inconnus : {' '.join(rest)}")

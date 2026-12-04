@@ -233,3 +233,9 @@ def test_config_options_before_show(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(cli, "show", lambda *_, **__: None)
     cli.main(["--rivet-diam=5", "show", "--base-size=90"])
     assert options.OVERRIDES == {"rivet_diam": 5, "base_size": 90}
+
+
+def test_config_prints_the_default_config_file(capsys: pytest.CaptureFixture[str]) -> None:
+    """`kijuma config` écrit le contenu de `config.yml`, tel quel, pour le rediriger."""
+    cli.main(["config"])
+    assert capsys.readouterr().out == options.CONFIG.read_text(encoding="utf-8")

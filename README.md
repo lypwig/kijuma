@@ -86,6 +86,8 @@ Options CLI (`kijuma export --help`) : toutes les valeurs de la config (voir plu
 
 ### Config et options CLI
 
+`kijuma config` affiche le contenu de `config.yml` : `kijuma config > kijuma.yml` en donne une copie à modifier.
+
 Chaque valeur de `config.yml` est aussi une option de `kijuma show` et `kijuma export`, générée automatiquement : même nom avec des tirets (`base:` puis `size:` donne `base_size` et `--base-size`), et le commentaire de la ligne sert de texte d'aide (`--help`, groupé par section, dont le commentaire est le titre). Une option remplace la valeur de la config.
 
 - Les tuples s'écrivent avec des tirets, ou des `x` pour les nombres : `--animated-votes=5-5-5-5-5`, `--export-paper-sheet-size=700x500`.
