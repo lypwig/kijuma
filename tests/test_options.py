@@ -1,6 +1,7 @@
 """Tests des options de la ligne de commande, générées d'après la config."""
 
 import argparse
+import importlib
 
 import pytest
 
@@ -9,12 +10,12 @@ from kijuma import options
 from kijuma.options import (
     Many,
     add_config_arguments,
-    apply_overrides,
-    evaluate,
     overrides_of,
     parse,
+    read_options,
     set_overrides,
     spec_of,
+    stub_text,
     to_text,
 )
 
@@ -112,32 +113,22 @@ def test_values_written_back_are_read_the_same() -> None:
         assert parse(text, option.spec) == option.default, option.name
 
 
-def test_specs_follow_the_default_value_and_the_annotation() -> None:
-    """Le type vient de la valeur par défaut, et `tuple[T, ...]` est de longueur libre."""
+def test_specs_follow_the_default_value_and_the_list_mark() -> None:
+    """Le type vient de la valeur par défaut, et "(liste)" marque une liste libre."""
     assert spec_of((1, "a")) == ("number", "text")
     by_name = {option.name: option for option in options.options()}
     assert by_name["animated_votes"].spec == Many("number")
     assert by_name["proposal_text_content"].spec == Many("text")
 
 
-def test_derived_values_follow_a_changed_value() -> None:
-    """Les valeurs calculées d'après une autre sont recalculées avec la valeur donnée."""
-    values = evaluate({"base_size": c.base_size + 10})
-    assert values["dial_diam"] == c.dial_diam + 10
-    assert values["dial_travel"] == c.dial_travel
-    assert values["base_wrap_slot_arc_angle"] == c.base_wrap_slot_arc_angle
-
-
 def test_overrides_replace_the_loaded_config() -> None:
-    """Les valeurs données, et celles qui en dépendent, remplacent celles de la config."""
+    """Les valeurs données remplacent celles de la config, et un rechargement les garde."""
     set_overrides({"base_size": c.base_size + 10})
     assert c.base_size == options.OVERRIDES["base_size"]
-    assert c.dial_diam == c.base_size - 5
     # Un rechargement de la config les reprend
-    namespace = dict(vars(c))
-    namespace["base_size"] = 0
-    apply_overrides(namespace)
-    assert namespace["base_size"] == options.OVERRIDES["base_size"]
+    c.base_size = 0
+    importlib.reload(c)
+    assert c.base_size == options.OVERRIDES["base_size"]
 
 
 def test_overrides_given_again_replace_the_previous_ones() -> None:
@@ -146,4 +137,30 @@ def test_overrides_given_again_replace_the_previous_ones() -> None:
     set_overrides({"base_size": before + 10})
     set_overrides({})
     assert c.base_size == before
-    assert c.dial_diam == before - 5
+
+
+def test_yaml_entries_have_their_comment_group_and_list_mark() -> None:
+    """Une entrée a son aide et son groupe, et un `#` entre guillemets reste dedans."""
+    found = read_options(
+        "# === Rendu ===\n# --- Texte ---\n"
+        'texte: "a # b"  # aide du texte\n'
+        "liste: [1, 2]  # nombres (liste)\n"
+        "couple: [1, 2]  # nombres\n",
+    )
+    assert [(o.name, o.default, o.help, o.group) for o in found] == [
+        ("texte", "a # b", "aide du texte", "Rendu — Texte"),
+        ("liste", (1, 2), "nombres (liste)", "Rendu — Texte"),
+        ("couple", (1, 2), "nombres", "Rendu — Texte"),
+    ]
+    assert [o.spec for o in found] == ["text", Many("number"), ("number", "number")]
+
+
+def test_invalid_yaml_value_is_reported_with_its_line() -> None:
+    """Une valeur YAML invalide donne une erreur claire, avec sa ligne."""
+    with pytest.raises(ValueError, match="ligne 2"):
+        read_options("a: 1\nb: [1, 2\n")
+
+
+def test_type_stub_is_up_to_date() -> None:
+    """`config.pyi` correspond à `config.yml` : sinon, `uv run poe stub`."""
+    assert options.STUB.read_text(encoding="utf-8") == stub_text()

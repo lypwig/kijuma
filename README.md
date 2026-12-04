@@ -8,7 +8,7 @@ Un outil en carton permettant d'effectuer des scrutins au [jugement majoritaire]
 
 Ce dépôt contient un module Python basé sur [build123d](https://github.com/gumyr/build123d) permetant de dessiner les pièces à découper pour réaliser le kit.
 
-Le projet est paramétrable via un fichier de config (`kijuma/config.py`) afin de customiser le kit si nécessaire (taille, nombre de mentions, etc.). Voir commentaires dans ce fichier pour plus de détails.
+Le projet est paramétrable via un fichier de config (`kijuma/config.yml`, qui contient les valeurs par défaut) afin de customiser le kit si nécessaire (taille, nombre de mentions, etc.). Voir commentaires dans ce fichier pour plus de détails.
 
 Un viewer (basé sur [OCP Viewer](https://github.com/bernhard-42/ocp_viewer)) permet de visualiser le modèle 3D afin d'observer les changements avant découpe (voir plus bas).
 
@@ -58,7 +58,7 @@ Vérifiez l'installation avec `kijuma --version`.
 
 ### Visualisation
 
-Il est recommandé de visualiser le modèle 3D après avoir changé les valeurs du fichier de config (et pour le développement). Une seule commande lance le viewer et le met à jour dès qu'un fichier du module Python (dont `config.py`) est sauvegardé :
+Il est recommandé de visualiser le modèle 3D après avoir changé les valeurs du fichier de config (et pour le développement). Une seule commande lance le viewer et le met à jour dès qu'un fichier du module Python (dont `config.yml`) est sauvegardé :
 
     kijuma show
 
@@ -86,11 +86,12 @@ Options CLI (`kijuma export --help`) : toutes les valeurs de la config (voir plu
 
 ### Config et options CLI
 
-Chaque valeur de `kijuma/config.py` est aussi une option de `kijuma show` et `kijuma export`, générée automatiquement : même nom avec des tirets (`base_size` devient `--base-size`), et le commentaire de la valeur sert de texte d'aide (`--help`, groupé comme les sections du fichier). Une option remplace la valeur de la config, et les valeurs qui en dépendent sont recalculées.
+Chaque valeur de `kijuma/config.yml` est aussi une option de `kijuma show` et `kijuma export`, générée automatiquement : même nom avec des tirets (`base_size` devient `--base-size`), et le commentaire de la ligne sert de texte d'aide (`--help`, groupé comme les sections du fichier). Une option remplace la valeur de la config.
 
 - Les tuples s'écrivent avec des tirets, ou des `x` pour les nombres : `--animated-votes=5-5-5-5-5`, `--export-paper-sheet-size=700x500`.
 - Un tiret dans un texte s'écrit `\-` : `--proposal-text-content=Pizza-Burger-Sushis`.
-- Une valeur de longueur libre se déclare par son type dans la config : `proposal_text_content: tuple[str, ...] = "Pizza", "Burger", "Sushis"`.
+- Les listes de `config.yml` s'écrivent entre crochets : `proposal_text_content: ["Pizza", "Burger", "Sushis"]  # propositions (liste)`. Un commentaire qui finit par `(liste)` déclare une longueur libre, sinon la longueur est fixe. Les textes y sont entre guillemets, les couleurs hexa aussi (`"aaa"`).
+- Une ligne de `config.yml` tient sur une seule ligne, avec son commentaire. `config.pyi` (types de la config pour les vérificateurs) se régénère avec `uv run poe stub` quand le fichier change.
 - Les couleurs s'écrivent en hexa, avec ou sans `#` : `--cardboard-color=aaa`, `--dials-colors=00661a-80cc4d-ffe61a-ff8c00-d91a1a` (autant que de `--dials-labels`).
 - Une valeur qui n'est pas un tuple simple s'écrit comme en Python, entre parenthèses.
 - Les booléens s'activent avec `--nom` et se désactivent avec `--no-nom`.

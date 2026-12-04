@@ -1,33 +1,35 @@
 r"""
-Les options de la ligne de commande, générées d'après `config.py` et ses commentaires.
+Les options de la ligne de commande, générées d'après `config.yml` et ses commentaires.
 
 Chaque valeur de la config est une option `--nom-de-la-valeur`, dont le type est celui de
 sa valeur par défaut et le texte d'aide son commentaire. Les options données remplacent la
-valeur de la config, et les valeurs qui en dépendent sont recalculées : le fichier est
-évalué de nouveau, dans l'ordre, avec les valeurs données.
+valeur de la config.
 
-Les tuples s'écrivent en séparant leurs valeurs par des tirets, ou par des x quand ce sont
+Les listes s'écrivent en séparant leurs valeurs par des tirets, ou par des x quand ce sont
 des nombres : `--animated-votes=5-5-5-5-5`, `--export-paper-sheet-size=700x500`. Un tiret
-dans un texte s'écrit `\-`. Un tuple de tuples, de longueur libre, s'écrit comme en Python.
+dans un texte s'écrit `\-`. Une valeur qui n'est pas une liste simple s'écrit comme en
+Python.
 """
 
 import argparse
 import ast
-import io
 import re
 import sys
-import tokenize
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 
-CONFIG = Path(__file__).with_name("config.py")
+import yaml
+
+CONFIG = Path(__file__).with_name("config.yml")
+STUB = Path(__file__).with_name("config.pyi")
 OVERRIDES: dict[str, object] = {}  # valeurs données en ligne de commande, par nom
 NUMBER, TEXT, FLAG = "number", "text", "flag"  # les types simples d'une option
 SIMPLE = (NUMBER, TEXT)
 HEADER = re.compile(r"#\s*(={3}|-{3})\s*(.*?)\s*(?:={3}|-{3})\s*$")  # `# === Titre ===`
-TUPLE_ARGUMENTS = 2  # `tuple[T, ...]` : le type, et les points de suspension
+ENTRY = re.compile(r"([A-Za-z_]\w*):\s*(.*)$")  # `nom: valeur  # aide`
+FREE = "(liste)"  # fin du commentaire d'une liste de longueur libre
 
 
 @dataclass
@@ -51,7 +53,6 @@ class Option:
     spec: Spec
     help: str
     group: str
-    node: ast.expr
 
     @property
     def flag(self) -> str:
@@ -59,8 +60,12 @@ class Option:
         return "--" + self.name.replace("_", "-")
 
 
-def spec_of(value: object) -> Spec:
-    """Retourne comment s'écrit `value` : son type, ou la forme de son tuple."""
+def spec_of(value: object, *, free: bool = False) -> Spec:
+    """
+    Retourne comment s'écrit `value` : son type, ou la forme de son tuple.
+
+    Un tuple `free` est de longueur libre, et ses valeurs sont toutes du type de la 1ère.
+    """
     if isinstance(value, bool):
         return FLAG
     if isinstance(value, int | float):
@@ -68,28 +73,11 @@ def spec_of(value: object) -> Spec:
     if isinstance(value, str):
         return TEXT
     if isinstance(value, tuple):
-        return tuple(spec_of(item) for item in value)
+        if not free:
+            return tuple(spec_of(item) for item in value)
+        item = spec_of(value[0]) if value else TEXT
+        return Many(item) if item in SIMPLE else None
     return None
-
-
-def annotation_spec(annotation: ast.expr) -> Spec:
-    """
-    Retourne la forme annotée d'une valeur : `tuple[int, ...]` est de longueur libre.
-
-    Un tuple libre de valeurs qui ne sont pas simples ne s'écrit qu'en Python : `None`.
-    """
-    if not (
-        isinstance(annotation, ast.Subscript)
-        and isinstance(annotation.value, ast.Name)
-        and annotation.value.id == "tuple"
-        and isinstance(annotation.slice, ast.Tuple)
-        and len(annotation.slice.elts) == TUPLE_ARGUMENTS
-        and ast.unparse(annotation.slice.elts[1]) == "..."
-    ):
-        return None
-    kinds = {"int": NUMBER, "float": NUMBER, "str": TEXT}
-    item = ast.unparse(annotation.slice.elts[0])
-    return Many(kinds[item]) if item in kinds else None
 
 
 def flat_kinds(spec: Spec) -> list[str] | Many | None:
@@ -114,70 +102,59 @@ def flat_kinds(spec: Spec) -> list[str] | Many | None:
     return kinds
 
 
-def evaluate(overrides: dict[str, object]) -> dict[str, object]:
-    """
-    Retourne les valeurs de la config, avec `overrides` à la place de celles du fichier.
-
-    Les valeurs qui dépendent d'une autre sont recalculées avec celle qui est donnée.
-    """
-    values: dict[str, object] = {}
-    for option in options():
-        if option.name in overrides:
-            values[option.name] = overrides[option.name]
-        else:
-            code = compile(ast.Expression(option.node), str(CONFIG), "eval")
-            values[option.name] = eval(code, dict(values))  # noqa: S307
-    return values
-
-
 def options() -> list[Option]:
     """Retourne les valeurs de la config dans l'ordre du fichier, avec leur aide."""
     return read_options(CONFIG.read_text(encoding="utf-8"))
 
 
-def read_comments(source: str) -> tuple[dict[int, str], dict[int, tuple[str, str]]]:
-    """Retourne les commentaires en fin de ligne, et les titres, par numéro de ligne."""
-    comments: dict[int, str] = {}
-    headers: dict[int, tuple[str, str]] = {}
-    for token in tokenize.generate_tokens(io.StringIO(source).readline):
-        if token.type != tokenize.COMMENT:
-            continue
-        if not token.line.strip().startswith("#"):
-            comments[token.start[0]] = token.string.lstrip("# ").strip()
-        elif match := HEADER.match(token.string):
-            headers[token.start[0]] = match.group(1), match.group(2)
-    return comments, headers
+def split_comment(text: str) -> tuple[str, str]:
+    """Sépare une valeur écrite de son commentaire : `#` hors des guillemets."""
+    quote = ""
+    escaped = False
+    for i, char in enumerate(text):
+        if escaped:
+            escaped = False
+        elif quote:
+            escaped = char == "\\" and quote == '"'
+            quote = "" if char == quote else quote
+        elif char in "\"'":
+            quote = char
+        elif char == "#" and (i == 0 or text[i - 1].isspace()):
+            return text[:i].strip(), text[i + 1 :].strip()
+    return text.strip(), ""
+
+
+def to_tuple(value: object) -> object:
+    """Retourne la valeur lue du YAML, avec ses listes en tuples."""
+    if isinstance(value, list):
+        return tuple(to_tuple(item) for item in value)
+    return value
 
 
 @cache
 def read_options(source: str) -> list[Option]:
     """Retourne les valeurs du texte de la config, dans l'ordre, avec leur aide."""
-    comments, headers = read_comments(source)
     found: list[Option] = []
-    values: dict[str, object] = {}
     section = subsection = ""
-    marks = sorted(headers)
-    for node in ast.parse(source).body:
-        if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name):
-            name, annotation = node.targets[0].id, None
-        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
-            name, annotation = node.target.id, node.annotation
-        else:
+    for number, line in enumerate(source.splitlines(), 1):
+        if header := HEADER.match(line.strip()):
+            if header.group(1) == "===":
+                section, subsection = header.group(2), ""
+            else:
+                subsection = header.group(2)
             continue
-        if node.value is None:
+        if not (entry := ENTRY.match(line)):
             continue
-
-        # Les titres `=== Section ===` et `--- Sous-section ---` qui précèdent la valeur
-        while marks and marks[0] < node.lineno:
-            kind, title = headers[marks.pop(0)]
-            section, subsection = (title, "") if kind == "===" else (section, title)
+        name = entry.group(1)
+        text, comment = split_comment(entry.group(2))
+        try:
+            value = to_tuple(yaml.safe_load(text))
+        except yaml.YAMLError as error:
+            msg = f"{CONFIG.name}, ligne {number} : valeur de {name} invalide ({error})"
+            raise ValueError(msg) from None
+        free = comment.endswith(FREE)
         group = f"{section} — {subsection}" if subsection else section
-        code = compile(ast.Expression(node.value), str(CONFIG), "eval")
-        values[name] = eval(code, dict(values))  # noqa: S307
-        spec = spec_of(values[name]) if annotation is None else annotation_spec(annotation)
-        lines = range(node.lineno, (node.end_lineno or node.lineno) + 1)
-        comment = next((comments[line] for line in lines if line in comments), "")
-        found.append(Option(name, values[name], spec, comment, group, node.value))
+        found.append(Option(name, value, spec_of(value, free=free), comment, group))
     return found
 
 
@@ -350,34 +327,53 @@ def overrides_of(args: argparse.Namespace) -> dict[str, object]:
     }
 
 
-def apply_overrides(namespace: dict[str, object]) -> None:
-    """Met dans `namespace`, la config, les valeurs données, et celles qui en dépendent."""
-    if not OVERRIDES:
-        return
-    default = evaluate({})
-    namespace.update(
-        {
-            name: value
-            for name, value in evaluate(OVERRIDES).items()
-            if name in OVERRIDES or value != default[name]
-        },
-    )
-
-
 def set_overrides(values: dict[str, object]) -> None:
     """
     Retient les valeurs données dans la ligne de commande, et les met dans la config.
 
-    La config qui n'est pas encore importée les prend à son import, comme à chaque
+    Une config qui n'est pas encore importée les prend à son import, comme à chaque
     rechargement du viewer. Mais les valeurs qui en sont déduites à l'import, dans les
     autres modules, ne le sont qu'avec une config donnée avant leur import.
     """
     module = sys.modules.get(f"{__package__}.config")
     if module and OVERRIDES:
         # Les valeurs données avant, et qui ne le sont plus, reviennent à celles du fichier
-        default, before = evaluate({}), evaluate(OVERRIDES)
+        default, before = module.compute({}), module.compute(OVERRIDES)
         module.__dict__.update({n: v for n, v in default.items() if before[n] != v})
     OVERRIDES.clear()
     OVERRIDES.update(values)
     if module:
-        apply_overrides(vars(module))
+        default, after = module.compute({}), module.compute(OVERRIDES)
+        module.__dict__.update(
+            {n: v for n, v in after.items() if n in OVERRIDES or v != default[n]},
+        )
+
+
+def type_of(value: object, *, free: bool) -> str:
+    """Retourne le type, écrit pour le stub, d'une valeur de la config."""
+    if isinstance(value, tuple):
+        if free:
+            return f"tuple[{type_of(value[0], free=False) if value else 'str'}, ...]"
+        return f"tuple[{', '.join(type_of(item, free=False) for item in value)}]"
+    return type(value).__name__
+
+
+def stub_text() -> str:
+    """Retourne le texte de `config.pyi`, les types des valeurs de la config."""
+    lines = [
+        "# Types des valeurs de `config.yml`, générés par `uv run poe stub`",
+        "",
+    ]
+    for option in options():
+        free = isinstance(option.spec, Many)
+        lines.append(f"{option.name}: {type_of(option.default, free=free)}")
+    return "\n".join([*lines, STUB_DERIVED])
+
+
+STUB_DERIVED = """
+def compute(overrides: dict[str, object]) -> dict[str, object]: ...
+"""
+
+
+if __name__ == "__main__":
+    STUB.write_text(stub_text(), encoding="utf-8")

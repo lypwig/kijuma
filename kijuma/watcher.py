@@ -1,4 +1,4 @@
-"""Surveille les modifications du module Python et met à jour la vue."""
+"""Surveille les modifications du module Python et de sa config, et met à jour la vue."""
 
 import runpy
 import sys
@@ -35,13 +35,18 @@ def run_module(module: str, protected: set[str]) -> None:
     print(f"-> {time.perf_counter() - start:.2f}s")
 
 
+def is_source(_change: object, path: str) -> bool:
+    """Retourne si le fichier change le modèle : du Python, ou la config YAML."""
+    return path.endswith((".py", ".yml")) and "__pycache__" not in path
+
+
 def watch_module(
     module: str,
     refresh: threading.Event | None = None,
     root: Path = PACKAGE,
 ) -> None:
     """
-    Exécute le module, puis de nouveau dès qu'un fichier Python de `root` change.
+    Exécute le module, puis de nouveau dès qu'un fichier Python ou YAML de `root` change.
 
     Il l'est aussi dès que `refresh` est levé, par exemple quand le navigateur se
     reconnecte : il a alors perdu le modèle.
@@ -49,7 +54,7 @@ def watch_module(
     # Imports lourds ou de développement : faits ici, une seule fois, et pas à l'import
     import build123d  # noqa: F401, PLC0415
     import ocp_viewer  # noqa: F401, PLC0415
-    from watchfiles import PythonFilter, watch  # noqa: PLC0415
+    from watchfiles import watch  # noqa: PLC0415
 
     protected = set(sys.modules)
     run_module(module, protected)
@@ -58,7 +63,7 @@ def watch_module(
     # enregistrement de plusieurs fichiers ne doit pas lancer le modèle à moitié écrit.
     for changes in watch(
         root,
-        watch_filter=PythonFilter(),
+        watch_filter=is_source,
         step=SETTLE_STEP,
         debounce=SETTLE_MAX,
         rust_timeout=REFRESH_STEP,
