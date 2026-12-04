@@ -83,7 +83,7 @@ Les fichiers svg pour sont alors générés dans le dossier de sortie (`./export
 
 ### Config et options CLI
 
-`kijuma config` affiche le contenu de `config.yml` : `kijuma config > kijuma.yml` en donne une copie à modifier.
+`kijuma config` affiche le contenu de `config.yml` : `kijuma config > kijuma.yml` en donne une copie à modifier, à utiliser avec `kijuma --config kijuma.yml show` : ce fichier ne donne que les valeurs à changer (une valeur inconnue ou d'un autre type est refusée), et les options de la ligne de commande l'emportent sur lui.
 
 Chaque valeur de `config.yml` est aussi une option de la commande `kijuma`, générée automatiquement, à placer avant la sous-commande (`kijuma --base-size=100 show`, `kijuma --export-sheets=paper export`) : même nom avec des tirets (`base:` puis `size:` donne `base_size` et `--base-size`), et le commentaire de la ligne sert de texte d'aide (`--help`, groupé par section, dont le commentaire est le titre). Une option remplace la valeur de la config.
 

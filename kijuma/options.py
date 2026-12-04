@@ -134,7 +134,7 @@ def to_tuple(value: object) -> object:
 
 
 @cache
-def read_options(source: str) -> list[Option]:
+def read_options(source: str, filename: str = CONFIG.name) -> list[Option]:
     """
     Retourne les valeurs du texte de la config, dans l'ordre, avec leur aide.
 
@@ -156,14 +156,14 @@ def read_options(source: str) -> list[Option]:
             section, title, subsection = key, comment, ""
             continue
         if indent and not section:
-            msg = f"{CONFIG.name}, ligne {number} : {key} est hors d'une section"
+            msg = f"{filename}, ligne {number} : {key} est hors d'une section"
             raise ValueError(msg)
         name = f"{section}_{key}" if indent else key
         group = f"{title} — {subsection}" if title and subsection else title or subsection
         try:
             value = to_tuple(yaml.safe_load(text))
         except yaml.YAMLError as error:
-            msg = f"{CONFIG.name}, ligne {number} : valeur de {name} invalide ({error})"
+            msg = f"{filename}, ligne {number} : valeur de {name} invalide ({error})"
             raise ValueError(msg) from None
         spec = spec_of(value, free=comment.endswith(FREE))
         found.append(Option(name, value, spec, comment, group if indent else ""))
@@ -328,6 +328,50 @@ def config_parser(
         )
     add_config_arguments(parser)
     return parser
+
+
+def kind_of(value: object) -> str:
+    """Retourne la sorte d'une valeur : booléen, nombre, texte ou liste."""
+    if isinstance(value, bool):
+        return "booléen"
+    if isinstance(value, int | float):
+        return "nombre"
+    return "liste" if isinstance(value, tuple) else type(value).__name__
+
+
+def load_file(path: Path) -> dict[str, object]:
+    """
+    Retourne les valeurs du fichier de config `path`, au même format que `config.yml`.
+
+    Le fichier ne donne que les valeurs à changer. Lève ValueError si l'une n'existe pas,
+    n'est pas du même type que celle de `config.yml`, ou n'a pas la bonne longueur.
+    """
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as error:
+        msg = f"fichier de config illisible : {error.strerror} ({path})"
+        raise ValueError(msg) from None
+    defaults = {option.name: option for option in options()}
+    values: dict[str, object] = {}
+    for option in read_options(text, path.name):
+        if (default := defaults.get(option.name)) is None:
+            msg = f"{path.name} : valeur inconnue {option.name!r}"
+            raise ValueError(msg)
+        if kind_of(option.default) != kind_of(default.default):
+            msg = (
+                f"{path.name} : {option.name} doit être de type "
+                f"{kind_of(default.default)}, pas {kind_of(option.default)}"
+            )
+            raise ValueError(msg)
+        if (
+            isinstance(default.spec, tuple)
+            and isinstance(option.default, tuple)
+            and len(option.default) != len(default.spec)
+        ):
+            msg = f"{path.name} : {option.name} doit avoir {len(default.spec)} valeurs"
+            raise ValueError(msg)
+        values[option.name] = option.default
+    return values
 
 
 def overrides_of(args: argparse.Namespace) -> dict[str, object]:

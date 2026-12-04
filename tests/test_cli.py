@@ -7,6 +7,7 @@ import threading
 from collections.abc import Generator
 from contextlib import closing, contextmanager
 from importlib.metadata import version
+from pathlib import Path
 
 import pytest
 
@@ -242,3 +243,60 @@ def test_config_prints_the_default_config_file(capsys: pytest.CaptureFixture[str
     """`kijuma config` écrit le contenu de `config.yml`, tel quel, pour le rediriger."""
     cli.main(["config"])
     assert capsys.readouterr().out == options.CONFIG.read_text(encoding="utf-8")
+
+
+def test_config_file_gives_values_and_the_options_win(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """`--config` donne les valeurs à changer, que les options de la ligne remplacent."""
+    monkeypatch.setattr(cli, "show", lambda *_, **__: None)
+    file = tmp_path / "kijuma.yml"
+    file.write_text("rivet:\n  diam: 7\n  head: [9, 2]\nbase:\n  size: 150\n")
+    cli.main(["--config", str(file), "--rivet-diam=5", "show"])
+    assert options.OVERRIDES == {"rivet_diam": 5, "rivet_head": (9, 2), "base_size": 150}
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        ("rivet:\n  inconnue: 1\n", "valeur inconnue 'rivet_inconnue'"),
+        ("rivet:\n  diam: grand\n", "rivet_diam doit être de type nombre"),
+        ("rivet:\n  head: [1, 2, 3]\n", "rivet_head doit avoir 2 valeurs"),
+        ("rivet:\n  diam: [1\n", "ligne 2"),
+    ],
+)
+def test_config_file_is_checked(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    text: str,
+    message: str,
+) -> None:
+    """Un fichier de config invalide fait échouer la commande, avec un message."""
+    file = tmp_path / "kijuma.yml"
+    file.write_text(text)
+    with pytest.raises(SystemExit):
+        cli.main(["--config", str(file), "show"])
+    assert message in capsys.readouterr().err
+
+
+def test_missing_config_file_is_refused(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Un fichier de config absent fait échouer la commande."""
+    with pytest.raises(SystemExit):
+        cli.main(["--config", str(tmp_path / "absent.yml"), "show"])
+    assert "illisible" in capsys.readouterr().err
+
+
+def test_config_file_can_be_the_printed_default(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """La sortie de `kijuma config`, enregistrée, est un fichier de config valide."""
+    monkeypatch.setattr(cli, "show", lambda *_, **__: None)
+    file = tmp_path / "kijuma.yml"
+    file.write_text(options.CONFIG.read_text(encoding="utf-8"))
+    cli.main(["--config", str(file), "show"])
+    assert {o.name: o.default for o in options.options()} == options.OVERRIDES

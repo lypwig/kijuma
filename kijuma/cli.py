@@ -10,10 +10,12 @@ import time
 import webbrowser
 from collections.abc import Sequence
 from importlib.metadata import version
+from pathlib import Path
 
 from .options import (
     CONFIG,
     add_config_arguments,
+    load_file,
     overrides_of,
     set_overrides,
 )
@@ -130,6 +132,13 @@ def main(argv: Sequence[str] | None = None) -> None:
         action="version",
         version=f"%(prog)s {version('kijuma')}",
     )
+    parser.add_argument(
+        "--config",
+        type=Path,
+        metavar="FICHIER",
+        help="fichier de config, au format de `kijuma config`, avec les seules valeurs à "
+        "changer (les options ci-dessous l'emportent)",
+    )
     add_config_arguments(parser)  # les options de la config se placent avant la commande
     commands = parser.add_subparsers(dest="command", required=True)
     show_parser = commands.add_parser(
@@ -166,7 +175,10 @@ def main(argv: Sequence[str] | None = None) -> None:
     # Les options de la config se placent avant la commande, et sont retenues avant
     # d'importer le modèle, qui en déduit des constantes à son import
     args = parser.parse_args(argv)
-    given = overrides_of(args)
+    try:
+        given = {**(load_file(args.config) if args.config else {}), **overrides_of(args)}
+    except ValueError as error:
+        parser.error(str(error))
     set_overrides(given)
     if args.command == "export":
         from .export import main as export_main  # noqa: PLC0415
