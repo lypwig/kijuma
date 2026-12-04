@@ -2,15 +2,15 @@
 
 **Kit de jugement majoritaire**
 
-/!\ Travail en cours : non fonctionnel pour le moment.
+/!\ Travail en cours : considéré comme non fonctionnel pour le moment.
 
 Un outil en carton permettant d'effectuer des scrutins au [jugement majoritaire](https://fr.wikipedia.org/wiki/Jugement_majoritaire), pour 3 à 40 participant.es avec 1 à 7 propositions et 5 mentions.
 
 Ce dépôt contient un module Python basé sur [build123d](https://github.com/gumyr/build123d) permetant de dessiner les pièces à découper pour réaliser le kit.
 
-Le projet est paramétrable via un fichier de config (`config.yml` à la racine, qui contient les valeurs par défaut) afin de customiser le kit si nécessaire (taille, nombre de mentions, etc.). Voir commentaires dans ce fichier pour plus de détails.
+Le projet est entièrement paramétrable via un fichier de config afin de customiser le kit si nécessaire (taille, nombre de mentions, etc.).
 
-Un viewer (basé sur [OCP Viewer](https://github.com/bernhard-42/ocp_viewer)) permet de visualiser le modèle 3D afin d'observer les changements avant découpe (voir plus bas).
+Un viewer permet de visualiser le modèle 3D afin d'observer les changements avant découpe.
 
 ## Fabrication
 
@@ -22,23 +22,37 @@ Un viewer (basé sur [OCP Viewer](https://github.com/bernhard-42/ocp_viewer)) pe
 
 Valeurs recommandées. Si nécessaire, changez l'épaisseur des matériaux et la taille des trous du rivet dans le fichier de config.
 
-### Découpe
+### Préparation des éléments
 
 Une machine de découpe laser est nécessaire : raprochez-vous de votre fablab préféré.
 
-Réglages machine suggérés (testés sur Trotec 500) :
+Il faut mettre le verso du carton eu haut (coté "joli" vers le bas) : les pliages seront plus esthétiques dans ce sens.
+
+Réglages machine suggérés (testés sur une Trotec Speedy 500) :
 
 Carton :
 
 - gravure : puissance 40%, vitesse 50%, offset 10mm
-- découpe : puissance 70%, vitesse 5%, offset 0mm
+- découpe : puissance 75%, vitesse 5%, offset 0mm
+- pliage : à définir
 
 Papier :
 
 - gravure : puissance 35%, vitesse 70%, offset 10mm
 - découpe : puissance 100%, vitesse 15%, offset 0mm
+- pliage : à définir
 
-Ces paramètres varient souvent d'une machine à l'autre : faites des tests avant de lancer la découpe.
+Ces paramètres varient d'une machine à l'autre : faites des tests avant de lancer la découpe (une pièce est dédiée pour ça dans les fichiers svg).
+
+La gravure est simplement cosmétique et n'est pas nécessaire pour utiliser le kit.
+
+### Montage
+
+Après avoir effectué la gravure, découpe et traits de pliage à la machine, pliez le carton en suivant les traits de pliage. Vous pouvez l'humidifier avec un pinceau imbibé d'eau pour éviter de le déchirer.
+
+Ensuite, installez à l'aide des rivets :
+- les cadrans dans les présentoirs ;
+- les feuillets dans les livrets.
 
 ## Installation
 
@@ -56,11 +70,25 @@ Vérifiez l'installation avec `kijuma --version`.
 
 ## Usage
 
+### Configuration
+
+Pour obtenir une copie du fichier de config utilisé par défaut :
+
+    kijuma config [fichier]
+
+Le fichier sera écrit dans `./kijuma.yml` (ou *fichier* s'il est renseigné), dont vous pouvez modifier les valeurs. Il est recommandé de visualiser le modèle 3D après avoir changé les valeurs du fichier de config (voir plus bas).
+
+Par la suite, vous pouvez transmettre un fichier de config spécifique au lieu de `./kijuma.yml` via l'option `--config` :
+
+    kijuma --config kijuma.yml [commande]
+
 ### Visualisation
 
-Il est recommandé de visualiser le modèle 3D après avoir changé les valeurs du fichier de config (et pour le développement). Une seule commande lance le viewer et le met à jour dès qu'un fichier du module Python (dont `config.yml`) est sauvegardé :
+Pour lancer le viewer (basé sur [OCP Viewer](https://github.com/bernhard-42/ocp_viewer)) :
 
     kijuma show
+
+La commande intègre un watcher qui met le viewer à jour dès qu'un fichier du module Python ou le fichier de config est sauvegardé.
 
 L'interface web du viewer apparaît sur `http://127.0.0.1:3939/viewer` (si un viewer tourne déjà sur ce port, il est réutilisé).
 
@@ -80,45 +108,6 @@ Pour exporter les fichiers SVG pour la découpe du papier et carton :
     kijuma export [dossier]
 
 Les fichiers svg pour sont alors générés dans le dossier de sortie (`./export` par défaut), ainsi qu'un document PDF de prévisualisation.
-
-### Config
-
-Les valeurs par défaut sont dans `config.yml`, sur 3 niveaux (section, groupe, valeur : `merit_profile:`, `display_stand:`, `size:` s'écrit `c.merit_profile.display_stand.size` dans le code). `kijuma config` affiche ce fichier : `kijuma config > kijuma.yml` en donne une copie à modifier, à utiliser avec `--config` :
-
-    kijuma --config kijuma.yml show
-    kijuma --config kijuma.yml export
-
-Le fichier ne donne que les valeurs à changer. Une valeur inconnue, d'un autre type, ou qui n'est pas au 3e niveau est refusée.
-
-- Une valeur tient sur une seule ligne, avec son commentaire.
-- Les listes s'écrivent entre crochets : `propositions: ["Pizza", "Burger", "Sushis"]` sous `viewer:` puis `ballot:`, de n'importe quelle longueur. Les textes sont entre guillemets, les couleurs en hexa aussi, avec ou sans `#` (`"aaa"`, `"b3b3b3"`).
-- `config.pyi` (types de la config pour les vérificateurs) se régénère avec `uv run poe stub` quand `config.yml` change.
-
-## Développement
-
-### Analyse statique
-
-La commande [poe](https://poethepoet.natn.io) check lance [ruff](https://docs.astral.sh/ruff/), [ty](https://docs.astral.sh/ty/) et [basedpyright](https://docs.basedpyright.com) :
-
-    uv run poe check
-
-### Execution des tests
-
-Les tests [Pytest](https://docs.pytest.org/) permettent de vérifier la non-intersection des pièces, la non superposition du développé, etc :
-
-    uv run pytest
-
-### Tâches Zed
-
-Par commodité, les tâches Zed suivantes sont fournies dans `.zed/tasks.json` :
-
-- `show` (alt-s) : lance le viewer ;
-- `export` (alt-e) : exporte les svg et pdf ;
-- `patch` (alt-a) : copie le contenu du presse-papier dans `git.diff` et applique le patch ;
-- `check` (alt-c) : lance l'analyse statique ;
-- `test` (alt-t) : lance Pytest.
-
-Le fichier `.zed/keymap.json` permet d'affecter des raccourcis clavier pour ces tâches, il doit être appliqué manuellement (Options / Keymap / Open Keymap / Edit in JSON).
 
 ## Paternité
 

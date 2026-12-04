@@ -127,7 +127,11 @@ def write_config(path: Path) -> None:
 
 def main(argv: Sequence[str] | None = None) -> None:
     """Point d'entrée : `show`, `export [dossier]` ou `config [fichier]`."""
-    parser = argparse.ArgumentParser(prog="kijuma", description=__doc__)
+    parser = argparse.ArgumentParser(
+        prog="kijuma",
+        description="Commande permettant la réalisation d'un kit en carton pour"
+        "effectuer des scrutins au jugement majoritaire (https://github.com/lypwig/kijuma).",
+    )
     parser.add_argument(
         "--version",
         action="version",
@@ -158,7 +162,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     )
     export_parser = commands.add_parser(
         "export",
-        help="exporter les patrons en SVG, et en PDF",
+        help="exporter les patrons en SVG et la prévisualisation en PDF",
     )
     export_parser.add_argument(
         "folder",

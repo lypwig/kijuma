@@ -1,5 +1,8 @@
 # Configuration du projet
-# distances en mm, couleurs en hexa ("aaa" ou "b3b3b3")
+# - distances en mm
+# - angles en degrés
+# - couleurs en hexa ("aaa" ou "b3b3b3")
+# - listes entre crochets (["Pizza", "Burger"])
 
 
 # ==============
@@ -170,7 +173,7 @@ merit_profile:
     group_label: "Cadrans"
     labels: ["Excellent", "Bien", "Passable", "Mauvais", "À rejeter"]  # labels
     colors: ["061", "8c4", "fe1", "f80", "d11"]  # couleurs
-    travel: 160  # course des cadrans en °
+    travel: 160  # angle de la course des cadrans
     diameter: 205  # diamètre extérieur
     disc_diameter: 85  # diamètre du disque central
     tab_step: 15  # espace entre les onglets en périphérie du cadran
