@@ -69,6 +69,7 @@ class _MeritProfileDisplayStand:
     size: int
     wrap_length: int
     top_arc_margin: int
+    window_margin: int
 
 class _MeritProfileStrip:
     right_width: int

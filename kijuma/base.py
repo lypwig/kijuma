@@ -659,16 +659,27 @@ def cut_strip_window(
 def cut_back_window(sheet: BuildSheet) -> None:
     """Découpe le côté gauche du panneau arrière, le long de l'arc de la gravure."""
     # La découpe est ouverte sur le côté : elle va du cercle de la gravure au bord du
-    # panneau, entre le bord haut de la découpe en V du panneau avant, et son bord bas, qui
-    # est la découpe oblique du tenon gauche. Les deux bords sont radiaux.
+    # panneau. Son bord haut est horizontal : il laisse `window_margin` de matière sous le
+    # bord de la découpe en V, au côté du panneau. Son bord bas est la découpe oblique du
+    # tenon gauche, radiale.
     reach = 2 * c.merit_profile.display_stand.size
-    top = u.polar_point(reach, 180 - u.travel_margin)
+    level = (
+        u.cut_height(c.merit_profile.display_stand.size / 2)
+        - c.merit_profile.display_stand.window_margin
+    )
     x, y = tab_line_start()
     scale = reach / hypot(x, y)
     with BuildSketch(mode=Mode.PRIVATE) as window:
-        Polygon((0, 0), top, (x * scale, y * scale), align=None)
+        Polygon((0, 0), (0, level), (-reach, level), (x * scale, y * scale), align=None)
         Circle(u.tab_base_radius, mode=Mode.SUBTRACT)
-    u.sketch_on(sheet, Plane((0, 0, back_panel_z(sheet))), window.sketch, Mode.SUBTRACT)
+    z = back_panel_z(sheet)
+    u.sketch_on(sheet, Plane((0, 0, z)), window.sketch, Mode.SUBTRACT)
+
+    # Congés des 2 coins du bord haut : au côté du panneau, et sur le cercle de la gravure
+    half, radius = c.merit_profile.display_stand.size / 2, u.tab_base_radius
+    for x in (-half, -sqrt(radius**2 - level**2)):
+        vertex = sheet.vertices().sort_by_distance((x, level, z))[0]
+        fillet([vertex], c.construction.fillet.large)
 
 
 def top_arc_radius() -> float:

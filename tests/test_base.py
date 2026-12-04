@@ -626,8 +626,9 @@ def test_back_panel_is_cut_on_the_left_along_the_engraving_arc(body: Solid) -> N
     """Le panneau arrière est découpé à gauche, du cercle de la gravure jusqu'au côté."""
     half = c.merit_profile.display_stand.size / 2
     middle = u.base_back - c.materials.cardboard.thickness / 2
-    # Entre les 2 bords radiaux de la découpe : la direction moyenne, au-delà du cercle
-    top = u.polar_point(1, 180 - u.travel_margin)
+    # Entre les 2 bords de la découpe, horizontal en haut et radial en bas : la direction
+    # moyenne, au-delà du cercle
+    top = (-1, 0)
     x, z = tab_line_start()
     bottom = x / hypot(x, z), z / hypot(x, z)
     mean = top[0] + bottom[0], top[1] + bottom[1]
@@ -636,7 +637,13 @@ def test_back_panel_is_cut_on_the_left_along_the_engraving_arc(body: Solid) -> N
     # En deçà du cercle de la gravure, comme au-dessus de la découpe, il y a de la matière
     inner = (u.tab_base_radius - 2) / hypot(*mean)
     assert body.is_inside(Vector(mean[0] * inner, middle, mean[1] * inner))
-    assert body.is_inside(Vector(-half + 5, middle, top[1] * half + 15))
+    assert body.is_inside(Vector(-half + 5, middle, 15))
+    # Le bord haut est horizontal, à `window_margin` sous la découpe en V au côté du
+    # panneau : de la matière juste au-dessus, rien dessous
+    level = u.cut_height(half) - c.merit_profile.display_stand.window_margin
+    edge = -(u.tab_base_radius + half) / 2
+    assert body.is_inside(Vector(edge, middle, level + 1))
+    assert not body.is_inside(Vector(edge, middle, level - 1))
     # Sous le tenon, le panneau arrière est plein
     assert body.is_inside(Vector(-half + 5, middle, -half + 5))
 
@@ -1014,3 +1021,23 @@ def test_tab_crosses_the_foot_only_through_its_notch() -> None:
     # La largeur du tenon tient dans celle de l'encoche
     assert c.merit_profile.wedge.tab_width <= c.merit_profile.foot.notch_width
     assert c.merit_profile.wedge.tab_depth <= c.merit_profile.foot.notch_height
+
+
+def test_back_panel_cut_has_rounded_top_corners(body: Solid) -> None:
+    """Les 2 coins du bord haut de la découpe sont arrondis : au côté, et sur le cercle."""
+    half, r = c.merit_profile.display_stand.size / 2, c.construction.fillet.large
+    level = u.cut_height(half) - c.merit_profile.display_stand.window_margin
+    # Au côté, le coin est convexe : le centre est dans la matière, sous le bord du panneau
+    side = (-half + r, level + r)
+    # Sur le cercle, le coin est rentrant : le centre est dans la découpe, à `rayon + r`
+    reach = sqrt((u.tab_base_radius + r) ** 2 - (level - r) ** 2)
+    circle = (-reach, level - r)
+    for center in (side, circle):
+        arcs = [
+            e
+            for e in body.edges()
+            if e.geom_type == GeomType.CIRCLE
+            and e.radius == pytest.approx(r, abs=TOLERANCE)
+            and hypot(e.arc_center.X - center[0], e.arc_center.Z - center[1]) < TOLERANCE
+        ]
+        assert arcs, f"congé introuvable en {center}"
