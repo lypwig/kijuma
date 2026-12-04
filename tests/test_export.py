@@ -1,6 +1,7 @@
 """Vérifie le rangement des patrons sur la feuille et l'export SVG."""
 
 import re
+from collections.abc import Callable
 from itertools import combinations
 from math import hypot, pi
 from pathlib import Path
@@ -23,6 +24,7 @@ from kijuma.export import (
     PDF_FILE,
     calibration_piece,
     calibration_pieces,
+    check_config,
     check_export_sheets,
     cover_piece,
     export_cardboard,
@@ -31,7 +33,6 @@ from kijuma.export import (
     flat_pieces,
     flat_placement,
     group_ids,
-    main,
     paper_pieces,
     sheet_path,
 )
@@ -314,20 +315,23 @@ def cut_count(pieces: list[Piece]) -> int:
     return sum(len(piece.cuts) for piece in pieces)
 
 
-def test_paper_svg_has_cuts_and_text(tmp_path: Path) -> None:
+def test_paper_svg_has_cuts_and_text(
+    tmp_path: Path,
+    export_to: Callable[..., None],
+) -> None:
     """Le SVG du papier a ses contours et trous à découper, et le texte du libellé."""
     path = tmp_path / "papier.svg"
-    main([str(tmp_path), "--export-sheets", "paper"])
+    export_to(tmp_path, export_sheets=("paper",))
     root = ET.parse(path).getroot()  # noqa: S314
     layers = svg_layers(root)
     assert len(layers["Decoupe"]) == cut_count([*paper_pieces(), *calibration_pieces()])
     assert layers["Gravure"]
 
 
-def test_main_paper_only(tmp_path: Path) -> None:
-    """Avec `--export-sheets paper`, seul le SVG du papier est écrit."""
+def test_main_paper_only(tmp_path: Path, export_to: Callable[..., None]) -> None:
+    """Avec `export_sheets`, seul le SVG du papier est écrit."""
     folder = tmp_path / "sortie"
-    main([str(folder), "--export-sheets", "paper"])
+    export_to(folder, export_sheets=("paper",))
     assert [f.name for f in folder.iterdir()] == [PAPER_FILE]
 
 
@@ -352,29 +356,34 @@ def test_check_export_sheets_rejects_invalid_text(text: str) -> None:
 def test_main_exports_what_the_config_says_by_default(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
+    export_to: Callable[..., None],
 ) -> None:
     """Sans `--export-sheets`, `export_sheets` décide : ici le papier et son PDF."""
     monkeypatch.setattr(c, "export_sheets", ("paper", "pdf"))
-    main([str(tmp_path), "--card-participants", "5"])
+    export_to(tmp_path, card_participants=(5,))
     assert sorted(f.name for f in tmp_path.iterdir()) == sorted([PAPER_FILE, PDF_FILE])
 
 
 def test_main_export_sheets_option_overrides_the_config(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
+    export_to: Callable[..., None],
 ) -> None:
     """`--export-sheets` remplace la config."""
     monkeypatch.setattr(c, "export_sheets", ("paper", "pdf"))
-    main([str(tmp_path / "un"), "--export-sheets", "paper", "--card-participants", "5"])
+    export_to(tmp_path / "un", export_sheets=("paper",), card_participants=(5,))
     assert [f.name for f in (tmp_path / "un").iterdir()] == [PAPER_FILE]
 
 
 @pytest.mark.parametrize("value", ["pdf", "carton"])
-def test_main_export_sheets_option_rejects_invalid_text(tmp_path: Path, value: str) -> None:
-    """Une liste invalide est refusée avec un message, sans rien écrire."""
-    with pytest.raises(SystemExit):
-        main([str(tmp_path), "--export-sheets", value])
-    assert not list(tmp_path.iterdir())
+def test_check_config_rejects_invalid_export_sheets(
+    monkeypatch: pytest.MonkeyPatch,
+    value: str,
+) -> None:
+    """Des feuilles invalides, ou sans carton ni papier, sont refusées avec un message."""
+    monkeypatch.setattr(c, "export_sheets", (value,))
+    with pytest.raises(ValueError, match=r"feuille|carton"):
+        check_config()
 
 
 def test_paper_has_a_label_per_proposal() -> None:
@@ -392,9 +401,16 @@ def test_paper_has_a_label_per_proposal() -> None:
     assert default != pytest.approx(lengths[0])
 
 
-def test_main_proposals_option_overrides_the_default_label(tmp_path: Path) -> None:
-    """Avec `--proposals`, le SVG a un contour de découpe de plus par proposition."""
-    main([str(tmp_path), "--export-sheets", "paper", "--proposal-text-content", "A-B-C"])
+def test_export_proposals_override_the_default_label(
+    tmp_path: Path,
+    export_to: Callable[..., None],
+) -> None:
+    """Avec `proposal_text_content`, le SVG a un contour de plus par proposition."""
+    export_to(
+        tmp_path,
+        export_sheets=("paper",),
+        proposal_text_content=("A", "B", "C"),
+    )
     root = ET.parse(tmp_path / PAPER_FILE).getroot()  # noqa: S314
     layers = svg_layers(root)
     assert len(layers["Decoupe"]) == cut_count(
@@ -424,20 +440,17 @@ def test_paper_has_a_card_per_participant_count() -> None:
     assert before == card.PARTICIPANTS_AMOUNT
 
 
-def test_main_cards_option_adds_cards(tmp_path: Path) -> None:
-    """Avec `--cards`, le SVG a un contour de découpe par jauge demandée."""
-    main([str(tmp_path), "--export-sheets", "paper", "--card-participants", "5-8-9"])
+def test_export_cards_add_cards(
+    tmp_path: Path,
+    export_to: Callable[..., None],
+) -> None:
+    """Avec `card_participants`, le SVG a un contour de découpe par jauge demandée."""
+    export_to(tmp_path, export_sheets=("paper",), card_participants=(5, 8, 9))
     root = ET.parse(tmp_path / PAPER_FILE).getroot()  # noqa: S314
     layers = svg_layers(root)
     assert len(layers["Decoupe"]) == cut_count(
         [*paper_pieces(cards=[5, 8, 9]), *calibration_pieces()],
     )
-
-
-def test_main_cards_option_rejects_a_bad_number(tmp_path: Path) -> None:
-    """Un nombre invalide fait échouer la commande avec une erreur d'usage."""
-    with pytest.raises(SystemExit):
-        main([str(tmp_path), "--export-sheets", "paper", "--card-participants", "9-x"])
 
 
 def test_sheet_files_are_numbered_only_when_there_are_several() -> None:
@@ -451,57 +464,30 @@ def test_sheet_files_are_numbered_only_when_there_are_several() -> None:
 def test_main_writes_one_file_per_sheet(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
+    export_to: Callable[..., None],
 ) -> None:
     """Quand les pièces ne tiennent pas sur une feuille, chaque feuille a son SVG."""
     monkeypatch.setattr(c, "export_paper_sheet_size", SMALL_SHEET)
-    main([str(tmp_path), "--export-sheets", "paper", "--card-participants", "5-8"])
+    export_to(tmp_path, export_sheets=("paper",), card_participants=(5, 8))
     names = sorted(f.name for f in tmp_path.iterdir())
     assert len(names) > 1
     assert names == [f"papier-{i}.svg" for i in range(1, len(names) + 1)]
 
 
-def test_main_paper_size_option_overrides_the_sheet(tmp_path: Path) -> None:
-    """Avec `--paper-size`, la feuille de papier a cette taille, pas celle de la config."""
-    main(
-        [
-            str(tmp_path),
-            "--export-sheets",
-            "paper",
-            "--export-paper-sheet-size",
-            "250x160",
-            "--card-participants",
-            "5-8",
-        ],
-    )
+def test_export_paper_size_overrides_the_sheet(
+    tmp_path: Path,
+    export_to: Callable[..., None],
+) -> None:
+    """Avec `export_paper_sheet_size`, la feuille de papier a cette taille."""
+    config = {"export_sheets": ("paper",), "card_participants": (5, 8)}
+    export_to(tmp_path, export_paper_sheet_size=(250, 160), **config)
     small = len(list(tmp_path.iterdir()))
-    main(
-        [
-            str(tmp_path / "grande"),
-            "--export-sheets",
-            "paper",
-            "--card-participants",
-            "5-8",
-        ],
-    )
+    export_to(tmp_path / "grande", **config)
     assert small > len(list((tmp_path / "grande").iterdir()))
 
     # Chaque document SVG a la taille demandée
     first = ET.parse(min(tmp_path.glob("papier-*.svg"))).getroot()  # noqa: S314
     assert (first.get("width"), first.get("height")) == ("250mm", "160mm")
-
-
-def test_main_size_option_rejects_a_bad_size(tmp_path: Path) -> None:
-    """Une taille invalide fait échouer la commande avec une erreur d'usage."""
-    with pytest.raises(SystemExit):
-        main(
-            [
-                str(tmp_path),
-                "--export-sheets",
-                "paper",
-                "--export-paper-sheet-size",
-                "grande",
-            ],
-        )
 
 
 def test_cover_is_one_strip_with_two_folds() -> None:
@@ -630,9 +616,12 @@ def test_zero_booklets_exports_none() -> None:
     )
 
 
-def test_main_booklets_option_sets_the_number_of_copies(tmp_path: Path) -> None:
-    """Avec `--booklets`, le papier a les pages d'autant d'exemplaires."""
-    main([str(tmp_path), "--export-sheets", "paper", "--export-booklets-amount", "2"])
+def test_export_booklets_set_the_number_of_copies(
+    tmp_path: Path,
+    export_to: Callable[..., None],
+) -> None:
+    """Avec `export_booklets_amount`, le papier a les pages d'autant d'exemplaires."""
+    export_to(tmp_path, export_sheets=("paper",), export_booklets_amount=2)
     root = ET.parse(tmp_path / PAPER_FILE).getroot()  # noqa: S314
     layers = svg_layers(root)
     assert len(layers["Decoupe"]) == cut_count(
@@ -640,10 +629,15 @@ def test_main_booklets_option_sets_the_number_of_copies(tmp_path: Path) -> None:
     )
 
 
-def test_main_booklets_option_rejects_a_negative_number(tmp_path: Path) -> None:
+@pytest.mark.parametrize("name", ["export_booklets_amount", "export_test_pieces_amount"])
+def test_check_config_rejects_a_negative_number_of_copies(
+    monkeypatch: pytest.MonkeyPatch,
+    name: str,
+) -> None:
     """Un nombre d'exemplaires négatif est refusé."""
-    with pytest.raises(SystemExit):
-        main([str(tmp_path), "--export-booklets-amount", "-1"])
+    monkeypatch.setattr(c, name, -1)
+    with pytest.raises(ValueError, match="négatif"):
+        check_config()
 
 
 def test_foot_text_is_engraved_on_the_foot_pattern() -> None:
@@ -715,18 +709,16 @@ def test_flat_and_paper_pieces_have_no_test_piece() -> None:
         assert not labelled(pieces, c.test_piece_label)
 
 
-def test_main_test_pieces_option_sets_the_number_of_copies(tmp_path: Path) -> None:
-    """Avec `--test-pieces`, chaque SVG a autant de platines de test."""
-    main(
-        [
-            str(tmp_path),
-            "--export-test-pieces-amount",
-            "2",
-            "--export-booklets-amount",
-            "0",
-            "--export-cardboard-sheet-size",
-            "1000x700",
-        ],
+def test_export_test_pieces_set_the_number_of_copies(
+    tmp_path: Path,
+    export_to: Callable[..., None],
+) -> None:
+    """Avec `export_test_pieces_amount`, chaque SVG a autant de platines de test."""
+    export_to(
+        tmp_path,
+        export_test_pieces_amount=2,
+        export_booklets_amount=0,
+        export_cardboard_sheet_size=(1000, 700),
     )
     for name, pieces in (
         (CARDBOARD_FILE, [*flat_pieces(0), *calibration_pieces(2)]),

@@ -27,7 +27,6 @@ from .card import (
 from .dial import dial_angle, dial_sheet, engraving_marks
 from .label import label_engraving, label_outline, proposal_texts
 from .nest import Piece, Placement, Sheet, end_line, nest, used_length
-from .options import config_parser, overrides_of, set_overrides
 from .pdf import write_pdf
 from .text import text_strokes
 
@@ -602,39 +601,30 @@ def export_paper(  # noqa: PLR0913, PLR0917
     return write_sheets(sheets, path, size)
 
 
-def main(
-    argv: list[str] | None = None,
-    prog: str | None = None,
-    *,
-    overrides: dict[str, object] | None = None,
-) -> None:
+def check_config() -> set[str]:
     """
-    Écrit les SVG du carton et du papier, dans le dossier donné en paramètre.
+    Retourne ce qui est exporté d'`export_sheets`, après avoir vérifié la config.
 
-    Les options sont les valeurs de la config, qu'elles remplacent (`--help` les liste).
-    `overrides` sont celles déjà données avant la commande.
+    Lève ValueError si `export_sheets` est invalide, ou si un nombre d'exemplaires est
+    négatif.
     """
-    parser = config_parser(prog, main.__doc__, folder=True)
-    args = parser.parse_args(argv)
-    set_overrides({**(overrides or {}), **overrides_of(args)})
-    try:
-        exported = check_export_sheets(c.export_sheets)
-    except ValueError as error:
-        parser.error(f"--export-sheets : {error}")
+    exported = check_export_sheets(c.export_sheets)
     for name in ("export_booklets_amount", "export_test_pieces_amount"):
         if getattr(c, name) < 0:
-            parser.error(f"--{name.replace('_', '-')} : ne peut pas être négatif")
+            msg = f"{name} ne peut pas être négatif"
+            raise ValueError(msg)
+    return exported
 
+
+def export(folder: Path) -> None:
+    """Écrit dans `folder` ce que dit `export_sheets` : SVG du carton et du papier, PDF."""
+    exported = check_config()
     setup_logging()
-    args.folder.mkdir(parents=True, exist_ok=True)
+    folder.mkdir(parents=True, exist_ok=True)
     sheets: list[Sheet] = []
     if "cardboard" in exported:
-        sheets += export_cardboard(args.folder / CARDBOARD_FILE)
+        sheets += export_cardboard(folder / CARDBOARD_FILE)
     if "paper" in exported:
-        sheets += export_paper(args.folder / PAPER_FILE)
+        sheets += export_paper(folder / PAPER_FILE)
     if "pdf" in exported:
-        write_pdf(sheets, args.folder / PDF_FILE)
-
-
-if __name__ == "__main__":
-    main()
+        write_pdf(sheets, folder / PDF_FILE)

@@ -10,7 +10,7 @@ from . import options
 
 def compute(overrides: dict[str, object]) -> dict[str, object]:
     """Retourne les valeurs de la config, `overrides` remplaçant celles du fichier."""
-    return {option.name: option.default for option in options.options()} | overrides
+    return {option.name: option.value for option in options.options()} | overrides
 
 
 globals().update(compute(options.OVERRIDES))

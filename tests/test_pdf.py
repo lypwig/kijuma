@@ -1,13 +1,14 @@
 """Vérifie le PDF des feuilles exportées."""
 
 import re
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 from build123d import Edge, Face, Location, Wire
 
 from kijuma import config as c
-from kijuma.export import PDF_FILE, main
+from kijuma.export import PDF_FILE
 from kijuma.nest import Piece, Placement, Sheet
 from kijuma.pdf import (
     POINTS_PER_MM,
@@ -139,19 +140,15 @@ def test_pdf_label_has_the_configured_size(monkeypatch: pytest.MonkeyPatch) -> N
     assert f"/F1 {number(20 / POINTS_PER_MM)} Tf" in other
 
 
-def test_write_pdf_and_main_option(tmp_path: Path) -> None:
+def test_write_pdf_and_main_option(
+    tmp_path: Path,
+    export_to: Callable[..., None],
+) -> None:
     """`write_pdf` écrit le fichier, que l'export ajoute avec `pdf` dans la liste."""
     write_pdf([square_sheet("a")], tmp_path / "x.pdf")
     assert (tmp_path / "x.pdf").read_bytes().startswith(b"%PDF-")
-    main(
-        [
-            str(tmp_path / "avec"),
-            "--export-sheets",
-            "paper-pdf",
-            "--card-participants",
-            "5",
-        ],
-    )
+    config = {"card_participants": (5,)}
+    export_to(tmp_path / "avec", export_sheets=("paper", "pdf"), **config)
     assert (tmp_path / "avec" / PDF_FILE).read_bytes().startswith(b"%PDF-")
-    main([str(tmp_path / "sans"), "--export-sheets", "paper", "--card-participants", "5"])
+    export_to(tmp_path / "sans", export_sheets=("paper",), **config)
     assert not (tmp_path / "sans" / PDF_FILE).exists()

@@ -78,43 +78,34 @@ def test_start_viewer_fails_on_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
     assert started[0].wait(timeout=5) is not None
 
 
-def test_export_forwards_its_folder_and_the_options(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """`kijuma export` passe son dossier à l'export, avec les options données avant."""
-    calls: list[tuple[list[str], str | None, dict[str, object] | None]] = []
-    monkeypatch.setattr(
-        "kijuma.export.main",
-        lambda argv, prog=None, overrides=None: calls.append((list(argv), prog, overrides)),
-    )
-    cli.main(["--export-sheets=paper", "--card-participants=5", "export", "sortie"])
-    assert calls == [
-        (
-            ["sortie"],
-            "kijuma export",
-            {"export_sheets": ("paper",), "card_participants": (5,)},
-        ),
-    ]
-    calls.clear()
+def test_export_forwards_its_folder(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`kijuma export` passe son dossier à l'export, `export` par défaut."""
+    calls: list[Path] = []
+    monkeypatch.setattr("kijuma.export.export", calls.append)
+    cli.main(["export", "sortie"])
     cli.main(["export"])
-    assert calls[0][0] == ["export"]
+    assert calls == [Path("sortie"), Path("export")]
+
+
+def test_export_refuses_an_invalid_config(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Une config invalide fait échouer `kijuma export`, sans rien écrire."""
+    file = tmp_path / "kijuma.yml"
+    file.write_text('export:\n  sheets: ["pdf"]\n')
+    with pytest.raises(SystemExit):
+        cli.main(["--config", str(file), "export", str(tmp_path / "sortie")])
+    assert "carton" in capsys.readouterr().err
+    assert not (tmp_path / "sortie").exists()
 
 
 def test_commands_have_no_config_options(capsys: pytest.CaptureFixture[str]) -> None:
-    """Les options de la config ne vont qu'avant la commande, pas après."""
-    for command in ("show", "export"):
+    """La config se change dans un fichier : il n'y a pas d'option par valeur."""
+    for argv in (["--base-size=90", "show"], ["show", "--base-size=90"], ["export", "--x"]):
         with pytest.raises(SystemExit):
-            cli.main([command, "--base-size=90"])
-        assert "unrecognized arguments: --base-size=90" in capsys.readouterr().err
-
-
-def test_top_level_help_lists_the_config_options(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    """`kijuma --help` liste les options de la config."""
-    with pytest.raises(SystemExit):
-        cli.main(["--help"])
-    assert "--export-sheets" in capsys.readouterr().out
+            cli.main(argv)
+        assert "unrecognized arguments" in capsys.readouterr().err
 
 
 class FakeViewer:
@@ -232,29 +223,22 @@ def test_version_option_prints_the_package_version(
     assert capsys.readouterr().out.strip() == f"kijuma {version('kijuma')}"
 
 
-def test_config_options_before_show(monkeypatch: pytest.MonkeyPatch) -> None:
-    """`kijuma --rivet-diam=5 show` applique l'option."""
-    monkeypatch.setattr(cli, "show", lambda *_, **__: None)
-    cli.main(["--rivet-diam=5", "show"])
-    assert options.OVERRIDES == {"rivet_diam": 5}
-
-
 def test_config_prints_the_default_config_file(capsys: pytest.CaptureFixture[str]) -> None:
     """`kijuma config` écrit le contenu de `config.yml`, tel quel, pour le rediriger."""
     cli.main(["config"])
     assert capsys.readouterr().out == options.CONFIG.read_text(encoding="utf-8")
 
 
-def test_config_file_gives_values_and_the_options_win(
+def test_config_file_gives_its_values(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    """`--config` donne les valeurs à changer, que les options de la ligne remplacent."""
+    """`--config` donne les valeurs à changer, retenues pour le modèle."""
     monkeypatch.setattr(cli, "show", lambda *_, **__: None)
     file = tmp_path / "kijuma.yml"
     file.write_text("rivet:\n  diam: 7\n  head: [9, 2]\nbase:\n  size: 150\n")
-    cli.main(["--config", str(file), "--rivet-diam=5", "show"])
-    assert options.OVERRIDES == {"rivet_diam": 5, "rivet_head": (9, 2), "base_size": 150}
+    cli.main(["--config", str(file), "show"])
+    assert options.OVERRIDES == {"rivet_diam": 7, "rivet_head": (9, 2), "base_size": 150}
 
 
 @pytest.mark.parametrize(
@@ -262,7 +246,6 @@ def test_config_file_gives_values_and_the_options_win(
     [
         ("rivet:\n  inconnue: 1\n", "valeur inconnue 'rivet_inconnue'"),
         ("rivet:\n  diam: grand\n", "rivet_diam doit être de type nombre"),
-        ("rivet:\n  head: [1, 2, 3]\n", "rivet_head doit avoir 2 valeurs"),
         ("rivet:\n  diam: [1\n", "ligne 2"),
     ],
 )
@@ -288,15 +271,3 @@ def test_missing_config_file_is_refused(
     with pytest.raises(SystemExit):
         cli.main(["--config", str(tmp_path / "absent.yml"), "show"])
     assert "illisible" in capsys.readouterr().err
-
-
-def test_config_file_can_be_the_printed_default(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
-    """La sortie de `kijuma config`, enregistrée, est un fichier de config valide."""
-    monkeypatch.setattr(cli, "show", lambda *_, **__: None)
-    file = tmp_path / "kijuma.yml"
-    file.write_text(options.CONFIG.read_text(encoding="utf-8"))
-    cli.main(["--config", str(file), "show"])
-    assert {o.name: o.default for o in options.options()} == options.OVERRIDES

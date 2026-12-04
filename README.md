@@ -81,19 +81,19 @@ Pour exporter les fichiers SVG pour la découpe du papier et carton :
 
 Les fichiers svg pour sont alors générés dans le dossier de sortie (`./export` par défaut), ainsi qu'un document PDF de prévisualisation.
 
-### Config et options CLI
+### Config
 
-`kijuma config` affiche le contenu de `config.yml` : `kijuma config > kijuma.yml` en donne une copie à modifier, à utiliser avec `kijuma --config kijuma.yml show` : ce fichier ne donne que les valeurs à changer (une valeur inconnue ou d'un autre type est refusée), et les options de la ligne de commande l'emportent sur lui.
+Les valeurs par défaut sont dans `config.yml`, sur 2 niveaux : `base:` puis `size:` donne la valeur `base_size`. `kijuma config` affiche ce fichier : `kijuma config > kijuma.yml` en donne une copie à modifier, à utiliser avec `--config` :
 
-Chaque valeur de `config.yml` est aussi une option de la commande `kijuma`, générée automatiquement, à placer avant la sous-commande (`kijuma --base-size=100 show`, `kijuma --export-sheets=paper export`) : même nom avec des tirets (`base:` puis `size:` donne `base_size` et `--base-size`), et le commentaire de la ligne sert de texte d'aide (`--help`, groupé par section, dont le commentaire est le titre). Une option remplace la valeur de la config.
+    kijuma --config kijuma.yml show
+    kijuma --config kijuma.yml export
 
-- Les tuples s'écrivent avec des tirets, ou des `x` pour les nombres : `--animated-votes=5-5-5-5-5`, `--export-paper-sheet-size=700x500`.
-- Un tiret dans un texte s'écrit `\-` : `--proposal-text-content=Pizza-Burger-Sushis`.
-- Les listes de `config.yml` s'écrivent entre crochets : `text_content: ["Pizza", "Burger", "Sushis"]  # propositions (liste)` sous `proposal:`. Un commentaire qui finit par `(liste)` déclare une longueur libre, sinon la longueur est fixe. Les textes y sont entre guillemets, les couleurs hexa aussi (`"aaa"`).
-- Une ligne de `config.yml` tient sur une seule ligne, avec son commentaire. `config.pyi` (types de la config pour les vérificateurs) se régénère avec `uv run poe stub` quand le fichier change.
-- Les couleurs s'écrivent en hexa, avec ou sans `#` : `--cardboard-color=aaa`, `--dials-colors=00661a-80cc4d-ffe61a-ff8c00-d91a1a` (autant que de `--dials-labels`).
-- Une valeur qui n'est pas un tuple simple s'écrit comme en Python, entre parenthèses.
-- Les booléens s'activent avec `--nom` et se désactivent avec `--no-nom`.
+Le fichier ne donne que les valeurs à changer. Une valeur inconnue, d'un autre type ou d'une liste de la mauvaise longueur est refusée.
+
+- Une valeur tient sur une seule ligne, avec son commentaire.
+- Les listes s'écrivent entre crochets : `text_content: ["Pizza", "Burger", "Sushis"]  # propositions (liste)` sous `proposal:`. Un commentaire qui finit par `(liste)` déclare une longueur libre, sinon la longueur est fixe.
+- Les textes sont entre guillemets, les couleurs en hexa aussi, avec ou sans `#` (`"aaa"`, `"b3b3b3"`).
+- `config.pyi` (types de la config pour les vérificateurs) se régénère avec `uv run poe stub` quand `config.yml` change.
 
 ## Développement
 

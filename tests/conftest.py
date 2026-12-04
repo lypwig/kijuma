@@ -1,11 +1,13 @@
 """Réglages communs aux tests."""
 
-from collections.abc import Generator
+from collections.abc import Callable, Generator
+from pathlib import Path
 
 import pytest
 
 from kijuma import config as c
 from kijuma import options
+from kijuma.export import export
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -24,3 +26,14 @@ def restore_config() -> Generator[None]:
     yield
     options.OVERRIDES.clear()
     c.__dict__.update(saved)
+
+
+@pytest.fixture
+def export_to() -> Callable[..., None]:
+    """Retourne la fonction qui exporte dans un dossier, avec ces valeurs de la config."""
+
+    def run(folder: Path, **values: object) -> None:
+        options.set_overrides(values)
+        export(folder)
+
+    return run

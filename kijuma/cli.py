@@ -12,13 +12,7 @@ from collections.abc import Sequence
 from importlib.metadata import version
 from pathlib import Path
 
-from .options import (
-    CONFIG,
-    add_config_arguments,
-    load_file,
-    overrides_of,
-    set_overrides,
-)
+from .options import CONFIG, load_file, set_overrides
 
 VIEWER_HOST = "127.0.0.1"
 VIEWER_PORT = 3939  # port par défaut d'OCP Viewer
@@ -137,9 +131,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         type=Path,
         metavar="FICHIER",
         help="fichier de config, au format de `kijuma config`, avec les seules valeurs à "
-        "changer (les options ci-dessous l'emportent)",
+        "changer",
     )
-    add_config_arguments(parser)  # les options de la config se placent avant la commande
     commands = parser.add_subparsers(dest="command", required=True)
     show_parser = commands.add_parser(
         "show",
@@ -172,18 +165,22 @@ def main(argv: Sequence[str] | None = None) -> None:
         "(`kijuma config > kijuma.yml`)",
     )
 
-    # Les options de la config se placent avant la commande, et sont retenues avant
-    # d'importer le modèle, qui en déduit des constantes à son import
+    # Le fichier de config est retenu avant d'importer le modèle, qui en déduit des
+    # constantes à son import
     args = parser.parse_args(argv)
     try:
-        given = {**(load_file(args.config) if args.config else {}), **overrides_of(args)}
+        given = load_file(args.config) if args.config else {}
     except ValueError as error:
         parser.error(str(error))
     set_overrides(given)
     if args.command == "export":
-        from .export import main as export_main  # noqa: PLC0415
+        from .export import check_config, export  # noqa: PLC0415
 
-        export_main([args.folder], prog="kijuma export", overrides=given)
+        try:
+            check_config()
+        except ValueError as error:
+            parser.error(f"config : {error}")
+        export(Path(args.folder))
         return
     if args.command == "config":
         sys.stdout.write(CONFIG.read_text(encoding="utf-8"))
