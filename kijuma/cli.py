@@ -1,24 +1,20 @@
 """Ligne de commande `kijuma` : afficher le modèle (`show`) et exporter les patrons."""
 
 import argparse
-import os
 import socket
-import subprocess
-import sys
 import threading
-import time
 import webbrowser
 from collections.abc import Sequence
 from importlib.metadata import version
 from pathlib import Path
+from typing import Any
 
 from .options import CONFIG, use_config_file
 
 VIEWER_HOST = "127.0.0.1"
 VIEWER_PORT = 3939  # port par défaut d'OCP Viewer
-VIEWER_TIMEOUT = 20  # temps laissé au viewer pour démarrer, en secondes
 BROWSER_TIMEOUT = 30  # temps laissé au navigateur pour se connecter, en secondes
-BROWSER_REGISTERED = "Browser as viewer client registered"  # ce que dit le viewer
+BROWSER_POLL = 0.2  # délai entre deux vérifications du navigateur connecté, en secondes
 CONFIG_FILE = "kijuma.yml"  # fichier écrit par `kijuma config`, par défaut
 MODULE = "kijuma.main"  # module qui construit le modèle et l'envoie au viewer
 
@@ -33,54 +29,50 @@ def port_open(port: int, host: str = VIEWER_HOST) -> bool:
 
 
 class Viewer:
-    """Un OCP Viewer lancé par `kijuma`, dont on sait quand un navigateur s'y connecte."""
+    """Un OCP Viewer lancé dans un thread, dont on sait quand un navigateur s'y connecte."""
 
-    def __init__(self, process: subprocess.Popen[str]) -> None:
-        """Suit le `process` du viewer, dont la sortie est reprise en tâche de fond."""
-        self.process = process
+    def __init__(self, state: Any, server: Any) -> None:  # noqa: ANN401
+        """Démarre `server`, dont `state` retient le navigateur connecté."""
+        self.state = state
+        self.server = server
         self.browser = threading.Event()  # levé à chaque connexion d'un navigateur
-        threading.Thread(target=self.relay, daemon=True).start()
+        self.stopped = threading.Event()
+        threading.Thread(
+            target=server.serve_forever,
+            name="ocp-viewer",
+            daemon=True,
+        ).start()
+        threading.Thread(target=self.watch_browser, daemon=True).start()
 
-    def relay(self) -> None:
-        """Affiche la sortie du viewer, et note les connexions du navigateur."""
-        for line in self.process.stdout or ():
-            print(line, end="")
-            if BROWSER_REGISTERED in line:
+    def watch_browser(self) -> None:
+        """Lève `browser` à chaque nouvelle connexion d'un navigateur."""
+        known = None
+        while not self.stopped.wait(BROWSER_POLL):
+            current = self.state.browser
+            if current is not None and current is not known:
                 self.browser.set()
+            known = current
 
     def terminate(self) -> None:
         """Arrête le viewer."""
-        self.process.terminate()
+        self.stopped.set()
+        self.server.shutdown()
+        if self.state.browser is not None:
+            self.state.browser.close()
 
 
 def start_viewer(port: int = VIEWER_PORT) -> Viewer | None:
     """
-    Lance OCP Viewer et attend qu'il écoute, ou retourne `None` s'il tourne déjà.
+    Lance OCP Viewer dans ce processus, ou retourne `None` si un viewer écoute déjà.
 
-    Lève TimeoutError si le viewer ne répond pas à temps, et RuntimeError s'il s'arrête.
+    Lève OSError si le port ne peut pas être pris.
     """
     if port_open(port):
         return None
-    command = [sys.executable, "-m", "ocp_viewer", "--port", str(port)]
-    process = subprocess.Popen(  # noqa: S603
-        command,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-        env={**os.environ, "PYTHONUNBUFFERED": "1"},  # pour voir la sortie au fil de l'eau
-    )
-    viewer = Viewer(process)
-    deadline = time.monotonic() + VIEWER_TIMEOUT
-    while not port_open(port):
-        if process.poll() is not None:
-            msg = f"le viewer s'est arrêté (code {process.returncode})"
-            raise RuntimeError(msg)
-        if time.monotonic() > deadline:
-            viewer.terminate()
-            msg = f"le viewer n'écoute pas sur le port {port}"
-            raise TimeoutError(msg)
-        time.sleep(0.2)
-    return viewer
+    from ocp_viewer.server import create_server  # noqa: PLC0415
+
+    state, server = create_server({"host": VIEWER_HOST, "port": port})
+    return Viewer(state, server)
 
 
 def show(port: int = VIEWER_PORT, *, open_browser: bool = False) -> None:
@@ -127,11 +119,7 @@ def write_config(path: Path) -> None:
 
 def main(argv: Sequence[str] | None = None) -> None:
     """Point d'entrée : `show`, `export [dossier]` ou `config [fichier]`."""
-    parser = argparse.ArgumentParser(
-        prog="kijuma",
-        description="Commande permettant la réalisation d'un kit en carton pour"
-        "effectuer des scrutins au jugement majoritaire (https://github.com/lypwig/kijuma).",
-    )
+    parser = argparse.ArgumentParser(prog="kijuma", description=__doc__)
     parser.add_argument(
         "--version",
         action="version",
@@ -162,7 +150,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     )
     export_parser = commands.add_parser(
         "export",
-        help="exporter les patrons en SVG et la prévisualisation en PDF",
+        help="exporter les patrons en SVG, et en PDF",
     )
     export_parser.add_argument(
         "folder",

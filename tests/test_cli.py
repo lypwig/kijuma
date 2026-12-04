@@ -1,8 +1,6 @@
 """Vérifie la ligne de commande `kijuma`."""
 
 import socket
-import subprocess
-import sys
 import threading
 from collections.abc import Generator
 from contextlib import closing, contextmanager
@@ -10,6 +8,7 @@ from importlib.metadata import version
 from pathlib import Path
 
 import pytest
+from websockets.sync.client import connect
 
 from kijuma import cli, options
 
@@ -43,39 +42,25 @@ def test_start_viewer_reuses_a_running_viewer(monkeypatch: pytest.MonkeyPatch) -
     def fail(*_: object, **__: object) -> None:
         pytest.fail("un viewer a été lancé")
 
-    monkeypatch.setattr(subprocess, "Popen", fail)
+    monkeypatch.setattr("ocp_viewer.server.create_server", fail)
     with listening() as port:
         assert cli.start_viewer(port) is None
 
 
-def test_start_viewer_fails_when_the_viewer_stops(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Un viewer qui s'arrête au démarrage est signalé."""
-    monkeypatch.setattr(cli, "VIEWER_TIMEOUT", 5)
-    real_popen = subprocess.Popen
-    monkeypatch.setattr(
-        subprocess,
-        "Popen",
-        lambda *_, **__: real_popen(["python", "-c", "raise SystemExit(3)"]),
-    )
-    with pytest.raises(RuntimeError, match="arrêté"):
-        cli.start_viewer(free_port())
-
-
-def test_start_viewer_fails_on_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Un viewer qui n'écoute jamais est arrêté, avec une erreur."""
-    monkeypatch.setattr(cli, "VIEWER_TIMEOUT", 0.5)
-    real_popen = subprocess.Popen
-    started: list[subprocess.Popen[bytes]] = []
-
-    def sleeping(*_: object, **__: object) -> subprocess.Popen[bytes]:
-        process = real_popen(["python", "-c", "import time; time.sleep(30)"])
-        started.append(process)
-        return process
-
-    monkeypatch.setattr(subprocess, "Popen", sleeping)
-    with pytest.raises(TimeoutError):
-        cli.start_viewer(free_port())
-    assert started[0].wait(timeout=5) is not None
+def test_start_viewer_serves_in_this_process_and_notes_the_browser() -> None:
+    """Le viewer écoute dans un thread, signale un navigateur connecté, puis s'arrête."""
+    port = free_port()
+    viewer = cli.start_viewer(port)
+    assert viewer is not None
+    try:
+        assert cli.port_open(port)
+        assert not viewer.browser.is_set()
+        with connect(f"ws://{cli.VIEWER_HOST}:{port}/") as socket_to_viewer:
+            socket_to_viewer.send("L ")  # ce que dit la page en s'enregistrant
+            assert viewer.browser.wait(timeout=10)
+    finally:
+        viewer.terminate()
+    assert not cli.port_open(port)
 
 
 def test_export_forwards_its_folder(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -193,21 +178,6 @@ def test_show_stops_the_viewer_on_ctrl_c(monkeypatch: pytest.MonkeyPatch) -> Non
     monkeypatch.setattr("kijuma.watcher.watch_module", interrupt)
     cli.main(["show"])
     assert events == ["terminate"]
-
-
-def test_viewer_relays_its_output_and_notes_the_browser(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    """La sortie du viewer est reprise, et la connexion d'un navigateur est signalée."""
-    script = f"print('bonjour'); print({cli.BROWSER_REGISTERED!r})"
-    process = subprocess.Popen(  # noqa: S603
-        [sys.executable, "-c", script],
-        stdout=subprocess.PIPE,
-        text=True,
-    )
-    viewer = cli.Viewer(process)
-    assert viewer.browser.wait(timeout=10)
-    assert "bonjour" in capsys.readouterr().out
 
 
 def test_show_rejects_unknown_arguments() -> None:
