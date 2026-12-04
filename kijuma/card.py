@@ -15,11 +15,17 @@ def card_ears() -> list[tuple[tuple[float, float], tuple[float, float]]]:
     """
     Retourne les 2 excroissances de la jauge, à gauche puis à droite.
 
-    Chacune part de l'arc, à 180° ou 0°, et avance de `card_ear_length` vers l'extérieur :
-    ce sont ses deux sommets, le bord de la jauge descend ensuite à la verticale.
+    Chacune part de l'arc, là où les bords inclinés de la découpe en V du panneau avant le
+    rejoignent (à `travel_margin` au-dessus de l'horizontale), et avance de
+    `card_ear_length` vers l'extérieur, en suivant ce bord : ce sont ses deux sommets, le
+    bord de la jauge descend ensuite à la verticale.
     """
     radius, length = u.disc_radius, c.card_ear_length
-    return [((side * radius, 0), (side * (radius + length), 0)) for side in (-1, 1)]
+    angles = u.travel_margin, 180 - u.travel_margin
+    return [
+        (u.polar_point(radius, angle), u.polar_point(radius + length, angle))
+        for angle in reversed(angles)
+    ]
 
 
 def card_notch() -> list[tuple[float, float]]:
@@ -45,8 +51,8 @@ def card_outline() -> Face:
     Construit le contour de la jauge : un demi-disque, des bords verticaux et un bas droit.
 
     Le bas est entaillé d'un triangle, dont les côtés sont les tangentes du trou du rivet.
-    Une excroissance de chaque côté s'ajoute à l'arc, à 0° et 180°, et le papier descend de
-    là à la verticale.
+    Une excroissance de chaque côté prolonge l'arc le long du bord incliné de la découpe en
+    V du panneau avant, et le papier descend de là à la verticale.
     """
     ears = card_ears()
     depth = c.card_bottom_depth
@@ -54,7 +60,12 @@ def card_outline() -> Face:
     corner_left, touch_left, touch_right, corner_right = card_notch()
     with BuildSketch() as sketch:
         with BuildLine():
-            arc = CenterArc((0, 0), u.disc_radius, 0, 180)
+            arc = CenterArc(
+                (0, 0),
+                u.disc_radius,
+                u.travel_margin,
+                180 - 2 * u.travel_margin,
+            )
             Polyline(
                 arc @ 1,
                 left_ear,

@@ -170,7 +170,7 @@ card_digit_size = 3.5  # hauteur des chiffres
 card_digit_gap = 1.5  # distance entre le bout intérieur des traits et les chiffres
 card_digit_step_from = 21  # nombre de participants dès lequel un chiffre sur 2 est gravé
 card_ear_length = 3  # avancée des excroissances, de part et d'autre de la jauge
-card_bottom_depth = 10  # distance entre le centre du rivet et le bas de la jauge
+card_bottom_depth = 5  # distance entre le centre du rivet et le bas de la jauge
 card_notch_width = 10  # largeur de l'encoche en bas de la jauge
 
 # === Rivet ===

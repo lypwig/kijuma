@@ -1,7 +1,7 @@
 """Vérifie la jauge, en papier fin, plaquée contre le rabat."""
 
 from itertools import pairwise
-from math import atan2, degrees, hypot, pi
+from math import atan2, cos, degrees, hypot, pi, radians, sin
 
 import pytest
 from build123d import *
@@ -50,12 +50,18 @@ def test_card_is_a_half_disc_of_the_dials_disc_with_a_straight_bottom() -> None:
     assert pytest.approx(u.disc_radius) == box.max.Y
     assert pytest.approx(-c.card_bottom_depth) == box.min.Y
     assert pytest.approx(0, abs=1e-6) == box.center().X
-    # Le demi-disque, le rectangle sous lui, plus les excroissances, moins l'encoche
-    radius, depth, ear = u.disc_radius, c.card_bottom_depth, c.card_ear_length
-    width = 2 * (radius + ear)
-    half_disc = pi * radius**2 / 2
+    # Le polygone de l'arc à la corde, plus le segment circulaire, moins l'encoche
+    radius, depth = u.disc_radius, c.card_bottom_depth
+    (left_start, left_out), (right_start, right_out) = card_ears()
+    points = [left_start, left_out, (left_out[0], -depth), (right_out[0], -depth)]
+    points += [right_out, right_start]
+    shoelace = sum(
+        x1 * y2 - x2 * y1 for (x1, y1), (x2, y2) in pairwise([*points, points[0]])
+    )
+    angle = radians(180 - 2 * u.travel_margin)
+    segment = radius**2 / 2 * (angle - sin(angle))
     notch = c.card_notch_width * depth / 2 + pi * (c.rivet_diam / 2) ** 2 / 2
-    expected = half_disc + width * depth - notch
+    expected = abs(shoelace) / 2 + segment - notch
     # Les arrondis des angles ôtent un peu de papier
     assert expected - 60 < outline.area < expected
 
@@ -91,7 +97,7 @@ def test_card_bottom_is_straight_with_a_triangular_notch() -> None:
     assert outline.is_inside(Vector(half / 2 + 2, mid))
     # Les côtés sont à la verticale, de l'excroissance au bas : au-delà de l'encoche, les
     # seuls bords droits verticaux sont ceux des 2 côtés
-    reach = u.disc_radius + c.card_ear_length
+    reach = (u.disc_radius + c.card_ear_length) * cos(radians(u.travel_margin))
     sides = [
         e
         for e in outline.edges()
@@ -295,13 +301,16 @@ def test_odd_maximum_is_engraved_where_the_next_even_number_would_be(
 
 
 def test_card_has_an_ear_on_each_side() -> None:
-    """La jauge a une excroissance à 0° et 180°, qui avance vers l'extérieur."""
+    """La jauge a une excroissance de chaque côté, qui suit le bord de la découpe."""
     box = card_outline().bounding_box()
-    reach = u.disc_radius + c.card_ear_length
-    # Les arrondis rognent le bout : l'avancée est un peu en dessous de `card_ear_length`
+    reach = (u.disc_radius + c.card_ear_length) * cos(radians(u.travel_margin))
+    # Les arrondis rognent le bout : l'avancée est un peu en dessous
     assert reach - 1 < box.max.X <= reach + 1e-6
     assert pytest.approx(-box.min.X, abs=1e-6) == box.max.X
     for (start_x, start_y), (out_x, out_y) in card_ears():
-        assert start_y == 0 == out_y
-        assert abs(out_x) - abs(start_x) == pytest.approx(c.card_ear_length)
+        # Le bord est radial, incliné de `travel_margin` : il prolonge celui de la découpe
         assert out_x * start_x > 0
+        assert hypot(out_x - start_x, out_y - start_y) == pytest.approx(c.card_ear_length)
+        slope = abs(out_y - start_y) / abs(out_x - start_x)
+        assert slope == pytest.approx(u.cut_slope)
+        assert abs(out_y) == pytest.approx(u.cut_height(abs(out_x)))
