@@ -12,14 +12,19 @@ from kijuma import utils as u
 from kijuma.base import base
 from kijuma.card import (
     card,
+    card_counts,
     card_digits,
     card_ears,
     card_notch,
     card_outline,
     card_ticks,
+    card_width,
     digit_groups,
     digit_step,
+    floor_card,
     long_angles,
+    parse_participants,
+    participants,
     tick_angles,
     tick_step,
 )
@@ -314,3 +319,43 @@ def test_card_has_an_ear_on_each_side() -> None:
         slope = abs(out_y - start_y) / abs(out_x - start_x)
         assert slope == pytest.approx(u.cut_slope)
         assert abs(out_y) == pytest.approx(u.cut_height(abs(out_x)))
+
+
+def test_card_counts_come_from_the_config_with_ranges(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`card_participants` accepte les plages comme la cli, sinon le total des votes."""
+    assert card_counts() == [card_module.PARTICIPANTS_AMOUNT]
+    monkeypatch.setattr(c, "card_participants", "5,10-12, 25")
+    assert card_counts() == [5, 10, 11, 12, 25]
+    assert parse_participants("7-7") == [7]
+    with pytest.raises(ValueError, match="participants"):
+        parse_participants("9-5")
+
+
+def test_card_of_a_given_count_leaves_the_default_untouched() -> None:
+    """Une jauge pour `count` participants a ses propres traits, sans changer le défaut."""
+    before = card_module.PARTICIPANTS_AMOUNT
+    few, many = card(5), card(40)
+    assert len(many.children[1].wires()) > len(few.children[1].wires())
+    with participants(7):
+        assert card_module.PARTICIPANTS_AMOUNT == 7  # noqa: PLR2004
+    assert before == card_module.PARTICIPANTS_AMOUNT
+
+
+def test_other_cards_lie_flat_on_the_floor_left_of_the_display() -> None:
+    """Une jauge au sol est à plat, sur le niveau du bas du présentoir, vers sa gauche."""
+    floor = -u.base_half_width
+    right = -u.base_right - c.card_floor_distance
+    outline = card_outline().bounding_box()
+    for rank in range(3):
+        group = floor_card(8, rank, right)
+        assert group.label == f"{c.card_group_label} 8"
+        box = group.bounding_box()
+        assert pytest.approx(floor, abs=TOLERANCE) == box.min.Z
+        assert pytest.approx(floor + u.PAPER_THICKNESS, abs=TOLERANCE) == box.max.Z
+        assert pytest.approx(right) == box.max.X
+        assert pytest.approx(card_width()) == box.size.X
+        assert pytest.approx(outline.size.Y) == box.size.Y
+        # Elles se suivent vers l'arrière, depuis le plan avant du présentoir
+        assert pytest.approx(rank * (outline.size.Y + c.card_floor_gap)) == box.min.Y

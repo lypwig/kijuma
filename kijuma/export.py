@@ -8,19 +8,24 @@ from dataclasses import replace
 from math import atan2, cos, degrees, hypot, pi, sin
 from pathlib import Path
 from typing import NamedTuple
-from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
 from build123d import *
 from build123d.sheet_utils import FaceMap, UnfoldedFace
 from build123d.topology.shape_core import Shape
 
-from . import card as card_module
 from . import config as c
 from . import utils as u
 from .base import base_sheet, foot_frame, foot_strokes, is_foot_inner, wrap_cuts
 from .booklet import bend_length, flat_cover, flat_face, leaf, smiley_wires, spine_width
-from .card import card_digits, card_outline, card_ticks
+from .card import (
+    card_counts,
+    card_digits,
+    card_outline,
+    card_ticks,
+    parse_participants,
+    participants,
+)
 from .dial import dial_angle, dial_sheet, engraving_marks
 from .label import label_engraving, label_outline, parse_proposals, proposal_texts
 from .nest import Piece, Placement, Sheet, end_line, nest, used_length
@@ -448,31 +453,6 @@ def paper_piece(outline: Face, label: str, engravings: list[Wire] | None = None)
     )
 
 
-def parse_participants(text: str) -> list[int]:
-    """
-    Retourne les nombres de participants d'un texte, comme une plage d'impression.
-
-    Les valeurs sont séparées par des virgules, et une plage s'écrit avec un tiret :
-    "5,10-12,25" donne 5, 10, 11, 12 et 25. Lève ValueError si le texte est invalide.
-    """
-    counts: list[int] = []
-    for raw in text.split(","):
-        part = raw.strip()
-        if not part:
-            continue
-        first, dash, last = part.partition("-")
-        try:
-            start, end = int(first), int(last) if dash else int(first)
-        except ValueError:
-            msg = f"nombre de participants invalide : {part!r}"
-            raise ValueError(msg) from None
-        if not 0 < start <= end:
-            msg = f"plage de participants invalide : {part!r}"
-            raise ValueError(msg)
-        counts += range(start, end + 1)
-    return counts
-
-
 def dial_pieces() -> list[Piece]:
     """Retourne les patrons des cadrans, avec leur gravure."""
     pieces = []
@@ -507,9 +487,9 @@ def paper_pieces(
         )
         for text in texts
     ]
-    for count in cards or [sum(c.animated_votes)]:
+    for count in cards or card_counts():
         # La jauge lit `PARTICIPANTS_AMOUNT` : on le change le temps de la dessiner
-        with patch.object(card_module, "PARTICIPANTS_AMOUNT", count):
+        with participants(count):
             engravings = card_ticks() + card_digits()
             piece = paper_piece(card_outline(), f"{c.card_group_label} {count}", engravings)
             pieces.append(piece)
@@ -647,7 +627,7 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> None:
         metavar="PLAGE",
         help="nombres de participants, une jauge chacun, séparés par des virgules ou "
         'en plage avec un tiret, comme "5,10-12,25" '
-        "(remplace `PARTICIPANTS_AMOUNT`)",
+        "(remplace `card_participants`)",
     )
     parser.add_argument(
         "--booklets",

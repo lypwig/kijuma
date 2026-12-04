@@ -11,6 +11,7 @@ from kijuma import config as c
 from kijuma import utils as u
 from kijuma.animation import dial_angles
 from kijuma.assembly import merit_profile
+from kijuma.base import base
 from kijuma.booklet import booklet
 from kijuma.rivet import rivet
 
@@ -156,3 +157,22 @@ def test_other_proposals_are_on_the_floor_left_of_the_display(
         f"{prefix} B",
         f"{prefix} C",
     ]
+
+
+def test_other_cards_are_between_the_display_and_the_proposals(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """La 1ère jauge est sur le rabat, les autres au sol, avant les libellés."""
+    monkeypatch.setattr(c, "card_participants", "5, 8-9")
+    monkeypatch.setattr(c, "proposal_text_content", "A, B")
+    children = {p.label: p for p in merit_profile().children}
+    assert c.card_group_label in children  # celle du rabat
+    cards = [children[f"{c.card_group_label} {count}"] for count in (8, 9)]
+    proposal = children[f"{c.proposal_group_label} B"]
+    display = base().bounding_box()
+    for floor_card in cards:
+        box = floor_card.bounding_box()
+        assert display.min.X - c.card_floor_distance == pytest.approx(box.max.X, abs=1)
+        assert box.min.X > proposal.bounding_box().max.X
+    gap = cards[0].bounding_box().min.X - proposal.bounding_box().max.X
+    assert gap == pytest.approx(c.proposal_floor_distance)

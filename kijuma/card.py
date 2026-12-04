@@ -1,6 +1,10 @@
 """La jauge, en papier fin, en arc de cercle, plaquée contre le rabat."""
 
+import sys
+from collections.abc import Generator
+from contextlib import contextmanager
 from math import acos, atan2, cos, hypot, inf, isclose, radians, sin
+from unittest.mock import patch
 
 from build123d import *
 
@@ -9,6 +13,43 @@ from . import utils as u
 from .text import text_strokes
 
 PARTICIPANTS_AMOUNT = sum(c.animated_votes)  # nombre de participants sur la jauge
+
+
+def parse_participants(text: str) -> list[int]:
+    """
+    Retourne les nombres de participants d'un texte, comme une plage d'impression.
+
+    Les valeurs sont séparées par des virgules, et une plage s'écrit avec un tiret :
+    "5,10-12,25" donne 5, 10, 11, 12 et 25. Lève ValueError si le texte est invalide.
+    """
+    counts: list[int] = []
+    for raw in text.split(","):
+        part = raw.strip()
+        if not part:
+            continue
+        first, dash, last = part.partition("-")
+        try:
+            start, end = int(first), int(last) if dash else int(first)
+        except ValueError:
+            msg = f"nombre de participants invalide : {part!r}"
+            raise ValueError(msg) from None
+        if not 0 < start <= end:
+            msg = f"plage de participants invalide : {part!r}"
+            raise ValueError(msg)
+        counts += range(start, end + 1)
+    return counts
+
+
+def card_counts() -> list[int]:
+    """Retourne les nombres de participants de `card_participants`, un par jauge."""
+    return parse_participants(c.card_participants) or [PARTICIPANTS_AMOUNT]
+
+
+@contextmanager
+def participants(count: int) -> Generator[None]:
+    """Fait lire `count` participants à la jauge, le temps du bloc."""
+    with patch.object(sys.modules[__name__], "PARTICIPANTS_AMOUNT", count):
+        yield
 
 
 def card_ears() -> list[tuple[tuple[float, float], tuple[float, float]]]:
@@ -249,13 +290,41 @@ def card_location() -> Location:
     return Location()
 
 
-def card() -> Compound:
+def card(count: int | None = None) -> Compound:
     """Construit la jauge : le papier et sa graduation sur la face avant."""
-    paper = u.paper_sheet(card_outline())
+    # Sans `count`, la jauge est celle de `PARTICIPANTS_AMOUNT`
+    with participants(PARTICIPANTS_AMOUNT if count is None else count):
+        paper = u.paper_sheet(card_outline())
 
-    # Chaque trait et chaque chiffre est une ligne seule, sans épaisseur
-    ticks = u.engrave([*card_ticks(), *card_digits()], Plane.XZ.offset(u.PAPER_THICKNESS))
+        # Chaque trait et chaque chiffre est une ligne seule, sans épaisseur
+        marks = [*card_ticks(), *card_digits()]
+    ticks = u.engrave(marks, Plane.XZ.offset(u.PAPER_THICKNESS))
 
     group = Compound(label=c.card_group_label, children=[paper, ticks])
     group.locate(card_location())
+    return group
+
+
+def card_width() -> float:
+    """Retourne la largeur de la jauge, excroissances comprises."""
+    return card_outline().bounding_box().size.X
+
+
+def floor_card(count: int, rank: int, right: float) -> Compound:
+    """
+    Construit la jauge de `count` participants posée à plat au sol, du côté du présentoir.
+
+    Son bord gauche est à `right`, et les jauges du rang `rank` (de 0) se suivent vers
+    l'arrière, `card_floor_gap` entre elles, la 1ère partant du plan avant du présentoir.
+    Elle se lit d'en haut, depuis l'avant.
+    """
+    group = card(count)
+    group.label = f"{c.card_group_label} {count}"
+    box = card_outline().bounding_box()
+
+    # Tourner de -90° autour de X couche la jauge : sa face avant est vers le haut, et son
+    # haut vers l'arrière. Elle repose sur le sol, au niveau du bas du présentoir.
+    x = right - box.size.X / 2
+    y = -box.min.Y + rank * (box.size.Y + c.card_floor_gap)
+    group.locate(Location((x, y, -u.base_half_width), (-90, 0, 0)))
     return group

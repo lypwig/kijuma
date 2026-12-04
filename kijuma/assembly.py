@@ -6,7 +6,7 @@ from . import config as c
 from . import utils as u
 from .base import base, foot_engraving, wrap_lines
 from .booklet import booklet
-from .card import card
+from .card import card, card_counts, card_width, floor_card
 from .dial import dial, dial_angle, engraving
 from .label import floor_proposal, proposal, proposal_texts
 from .rivet import rivet
@@ -55,9 +55,18 @@ def merit_profile() -> Compound:
     )
     base_part.label = c.base_group_label
 
-    # La 1ère proposition est sur le rabat, les autres à plat au sol, à gauche du présentoir
+    # La 1ère jauge et la 1ère proposition sont sur le rabat, les autres à plat au sol, à
+    # gauche du présentoir : d'abord les jauges, puis les propositions, plus loin
+    first_count, *other_counts = card_counts()
     first, *others = proposal_texts()
-    floor = [floor_proposal(text, rank) for rank, text in enumerate(others)]
+    right = -u.base_right
+    floor = []
+    if other_counts:
+        right -= c.card_floor_distance
+        floor += [floor_card(count, rank, right) for rank, count in enumerate(other_counts)]
+        right -= card_width()
+    right -= c.proposal_floor_distance
+    floor += [floor_proposal(text, rank, right) for rank, text in enumerate(others)]
     return Compound(
         label=c.merit_profile_label,
         children=[
@@ -66,7 +75,7 @@ def merit_profile() -> Compound:
             wrap_lines(),
             screw_part,
             dials_group,
-            card(),
+            card(first_count),
             proposal(first),
             *floor,
         ],

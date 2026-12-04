@@ -112,14 +112,15 @@ def test_other_proposals_lie_flat_on_the_floor_left_of_the_display() -> None:
     """Un libellé au sol est à plat, sur le niveau du bas du présentoir, à gauche."""
     width, height = c.proposal_size
     floor = -u.base_half_width
+    right = -u.base_right - c.proposal_floor_distance
     for rank in range(3):
-        group = floor_proposal("B", rank)
+        group = floor_proposal("B", rank, right)
         assert group.label == f"{c.proposal_group_label} B"
         box = group.bounding_box()
         # À plat : posé sur le sol, aussi épais que le papier, et à gauche du présentoir
         assert pytest.approx(floor, abs=TOLERANCE) == box.min.Z
         assert pytest.approx(floor + u.PAPER_THICKNESS, abs=TOLERANCE) == box.max.Z
-        assert pytest.approx(-u.base_right - c.proposal_floor_distance) == box.max.X
+        assert pytest.approx(right) == box.max.X
         assert pytest.approx(width) == box.size.X
         assert pytest.approx(height) == box.size.Y
         # Ils se suivent vers l'arrière, à `proposal_floor_gap`, depuis le plan avant

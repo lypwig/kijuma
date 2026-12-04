@@ -84,9 +84,9 @@ def proposal(text: str | None = None) -> Compound:
     return group
 
 
-def floor_proposal(text: str, rank: int) -> Compound:
+def floor_proposal(text: str, rank: int, right: float) -> Compound:
     """
-    Construit le libellé de `text` posé à plat au sol, à gauche du présentoir.
+    Construit le libellé de `text` posé à plat au sol, jusqu'à l'abscisse `right`.
 
     Les libellés du rang `rank` (de 0) se suivent vers l'arrière, le 1er partant du plan
     avant du présentoir. Le texte se lit d'en haut, depuis l'avant.
@@ -97,7 +97,7 @@ def floor_proposal(text: str, rank: int) -> Compound:
 
     # Tourner de -90° autour de X couche le libellé : sa face avant est vers le haut, et
     # son haut vers l'arrière. Il repose sur le sol, au niveau du bas du présentoir.
-    x = -u.base_right - c.proposal_floor_distance - width / 2
+    x = right - width / 2
     y = height / 2 + rank * (height + c.proposal_floor_gap)
     group.locate(Location((x, y, -u.base_half_width), (-90, 0, 0)))
     return group

@@ -175,6 +175,9 @@ card_digit_step_from = 21  # nombre de participants dès lequel un chiffre sur 2
 card_ear_length = 3  # avancée des excroissances, de part et d'autre de la jauge
 card_bottom_depth = 5  # distance entre le centre du rivet et le bas de la jauge
 card_notch_width = 10  # largeur de l'encoche en bas de la jauge
+card_participants = "5,10-12"  # participants, plages admises (ex : "5,10-12")
+card_floor_distance = 30  # écart entre le présentoir et les jauges posées au sol
+card_floor_gap = 10  # écart entre deux jauges posées au sol
 
 # === Rivet ===
 
