@@ -18,7 +18,7 @@ from build123d.topology.shape_core import Shape
 from . import card as card_module
 from . import config as c
 from . import utils as u
-from .base import base_sheet, foot_frame, foot_strokes, is_foot_inner, wrap_slits
+from .base import base_sheet, foot_frame, foot_strokes, is_foot_inner, wrap_cuts
 from .booklet import bend_length, flat_cover, flat_face, leaf, smiley_wires, spine_width
 from .card import card_digits, card_outline, card_ticks
 from .dial import dial_angle, dial_sheet, engraving_marks
@@ -319,7 +319,7 @@ def flat_pieces(booklets: int | None = None) -> list[Piece]:
             c.base_group_label,
             sheet,
             panels=[
-                Panel(lambda f: abs(f.center().Z) < u.TOLERANCE, [], wrap_slits()),
+                Panel(lambda f: abs(f.center().Z) < u.TOLERANCE, [], wrap_cuts()),
                 Panel(is_foot_inner, foot_strokes(), [], foot_frame()),
             ],
         ),

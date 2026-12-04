@@ -27,6 +27,7 @@ from kijuma.base import (
     wedge_plane,
     wedge_tab_center,
     wrap_arc_end,
+    wrap_arc_slit,
     wrap_arc_start,
     wrap_lines,
     wrap_slits,
@@ -381,24 +382,39 @@ def test_wrap_left_edge_follows_the_dial_engraving_circle(body: Solid) -> None:
     assert far == pytest.approx(sqrt((radius - c.fillet) ** 2 - c.fillet**2), abs=TOLERANCE)
 
 
-def test_wrap_has_only_the_circular_slot_as_a_hole(body: Solid) -> None:
-    """Les fentes verticales n'ont pas d'épaisseur : seule la circulaire est évidée."""
-    radius = c.base_wrap_slot_width / 2
-    arcs = [
+def test_wrap_circular_slit_is_a_line_with_vertical_tails(body: Solid) -> None:
+    """La fente circulaire est un trait : l'arc et 2 queues verticales vers le bas."""
+    slit = wrap_arc_slit()
+    assert not slit.is_closed
+    arcs = [e for e in slit.edges() if e.geom_type == GeomType.CIRCLE]
+    tails = [e for e in slit.edges() if e.geom_type == GeomType.LINE]
+    assert len(arcs) == 1
+    assert arcs[0].radius == pytest.approx(c.base_wrap_slot_arc_diam / 2)
+    assert len(tails) == 2  # noqa: PLR2004 - un par bout
+
+    # Chaque queue part d'un bout de l'arc, à la verticale, vers le bas
+    ring = c.base_wrap_slot_arc_diam / 2
+    ends = 90 - c.base_wrap_slot_arc_angle / 2, 90 + c.base_wrap_slot_arc_angle / 2
+    expected = sorted((ring * cos(radians(a)), ring * sin(radians(a))) for a in ends)
+    for tail, target in zip(
+        sorted(tails, key=lambda t: t.center().X),
+        expected,
+        strict=True,
+    ):
+        top, bottom = sorted((tail.start_point(), tail.end_point()), key=lambda p: -p.Y)
+        assert tail.length == pytest.approx(c.base_wrap_slot_arc_tail)
+        assert pytest.approx(top.X, abs=TOLERANCE) == bottom.X
+        assert pytest.approx(target, abs=TOLERANCE) == (top.X, top.Y)
+
+    # Sans épaisseur, la fente n'évide pas le panneau : il n'a pas de bout arrondi de fente
+    holes = [
         e
         for e in body.edges()
         if e.geom_type == GeomType.CIRCLE
         and pytest.approx(wrap_outer_y(), abs=TOLERANCE) == e.center().Y
-        and pytest.approx(radius, abs=TOLERANCE) == e.radius
+        and pytest.approx(1, abs=TOLERANCE) == e.radius
     ]
-    # Les bouts de la fente circulaire sont aux deux bouts de son arc, symétriques
-    ring = c.base_wrap_slot_arc_diam / 2
-    ends = 90 - c.base_wrap_slot_arc_angle / 2, 90 + c.base_wrap_slot_arc_angle / 2
-    expected = [(ring * cos(radians(a)), ring * sin(radians(a))) for a in ends]
-    centers = sorted((e.arc_center.X, e.arc_center.Z) for e in arcs)
-    assert len(centers) == len(expected)
-    for center, target in zip(centers, sorted(expected), strict=True):
-        assert center == pytest.approx(target, abs=TOLERANCE)
+    assert not holes
 
 
 def test_wrap_vertical_slits_are_as_high_as_the_proposal_sheet() -> None:
@@ -437,7 +453,7 @@ def test_wrap_vertical_slits_end_with_a_fillet_and_a_horizontal_tail() -> None:
 def test_wrap_lines_lie_on_both_faces_of_the_wrap(body: Solid) -> None:
     """Les fentes sont visibles en traits fins, sur les 2 faces du rabat."""
     lines = wrap_lines()
-    assert len(lines.wires()) == 4  # noqa: PLR2004 - 2 fentes, 2 faces
+    assert len(lines.wires()) == 6  # noqa: PLR2004 - 3 fentes, 2 faces
     for wire in lines.wires():
         assert all(v.distance_to(body) < TOLERANCE for v in wire.vertices())
     # Ce sont des traits de découpe, à leur style

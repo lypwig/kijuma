@@ -127,11 +127,11 @@ dial_travel = 160  # course des cadrans en °, centrée vers le haut
 
 # --- Rabat (le panneau avant, plié par le bas) ---
 base_wrap_length = 180  # largeur du rabat, depuis le bord droit du présentoir
-base_wrap_slot_width = 2  # largeur de la fente circulaire (arrondis exclus)
 base_wrap_slot_spacing = 110  # écart entre les fentes verticales, simples traits de découpe
 base_wrap_slot_v_height = 50  # hauteur du centre des fentes verticales en partant du bas
 base_wrap_slot_v_tail = 15  # longueur des traits horizontaux prolongeant les fentes
-base_wrap_slot_arc_diam = 50  # diamètre de la fente circulaire
+base_wrap_slot_arc_diam = 50  # diamètre de la fente circulaire, simple trait de découpe
+base_wrap_slot_arc_tail = 10  # longueur des prolongements verticaux de la fente
 base_wrap_slot_arc_angle = dial_travel + 20  # angle de la fente circulaire, centrée en haut
 
 # === Cadran ===

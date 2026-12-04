@@ -158,7 +158,7 @@ def long_tick_ends(angle: float) -> list[tuple[tuple[float, float], ...]]:
     Le trait va du bord de la jauge à la fente circulaire. Là où il passerait sur un
     chiffre, il s'interrompt, avec un peu de jeu autour du chiffre, au lieu de le barrer.
     """
-    inner = (c.base_wrap_slot_arc_diam + c.base_wrap_slot_width) / 2
+    inner = c.base_wrap_slot_arc_diam / 2
     outer = u.disc_radius
     spans = [
         span

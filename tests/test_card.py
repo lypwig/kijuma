@@ -191,7 +191,7 @@ def test_maximum_and_median_lines_run_to_the_circular_slot(
     assert maximum == pytest.approx(angles[0])
     assert median == pytest.approx((angles[0] + angles[-1]) / 2)
     assert minimum == pytest.approx(angles[-1])
-    slot = (c.base_wrap_slot_arc_diam + c.base_wrap_slot_width) / 2
+    slot = c.base_wrap_slot_arc_diam / 2
     for angle in (maximum, median, minimum):
         pieces = [t for t in card_ticks() if abs(tilt_of(t) - angle) < ANGLE_TOLERANCE]
         radii = [abs(p) for t in pieces for p in (t.position_at(0), t.position_at(1))]

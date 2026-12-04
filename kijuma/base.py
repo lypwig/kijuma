@@ -277,7 +277,7 @@ def panel_gap() -> float:
 
 
 def wrap_slot_arc() -> Edge:
-    """Retourne l'axe de la fente circulaire du rabat : un arc centré vers le haut."""
+    """Retourne l'arc de la fente circulaire du rabat, centré vers le haut."""
     angle = c.base_wrap_slot_arc_angle
     return Edge.make_circle(
         c.base_wrap_slot_arc_diam / 2,
@@ -333,16 +333,36 @@ def wrap_slits() -> list[Wire]:
     return [wrap_slot_vertical(side) for side in (-1, 1)]
 
 
+def wrap_arc_slit() -> Wire:
+    """
+    Retourne le trait de la fente circulaire, dans le repère de l'esquisse du rabat.
+
+    La fente n'a pas d'épaisseur : c'est un simple trait de découpe, l'arc dont chaque bout
+    se prolonge à la verticale vers le bas de `base_wrap_slot_arc_tail`.
+    """
+    arc = wrap_slot_arc()
+    down = Vector(0, -c.base_wrap_slot_arc_tail, 0)
+    tails = [
+        Edge.make_line(end, end + down) for end in (arc.start_point(), arc.end_point())
+    ]
+    return Wire([arc, *tails])
+
+
+def wrap_cuts() -> list[Wire]:
+    """Retourne les traits des fentes du rabat : la circulaire, puis les verticales."""
+    return [wrap_arc_slit(), *wrap_slits()]
+
+
 def wrap_lines() -> Compound:
     """
-    Retourne les fentes verticales en traits fins, sur les 2 faces du panneau avant.
+    Retourne les fentes du rabat en traits fins, sur les 2 faces du panneau avant.
 
     Sans épaisseur, elles ne sont pas évidées : ce ne sont que des lignes, pour la vue.
     """
     wires = []
     for offset in (0, -c.cardboard_thickness):
         location = Plane.XZ.offset(offset).location
-        wires += [slit.moved(location) for slit in wrap_slits()]
+        wires += [slit.moved(location) for slit in wrap_cuts()]
     return u.painted(Compound(wires), c.cut_line)
 
 
@@ -640,13 +660,12 @@ def base_sheet() -> tuple[Part, BuildSheet]:
                 bottom = sheet.rims().filter_by(Axis.X).sort_by(Axis.Z)[0]
                 flange(bottom, angle=-90, length=c.base_size)
 
-            # Le carré avant devient le rabat : découpe en V et disque, rivet et fente
+            # Le carré avant devient le rabat : découpe en V et disque, et rivet
             with BuildSketch(mode=Mode.SUBTRACT):
                 insert(front_cutter())
             round_front(sheet)
             with BuildSketch(mode=Mode.SUBTRACT):
                 Circle(c.rivet_diam / 2)
-                SlotCurve(wrap_slot_arc(), c.base_wrap_slot_width)
             with Locations(Plane(sheet.flats().sort_by(Axis.Z)[0])):
                 Circle(c.rivet_diam / 2, mode=Mode.SUBTRACT)
             round_back_top(sheet)

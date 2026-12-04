@@ -618,6 +618,12 @@ def test_wrap_slits_are_cut_lines_on_the_wrap() -> None:
     assert [len(w.edges()) for w in slits] == [5, 5]
     assert all(not w.is_closed for w in slits)
 
+    # La fente circulaire les précède : l'arc et ses 2 queues, sans épaisseur
+    arc = piece.cuts[-3]
+    assert len(arc.edges()) == 3  # noqa: PLR2004
+    assert not arc.is_closed
+    assert piece.outline.is_inside(arc.bounding_box().center())
+
     # Elles sont écartées comme dans le rabat, leurs queues face à face
     boxes = [w.bounding_box() for w in slits]
     assert all(piece.outline.is_inside(b.center()) for b in boxes)
