@@ -23,6 +23,7 @@ from kijuma.base import (
     foot_text,
     strips,
     tab_line_end,
+    tab_line_start,
     top_arc_radius,
     wedge_hinge_z,
     wedge_plane,
@@ -30,6 +31,7 @@ from kijuma.base import (
     wrap_arc_end,
     wrap_arc_slit,
     wrap_arc_start,
+    wrap_cut_edge,
     wrap_lines,
     wrap_slits,
     wrap_tab_edge,
@@ -578,17 +580,20 @@ def test_tab_hinge_extends_the_last_dial_engraving_line(body: Solid) -> None:
         (tab_start(len(c.merit_profile.dials.labels)) - u.travel_margin) % 180,
         abs=0.01,
     )
-    # La charnière est en retrait du trait, qui passe par le rivet, du pli et de l'épaisseur
+    # La charnière est en retrait du trait, qui passe par le rivet : du déplacement du
+    # tenon, du pli et de l'épaisseur
     gap = abs(x1 * z2 - x2 * z1) / hypot(x2 - x1, z2 - z1)
     assert gap == pytest.approx(
-        c.construction.bend.radius + c.materials.cardboard.thickness,
+        c.merit_profile.strip.left_offset
+        + c.construction.bend.radius
+        + c.materials.cardboard.thickness,
         abs=TOLERANCE,
     )
 
 
 def test_tab_is_centered_between_the_last_dial_and_the_side() -> None:
     """Le tenon est centré entre le bord du cadran et le côté gauche, sur le trait."""
-    near, far = wrap_tab_edge()
+    near, far = wrap_cut_edge()
     side = hypot(*tab_line_end())
     before = hypot(*near) - u.dial_radius  # ce qui reste entre le cadran et le tenon
     after = side - hypot(*far)  # ce qui reste entre le tenon et le côté
@@ -601,6 +606,39 @@ def test_tab_is_centered_between_the_last_dial_and_the_side() -> None:
     # Les 2 bouts sont sur le même rayon, et le tenon tient dans le côté gauche
     assert atan2(near[1], near[0]) == pytest.approx(atan2(far[1], far[0]), abs=1e-6)
     assert far[0] > -c.merit_profile.display_stand.size / 2
+
+
+def test_tab_is_moved_from_the_cut_parallel_to_it() -> None:
+    """Le tenon est à `left_offset` de la découpe oblique, sur une parallèle à elle."""
+    (cx1, cy1), (cx2, cy2) = wrap_cut_edge()
+    (x1, y1), (x2, y2) = wrap_tab_edge()
+    length = hypot(cx2 - cx1, cy2 - cy1)
+    for x, y in ((x1, y1), (x2, y2)):
+        across = ((x - cx1) * (cy2 - cy1) - (y - cy1) * (cx2 - cx1)) / length
+        assert abs(across) == pytest.approx(c.merit_profile.strip.left_offset)
+    assert (x2 - x1) * (cy2 - cy1) - (y2 - y1) * (cx2 - cx1) == pytest.approx(0, abs=1e-6)
+    # Il s'éloigne de la découpe vers la matière, c'est-à-dire à l'opposé du vide
+    nx, ny = wrap_tab_out()
+    assert (x1 - cx1) * nx + (y1 - cy1) * ny < 0
+
+
+def test_back_panel_is_cut_on_the_left_along_the_engraving_arc(body: Solid) -> None:
+    """Le panneau arrière est découpé à gauche, du cercle de la gravure jusqu'au côté."""
+    half = c.merit_profile.display_stand.size / 2
+    middle = u.base_back - c.materials.cardboard.thickness / 2
+    # Entre les 2 bords radiaux de la découpe : la direction moyenne, au-delà du cercle
+    top = u.polar_point(1, 180 - u.travel_margin)
+    x, z = tab_line_start()
+    bottom = x / hypot(x, z), z / hypot(x, z)
+    mean = top[0] + bottom[0], top[1] + bottom[1]
+    scale = (u.tab_base_radius + half) / 2 / hypot(*mean)
+    assert not body.is_inside(Vector(mean[0] * scale, middle, mean[1] * scale))
+    # En deçà du cercle de la gravure, comme au-dessus de la découpe, il y a de la matière
+    inner = (u.tab_base_radius - 2) / hypot(*mean)
+    assert body.is_inside(Vector(mean[0] * inner, middle, mean[1] * inner))
+    assert body.is_inside(Vector(-half + 5, middle, top[1] * half + 15))
+    # Sous le tenon, le panneau arrière est plein
+    assert body.is_inside(Vector(-half + 5, middle, -half + 5))
 
 
 def test_wrap_edge_goes_down_vertically_from_the_tab_to_the_bottom(body: Solid) -> None:

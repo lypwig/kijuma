@@ -73,6 +73,7 @@ class _MeritProfileDisplayStand:
 class _MeritProfileStrip:
     right_width: int
     left_width: int
+    left_offset: int
     stop: float
     barb: int
     overhang: int

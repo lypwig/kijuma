@@ -402,11 +402,11 @@ def wrap_arc_end() -> tuple[float, float]:
     return x + reach * ux, y + reach * uy
 
 
-def wrap_tab_edge() -> tuple[tuple[float, float], tuple[float, float]]:
-    """Retourne les bouts du tenon gauche, sur son bord radial."""
-    # Le bord prolonge le trait de gravure du dernier cadran, qui va de `tab_line_start` au
-    # côté gauche. La place disponible va du bord du cadran, à `dial_radius` du rivet, au
-    # côté du présentoir : le tenon est centré dans cet espace, sans toucher le cadran.
+def wrap_cut_edge() -> tuple[tuple[float, float], tuple[float, float]]:
+    """Retourne les bouts du tenon gauche, projetés sur la découpe oblique."""
+    # La découpe prolonge le trait de gravure du dernier cadran, qui va de `tab_line_start`
+    # au côté gauche. La place disponible va du bord du cadran, à `dial_radius` du rivet,
+    # au côté du présentoir : le tenon est centré dans cet espace, sans toucher le cadran.
     (x, y), (end_x, end_y) = tab_line_start(), tab_line_end()
     length = hypot(end_x - x, end_y - y)
     ux, uy = (end_x - x) / length, (end_y - y) / length
@@ -417,10 +417,20 @@ def wrap_tab_edge() -> tuple[tuple[float, float], tuple[float, float]]:
 
 
 def wrap_tab_out() -> tuple[float, float]:
-    """Retourne la direction unitaire, perpendiculaire au bord radial, vers le vide."""
-    (x1, y1), (x2, y2) = wrap_tab_edge()
+    """Retourne la direction unitaire, perpendiculaire à la découpe, vers le vide."""
+    (x1, y1), (x2, y2) = wrap_cut_edge()
     length = hypot(x2 - x1, y2 - y1)
     return (y2 - y1) / length, -(x2 - x1) / length
+
+
+def wrap_tab_edge() -> tuple[tuple[float, float], tuple[float, float]]:
+    """Retourne les bouts du tenon gauche, sur son bord radial."""
+    # Le tenon est déplacé parallèlement à la découpe, dans la matière : il est à
+    # `left_offset` d'elle, et la fenêtre du panneau arrière ne touche pas sa fente
+    shift = c.merit_profile.strip.left_offset
+    nx, ny = wrap_tab_out()
+    (x1, y1), (x2, y2) = wrap_cut_edge()
+    return (x1 - shift * nx, y1 - shift * ny), (x2 - shift * nx, y2 - shift * ny)
 
 
 def wrap_tab_hinge() -> tuple[tuple[float, float], tuple[float, float]]:
@@ -646,6 +656,21 @@ def cut_strip_window(
         Rectangle(*window, rotation=angle, mode=Mode.SUBTRACT)
 
 
+def cut_back_window(sheet: BuildSheet) -> None:
+    """Découpe le côté gauche du panneau arrière, le long de l'arc de la gravure."""
+    # La découpe est ouverte sur le côté : elle va du cercle de la gravure au bord du
+    # panneau, entre le bord haut de la découpe en V du panneau avant, et son bord bas, qui
+    # est la découpe oblique du tenon gauche. Les deux bords sont radiaux.
+    reach = 2 * c.merit_profile.display_stand.size
+    top = u.polar_point(reach, 180 - u.travel_margin)
+    x, y = tab_line_start()
+    scale = reach / hypot(x, y)
+    with BuildSketch(mode=Mode.PRIVATE) as window:
+        Polygon((0, 0), top, (x * scale, y * scale), align=None)
+        Circle(u.tab_base_radius, mode=Mode.SUBTRACT)
+    u.sketch_on(sheet, Plane((0, 0, back_panel_z(sheet))), window.sketch, Mode.SUBTRACT)
+
+
 def top_arc_radius() -> float:
     """Retourne le rayon de l'arc de cercle du haut du présentoir, centré sur le rivet."""
     return u.dial_radius + c.merit_profile.display_stand.top_arc_margin
@@ -707,6 +732,7 @@ def base_sheet() -> tuple[Part, BuildSheet]:
             with Locations(Plane(sheet.flats().sort_by(Axis.Z)[0])):
                 Circle(c.construction.rivets.diam / 2, mode=Mode.SUBTRACT)
             round_back_top(sheet)
+            cut_back_window(sheet)
 
             for center, angle, depth, width in strips():
                 along = cos(radians(angle)), sin(radians(angle))
