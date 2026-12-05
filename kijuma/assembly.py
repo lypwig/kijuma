@@ -5,7 +5,7 @@ from build123d.topology import Shape
 
 from . import config as c
 from . import utils as u
-from .base import back_arc_engraving, base, foot_engraving, wrap_lines
+from .base import base, stand_engraving, wrap_lines
 from .booklet import booklet
 from .card import card, card_counts, card_width, floor_card
 from .dial import dial, dial_angle, engraving
@@ -153,8 +153,7 @@ def merit_profile() -> Compound:
         label=c.merit_profile.general.group_label,
         children=[
             base_part,
-            foot_engraving(),
-            back_arc_engraving(),
+            stand_engraving(),
             wrap_lines(),
             screw_part,
             dials_group,

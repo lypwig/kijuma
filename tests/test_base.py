@@ -24,6 +24,7 @@ from kijuma.base import (
     foot_planes,
     foot_strokes,
     foot_text,
+    stand_engraving,
     strips,
     tab_line_start,
     top_arc_radius,
@@ -1242,3 +1243,11 @@ def test_back_arc_engraving_is_on_the_face_of_the_back_panel_facing_the_dials() 
     for vertex in engraving.vertices():
         assert pytest.approx(face) == vertex.Y
         assert hypot(vertex.X, vertex.Z) == pytest.approx(u.dial_radius)
+
+
+def test_stand_engraving_is_a_single_object_with_the_foot_text_and_the_arc() -> None:
+    """Le texte du pied et l'arc, sur la même face de la tôle dépliée, ne font qu'un."""
+    engraving = stand_engraving()
+    assert engraving.label == c.assembly.engraving.label
+    assert len(engraving.wires()) == len(foot_strokes()) + 1
+    assert not engraving.solids()

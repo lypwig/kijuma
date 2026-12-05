@@ -400,6 +400,17 @@ def back_arc_engraving() -> Compound:
     return u.engrave([back_arc()], Plane.XZ.offset(-face))
 
 
+def stand_engraving() -> Compound:
+    """Construit la gravure du présentoir : le texte du pied et l'arc du panneau arrière."""
+    # Elles sont sur la même face de la tôle dépliée, celle de l'export : un seul objet
+    strokes = [*foot_engraving().wires(), *back_arc_engraving().wires()]
+    return u.painted(
+        Compound(strokes),
+        c.assembly.engraving.label,
+        c.assembly.engraving.color,
+    )
+
+
 def wrap_arc_start() -> tuple[float, float]:
     """Retourne le haut de l'arc du rabat : où la découpe en V rejoint le cercle."""
     # Le bord gauche de la découpe en V, qui part du rivet, est prolongé jusqu'au cercle de
