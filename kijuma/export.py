@@ -69,19 +69,20 @@ def write_sheets(  # noqa: PLR0913
     ]
 
 
-def verso_placements(placements: list[Placement], length: float) -> list[Placement]:
+def verso_placements(placements: list[Placement], width: float) -> list[Placement]:
     """
     Retourne les gravures du verso des patrons rangés, sans découpe, et en miroir.
 
-    La feuille de `length` est retournée autour de son axe vertical pour graver l'autre
-    face : chaque gravure est symétrique de sa place au recto, mais reste lisible.
+    La feuille de largeur `width` est retournée autour de son axe horizontal (haut-bas)
+    pour graver l'autre face : chaque gravure est symétrique de sa place au recto, mais
+    reste lisible.
     """
     versos = []
     for placement in placements:
         placed = placement.placed()
         if placed.back:
             piece = Piece(placed.label, placed.outline, [], [], placed.back)
-            versos.append(Placement(piece.mirrored(length), (0, 0)))
+            versos.append(Placement(piece.turned_over(width), (0, 0)))
     return versos
 
 
@@ -100,7 +101,7 @@ def write_double_sided(
     """
     recto, verso = (path.with_stem(f"{path.stem}-{side}") for side in ("recto", "verso"))
     written = write_sheets(sheets, recto, size, color=color)
-    backs = [(i, verso_placements(s, size[0])) for i, s in enumerate(sheets)]
+    backs = [(i, verso_placements(s, size[1])) for i, s in enumerate(sheets)]
     backs = [(i, placements) for i, placements in backs if placements]
     paths = [sheet_path(verso, i, len(sheets)) for i, _ in backs]
     return written + write_sheets(
@@ -172,7 +173,8 @@ def export_paper(  # noqa: PLR0913, PLR0917
 
     Avec `export.paper_sheet.double_sided`, les jauges sont 2 par papier. Les feuilles de ce
     papier sont `-recto`, avec la gravure du recto et les découpes, et `-verso`, avec la
-    seule gravure du verso, en miroir : on la grave après avoir retourné la feuille.
+    seule gravure du verso, en miroir : on la grave après avoir retourné la feuille de haut
+    en bas.
     """
     given = size is not None
     size = size or sheet_size("paper")

@@ -87,22 +87,30 @@ class Piece:
 
         La feuille est retournée : ses plis vallée sont des plis montagne, et inversement.
         """
-        shift = Location((length, 0, 0))
+        return self.reflected(Plane.YZ, Location((length, 0, 0)))
+
+    def turned_over(self, width: float) -> "Piece":
+        """
+        Retourne le patron en miroir, de haut en bas, sur une feuille de largeur `width`.
+
+        La feuille est retournée autour de son axe horizontal : ses plis vallée sont des
+        plis montagne, et inversement.
+        """
+        return self.reflected(Plane.XZ, Location((0, width, 0)))
+
+    def reflected(self, plane: Plane, shift: Location) -> "Piece":
+        """Retourne le patron symétrique par rapport à `plane`, puis déplacé de `shift`."""
 
         def flip[T: Shape](shape: T) -> T:
-            return shape.mirror(Plane.YZ).moved(shift)
+            return shape.mirror(plane).moved(shift)
 
-        cuts = [flip(cut) for cut in self.cuts]
-        valleys = [flip(fold) for fold in self.mountain_folds]
-        mountains = [flip(fold) for fold in self.folds]
-        engravings = [flip(engraving) for engraving in self.engravings]
         return replace(
             self,
             outline=flip(self.outline),
-            cuts=cuts,
-            folds=valleys,
-            mountain_folds=mountains,
-            engravings=engravings,
+            cuts=[flip(cut) for cut in self.cuts],
+            folds=[flip(fold) for fold in self.mountain_folds],
+            mountain_folds=[flip(fold) for fold in self.folds],
+            engravings=[flip(engraving) for engraving in self.engravings],
             back=[flip(engraving) for engraving in self.back],
         )
 
@@ -152,6 +160,9 @@ def end_line(
     `size`. Elle n'est pas tracée s'il reste moins de `export.end_line.min_free` % de la
     longueur.
     """
+    placements = list(placements)
+    if not any(p.piece.cuts for p in placements):
+        return None  # une feuille sans découpe, comme un verso, n'a pas de fin de rangement
     length, width = size
     x = used_length(placements) + c.export.nesting.gap
     if length - x < length * c.export.end_line.min_free / 100:

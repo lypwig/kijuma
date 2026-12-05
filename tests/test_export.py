@@ -34,6 +34,7 @@ from kijuma.nest import (
     Piece,
     Placement,
     double_fold,
+    end_line,
     hex_color,
     nest,
     used_length,
@@ -497,7 +498,7 @@ def test_double_sided_paper_exports_a_verso_sheet_aligned_with_the_recto(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Le verso n'a que les gravures, en miroir de la feuille, dans le contour du recto."""
+    """Le verso n'a que les gravures, retournées haut-bas, dans le contour du recto."""
     monkeypatch.setattr(c.export.paper_sheet, "double_sided", True)
     sheets = export_paper(tmp_path / PAPER_FILE, cards=[5, 10, 11, 12], size=SHEET)
     assert [s.name for s in sheets] == ["papier-recto", "papier-verso"]
@@ -519,9 +520,13 @@ def test_double_sided_paper_exports_a_verso_sheet_aligned_with_the_recto(
             if p.piece.label == piece.label
         )
         box = Compound(piece.engravings).bounding_box()
-        # Le miroir de la feuille remet les gravures sur le contour du recto
-        assert recto.size[0] - box.max.X >= outline.min.X - TOLERANCE
-        assert recto.size[0] - box.min.X <= outline.max.X + TOLERANCE
+        # La feuille est retournée de haut en bas : x ne change pas, et y est symétrique
+        assert box.min.X >= outline.min.X - TOLERANCE
+        assert box.max.X <= outline.max.X + TOLERANCE
+        assert recto.size[1] - box.max.Y >= outline.min.Y - TOLERANCE
+        assert recto.size[1] - box.min.Y <= outline.max.Y + TOLERANCE
+    # Sans découpe, la feuille n'a pas de ligne de fin de rangement
+    assert end_line(verso.placements, verso.size) is None
     verso_svg = ET.parse(tmp_path / "papier-verso.svg").getroot()  # noqa: S314
     assert not svg_layers(verso_svg).get("Decoupe")
 
