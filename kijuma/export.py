@@ -219,8 +219,9 @@ def flat_piece(
     logger.info("Dépliage de %s", label)
     flat, faces = unfold(sheet.sheet_local, sheet_parameters=sheet.sheet_parameters)
     bends = [f for f in faces.values() if f.is_bend and f.bend_line]
-    folds = [f.bend_line for f in bends if f.up and f.bend_line]
-    mountains = [f.bend_line for f in bends if not f.up and f.bend_line]
+    # Un pli qui relève la feuille vers le dessus du patron est un pli montagne
+    folds = [f.bend_line for f in bends if not f.up and f.bend_line]
+    mountains = [f.bend_line for f in bends if f.up and f.bend_line]
     cuts = cut_lines(flat, fold_joints(flat, [*folds, *mountains]))
 
     # Les plats et les pliages, fusionnés en une seule surface, servent au rangement
@@ -299,8 +300,9 @@ def cover_piece() -> Piece:
         c.booklet.cover.group_label,
         outline.moved(shift),
         [wire.moved(shift) for wire in (outline.outer_wire(), *outline.inner_wires())],
-        [fold.moved(shift) for fold in folds],
         [],
+        [],
+        mountain_folds=[fold.moved(shift) for fold in folds],
     )
 
 
@@ -343,14 +345,13 @@ def calibration_piece() -> Piece:
     side = (width - c.accessories.test_board.fold_gap) / 2
     folds = [Edge.make_line((x, 0, 0), (x, length, 0)) for x in (side, width - side)]
     engravings = [zigzag(side / 2, length), *calibration_digits(width - side / 2, length)]
-    # Les côtés se relèvent vers le dessous : la face gravée est à l'extérieur des plis
+    # Les côtés se relèvent vers le dessous : des plis vallée
     return Piece(
         c.accessories.test_board.group_label,
         outline,
         [outline.outer_wire()],
-        [],
+        folds,
         engravings,
-        mountain_folds=folds,
     )
 
 

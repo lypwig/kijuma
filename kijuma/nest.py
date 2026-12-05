@@ -44,10 +44,10 @@ class Piece:
     label: str
     outline: Face  # surface du patron, pour le rangement
     cuts: list[Wire]  # traits de découpe : le contour, et les bords des tenons
-    folds: list[Edge]  # plis vallée : la feuille se replie vers le dessus
+    folds: list[Edge]  # plis vallée
     engravings: list[Wire] = field(default_factory=list)  # textes à graver ou imprimer
     color: str = ""  # nom de la couleur de la feuille de papier, vide si aucune
-    mountain_folds: list[Edge] = field(default_factory=list)  # plis vers le dessous
+    mountain_folds: list[Edge] = field(default_factory=list)  # plis montagne
 
     def valley_marks(self) -> list[Edge]:
         """

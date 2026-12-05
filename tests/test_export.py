@@ -546,11 +546,13 @@ def test_cover_is_one_strip_with_two_folds() -> None:
     )
     assert pytest.approx(booklet_width()) == box.size.X
     assert pytest.approx(2 * flap + 2 * bend_length() + spine_width()) == box.size.Y
-    assert len(piece.folds) == 2  # noqa: PLR2004
+    # Les plis de la couverture sont des plis montagne
+    assert not piece.folds
+    assert len(piece.mountain_folds) == 2  # noqa: PLR2004
     # Chaque pli est sur toute la largeur, au milieu d'un pli de la couverture
-    for fold in piece.folds:
+    for fold in piece.mountain_folds:
         assert fold.length == pytest.approx(booklet_width())
-    first, second = sorted(piece.folds, key=lambda f: -f.center().Y)
+    first, second = sorted(piece.mountain_folds, key=lambda f: -f.center().Y)
     gap = first.center().Y - second.center().Y
     assert gap == pytest.approx(bend_length() + spine_width())
     # Les deux trous de rivet sont à découper
@@ -782,9 +784,9 @@ def test_calibration_piece_is_a_folded_strip_with_a_zigzag_and_digits() -> None:
     assert pytest.approx((width, length)) == (box.size.X, box.size.Y)
     # Les 2 traits sont parallèles, sur toute la longueur, espacés de `fold_gap`, et
     # centrés sur la platine
-    first, second = sorted(piece.mountain_folds, key=lambda f: f.center().X)
-    assert len(piece.mountain_folds) == 2  # noqa: PLR2004
-    assert not piece.folds
+    first, second = sorted(piece.folds, key=lambda f: f.center().X)
+    assert len(piece.folds) == 2  # noqa: PLR2004
+    assert not piece.mountain_folds
     for fold in (first, second):
         assert fold.length == pytest.approx(length)
         assert pytest.approx(fold.end_point().X) == fold.start_point().X
@@ -1011,8 +1013,8 @@ def test_stand_folds_are_valleys_or_mountains_by_their_direction() -> None:
         assert box.min.Y - TOLERANCE <= fold.center().Y <= box.max.Y + TOLERANCE
 
 
-def test_calibration_piece_folds_are_mountains() -> None:
-    """Les côtés de la platine de test se relèvent vers le dessous : plis montagne."""
+def test_calibration_piece_folds_are_valleys() -> None:
+    """Les côtés de la platine de test se relèvent vers le dessous : plis vallée."""
     piece = calibration_piece()
-    assert not piece.folds
-    assert len(piece.mountain_folds) == 2  # noqa: PLR2004
+    assert not piece.mountain_folds
+    assert len(piece.folds) == 2  # noqa: PLR2004
