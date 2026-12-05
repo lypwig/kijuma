@@ -214,22 +214,24 @@ def test_test_board_is_folded_on_the_floor_left_of_the_proposals(
         == proposal.bounding_box().min.X - box.max.X
     )
 
-    # Chaque côté se relève de `fold_angle`, la tranche reste à plat. Le plus haut point
-    # est le coin de la face du dessus, au bout d'un côté
+    # Chaque côté se plie de `fold_angle`, la tranche reste à plat : le côté du zigzag vers
+    # le bas, celui des chiffres vers le haut. Le plus bas point est le bout d'un côté, le
+    # plus haut est le coin de la face du dessus, au bout de l'autre
     gap, angle = (
         c.accessories.test_board.fold_gap,
         radians(c.accessories.test_board.fold_angle),
     )
     side = (c.accessories.test_board.height - gap) / 2
     thickness = c.materials.cardboard.thickness
-    rise = side * sin(angle) + thickness * cos(angle)
+    rise = 2 * side * sin(angle) + thickness * cos(angle)
     assert pytest.approx(rise, abs=0.05) == box.size.Z
     # La platine est plus courte que la pièce à plat, qui est pliée
     assert c.accessories.test_board.height > box.size.X
 
-    # Elle porte ses gravures, sur la face du dessus des côtés relevés
+    # Elle porte ses gravures, sur la face du dessus : le zigzag, les chiffres, et les
+    # smileys sur la tranche, à plat
     lines = next(ch for ch in board.children if ch.label == c.assembly.engraving.label)
-    assert lines.bounding_box().min.Z > 0
+    assert thickness < lines.bounding_box().max.Z
 
 
 def test_test_board_follows_the_cards_when_there_are_no_other_proposals(

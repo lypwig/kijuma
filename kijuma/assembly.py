@@ -24,12 +24,15 @@ def bent_test_board() -> Compound:
     Construit la platine de test pliée, à l'origine de son repère.
 
     C'est la pièce de l'export, en carton, gravée sur sa face du dessus : un côté porte le
-    zigzag, l'autre les chiffres. Sa tranche étroite, entre les 2 traits, repose à plat ;
-    chaque côté est relevé de `test_board.fold_angle` autour de son trait.
+    zigzag, l'autre les chiffres, et la tranche, entre les 2 traits, les smileys. Elle reste
+    à plat ; chaque côté est plié de `test_board.fold_angle` autour de son trait : celui du
+    zigzag vers le bas (pli vallée), celui des chiffres vers le haut (pli montagne).
     """
     piece = calibration_piece()
     thickness, angle = c.materials.cardboard.thickness, c.accessories.test_board.fold_angle
-    first, second = sorted(fold.center().X for fold in piece.folds)
+    first, second = sorted(
+        fold.center().X for fold in [*piece.folds, *piece.mountain_folds]
+    )
     reach = piece.outline.bounding_box()
     length = reach.size.Y
 
@@ -51,17 +54,19 @@ def bent_test_board() -> Compound:
         parts.append(slab & window)
     side, strip, digits = parts
 
-    # La tranche reste à plat : chaque côté se relève autour du pli qui le touche
-    side = bend_about(side, first, -angle)
+    # La tranche reste à plat. Le côté du zigzag se plie vers le bas, autour du pli vallée,
+    # et le côté des chiffres vers le haut, autour du pli montagne
+    side = bend_about(side, first, angle)
     digits = bend_about(digits, second, angle)
-    zigzag, *numbers = piece.engravings
+    zigzag, *others = piece.engravings
+    numbers = [w for w in others if second < w.bounding_box().center().X]
+    smileys = [w for w in others if first < w.bounding_box().center().X < second]
+    top = Location((0, 0, thickness))
     lines = u.engrave(
         [
-            bend_about(zigzag.moved(Location((0, 0, thickness))), first, -angle),
-            *(
-                bend_about(number.moved(Location((0, 0, thickness))), second, angle)
-                for number in numbers
-            ),
+            bend_about(zigzag.moved(top), first, angle),
+            *(bend_about(number.moved(top), second, angle) for number in numbers),
+            *(smiley.moved(top) for smiley in smileys),
         ],
         Plane.XY,
     )

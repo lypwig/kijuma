@@ -45,6 +45,7 @@ from .nest import (
     used_length,
 )
 from .pdf import write_pdf
+from .smiley import mood, smiley_lines
 from .text import text_strokes
 
 logger = logging.getLogger(__name__)
@@ -329,13 +330,31 @@ def calibration_digits(x: float, length: float) -> list[Wire]:
     ]
 
 
+def calibration_smileys(x: float, length: float) -> list[Wire]:
+    """Retourne les smileys de tous les types, de haut en bas, centrés sur `x`."""
+    size, margin = c.booklet.pages.smiley_size, c.accessories.test_board.margin
+    count = len(c.merit_profile.dials.labels)
+    pitch = (length - 2 * margin - size) / (count - 1) if count > 1 else 0
+    return [
+        wire
+        for rank in range(count)
+        for wire in smiley_lines(
+            (x, length - margin - size / 2 - rank * pitch),
+            mood(rank, count),
+            size,
+        )
+    ]
+
+
 def calibration_piece() -> Piece:
     """
     Retourne la platine de test des paramètres de découpe.
 
     Un rectangle aux coins arrondis, plié sur sa longueur par 2 traits parallèles au
-    milieu, espacés de `accessories.test_board.fold_gap`. Un côté porte un zigzag gravé,
-    l'autre les chiffres de 0 à 9, de la taille de ceux de la jauge.
+    milieu, espacés de `accessories.test_board.fold_gap` : un pli vallée, puis un pli
+    montagne. Un côté porte un zigzag gravé, l'autre les chiffres de 0 à 9, de la taille de
+    ceux de la jauge, et entre les plis, les smileys de tous les types, du sourire à la
+    colère.
     """
     length, width = c.accessories.test_board.width, c.accessories.test_board.height
     rect = Face.make_rect(width, length).moved(Location((width / 2, length / 2, 0)))
@@ -343,15 +362,21 @@ def calibration_piece() -> Piece:
 
     # Les 2 plis encadrent la tranche : chaque côté est large de la moitié du reste
     side = (width - c.accessories.test_board.fold_gap) / 2
-    folds = [Edge.make_line((x, 0, 0), (x, length, 0)) for x in (side, width - side)]
-    engravings = [zigzag(side / 2, length), *calibration_digits(width - side / 2, length)]
-    # Les côtés se relèvent vers le dessous : des plis vallée
+    valley, mountain = (
+        Edge.make_line((x, 0, 0), (x, length, 0)) for x in (side, width - side)
+    )
+    engravings = [
+        zigzag(side / 2, length),
+        *calibration_digits(width - side / 2, length),
+        *calibration_smileys(width / 2, length),
+    ]
     return Piece(
         c.accessories.test_board.group_label,
         outline,
         [outline.outer_wire()],
-        folds,
+        [valley],
         engravings,
+        mountain_folds=[mountain],
     )
 
 

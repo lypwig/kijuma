@@ -7,17 +7,21 @@
   {
     "label": "export",
     "command": "nix-shell --run 'uv run kijuma export'",
+    "reveal": "no_focus",
   },
   {
     "label": "patch",
     "command": "nix-shell --run 'wl-paste > git.diff' && git apply git.diff",
+    "reveal": "no_focus",
   },
   {
     "label": "check",
     "command": "nix-shell --run 'uv run poe check'",
+    "reveal": "no_focus",
   },
   {
     "label": "test",
     "command": "nix-shell --run 'uv run pytest'",
+    "reveal": "no_focus",
   }
 ]

@@ -2,7 +2,7 @@
 
 import re
 from collections.abc import Callable
-from itertools import combinations
+from itertools import combinations, pairwise
 from math import hypot, pi
 from pathlib import Path
 from unittest.mock import patch
@@ -25,6 +25,7 @@ from kijuma.export import (
     PDF_FILE,
     calibration_piece,
     calibration_pieces,
+    calibration_smileys,
     check_config,
     cover_piece,
     dial_pieces,
@@ -48,6 +49,7 @@ from kijuma.nest import (
     nest,
     used_length,
 )
+from kijuma.smiley import mood, smiley_lines
 
 EYES_AND_MOUTH = 3
 TOLERANCE = 1e-3  # mm
@@ -775,35 +777,62 @@ def test_display_stand_pattern_folds_the_other_way() -> None:
     assert pytest.approx(box.max.X, abs=1e-3) == cut.max.X
 
 
-def test_calibration_piece_is_a_folded_strip_with_a_zigzag_and_digits() -> None:
-    """La platine de test mesure 20x50, pliée par 2 traits, avec zigzag et 10 chiffres."""
+def test_calibration_piece_is_a_folded_strip_with_zigzag_digits_smileys() -> None:
+    """La platine de test est pliée par 2 traits, avec zigzag, chiffres et smileys."""
     length, width = c.accessories.test_board.width, c.accessories.test_board.height
     gap = c.accessories.test_board.fold_gap
     piece = calibration_piece()
     box = piece.outline.bounding_box()
     assert pytest.approx((width, length)) == (box.size.X, box.size.Y)
-    # Les 2 traits sont parallèles, sur toute la longueur, espacés de `fold_gap`, et
-    # centrés sur la platine
-    first, second = sorted(piece.folds, key=lambda f: f.center().X)
-    assert len(piece.folds) == 2  # noqa: PLR2004
-    assert not piece.mountain_folds
+    # Un pli vallée, puis un pli montagne : parallèles, sur toute la longueur, espacés de
+    # `fold_gap`, et centrés sur la platine
+    assert len(piece.folds) == len(piece.mountain_folds) == 1
+    first, second = piece.folds[0], piece.mountain_folds[0]
     for fold in (first, second):
         assert fold.length == pytest.approx(length)
         assert pytest.approx(fold.end_point().X) == fold.start_point().X
     assert pytest.approx(gap) == second.center().X - first.center().X
     assert pytest.approx(width / 2) == (first.center().X + second.center().X) / 2
-    zigzag, *digits = piece.engravings
+    zigzag, *others = piece.engravings
     # Le zigzag est d'un côté des plis, les chiffres de l'autre, tous sur la platine
     assert first.center().X > zigzag.bounding_box().max.X
+    digits = [w for w in others if w.bounding_box().center().X > second.center().X]
     digits_box = Compound(digits).bounding_box()
     assert second.center().X < digits_box.min.X
     assert length / 2 < digits_box.size.Y
+    # Les smileys sont entre les plis
+    smileys = [w for w in others if w not in digits]
+    assert len(smileys) == len(calibration_smileys(width / 2, length))
+    smileys_box = Compound(smileys).bounding_box()
+    assert smileys_box.min.X > first.center().X
+    assert smileys_box.max.X < second.center().X
     for wire in piece.engravings:
         inner = wire.bounding_box()
         assert inner.min.X >= box.min.X
         assert inner.max.X <= box.max.X
         assert inner.min.Y >= box.min.Y
         assert inner.max.Y <= box.max.Y
+
+
+def test_calibration_smileys_are_all_the_moods_between_the_folds() -> None:
+    """Il y a un smiley par type : yeux et bouche, du sourire en haut à la colère en bas."""
+    width, length = c.accessories.test_board.height, c.accessories.test_board.width
+    count = len(c.merit_profile.dials.labels)
+    wires = calibration_smileys(width / 2, length)
+    expected = [
+        smiley_lines((0, 0), mood(rank, count), c.booklet.pages.smiley_size)
+        for rank in range(count)
+    ]
+    assert len(wires) == sum(len(x) for x in expected)
+    # Chaque smiley est sous le précédent, de la même taille
+    tops = [
+        Compound(wires[sum(len(x) for x in expected[:rank]) :][: len(expected[rank])])
+        .bounding_box()
+        .max.Y
+        for rank in range(count)
+    ]
+    assert tops == sorted(tops, reverse=True)
+    assert all(a > b for a, b in pairwise(tops))
 
 
 def test_calibration_pieces_follow_their_amount() -> None:
@@ -1013,8 +1042,8 @@ def test_stand_folds_are_valleys_or_mountains_by_their_direction() -> None:
         assert box.min.Y - TOLERANCE <= fold.center().Y <= box.max.Y + TOLERANCE
 
 
-def test_calibration_piece_folds_are_valleys() -> None:
-    """Les côtés de la platine de test se relèvent vers le dessous : plis vallée."""
+def test_calibration_piece_has_a_valley_and_a_mountain_fold() -> None:
+    """La platine de test a un pli vallée, du côté du zigzag, et un pli montagne."""
     piece = calibration_piece()
-    assert not piece.mountain_folds
-    assert len(piece.folds) == 2  # noqa: PLR2004
+    assert len(piece.folds) == len(piece.mountain_folds) == 1
+    assert piece.folds[0].center().X < piece.mountain_folds[0].center().X
