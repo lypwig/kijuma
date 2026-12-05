@@ -25,6 +25,7 @@ from kijuma.base import (
     tab_line_start,
     top_arc_radius,
     wedge_hinge_z,
+    wedge_length,
     wedge_plane,
     wedge_tab_center,
     wrap_arc_end,
@@ -316,6 +317,28 @@ def corner_fillet_centers() -> list[tuple[float, float]]:
     return [corner, arc]
 
 
+def band_fillet_centers() -> list[tuple[float, float]]:
+    """Retourne les centres des congés de la bande, du côté sous le tenon et du pied."""
+    dx, dy = wrap_tab_direction()
+    nx, ny = wrap_tab_out()
+    r, gap, radius = c.construction.fillet.large, wrap_tab_gap(), u.dial_radius
+    # En haut, le coin est entre la découpe oblique, qui passe par le rivet, et le cercle
+    # du diamètre des cadrans : le centre est à `r` de la découpe, côté matière, et à
+    # `rayon - r` du rivet
+    along = sqrt((radius - r) ** 2 - r**2)
+    top = along * dx - r * nx, along * dy - r * ny
+    # Sous le tenon, le coin est entre la charnière et le côté gauche du présentoir : le
+    # centre est à `r` de l'un et de l'autre, côté matière
+    x = -c.merit_profile.display_stand.size / 2 + r
+    side = x, (-gap - r - x * nx) / ny
+    # Au pied de la bande, le coin rentrant est entre l'arc de la gravure et la découpe
+    # oblique : le centre est dans le vide, à `r` de la découpe et à `rayon + r` du rivet
+    base = u.tab_base_radius
+    along = sqrt((base + r) ** 2 - r**2)
+    foot = along * dx + r * nx, along * dy + r * ny
+    return [top, side, foot]
+
+
 def strip_arcs(body: Solid) -> list[Edge]:
     """Retourne les mini arrondis du bord de l'échancrure du tenon de droite."""
     (strip,) = strips()
@@ -358,14 +381,14 @@ def inner_fillet_center() -> tuple[float, float]:
     """Retourne le centre de l'arrondi du coin rentrant, où la bande quitte le cadran."""
     nx, ny = wrap_tab_out()
     dx, dy = wrap_tab_direction()
-    small, gap = c.construction.fillet.light, wrap_tab_gap()
+    small, gap = c.construction.fillet.large, wrap_tab_gap()
     # Le centre est à `small` de la charnière, côté vide, et à `rayon + small` du rivet
     along = sqrt((u.dial_radius + small) ** 2 - (gap - small) ** 2)
     return along * dx - (gap - small) * nx, along * dy - (gap - small) * ny
 
 
-def test_wrap_has_five_rounded_corners(body: Solid) -> None:
-    """Le coin haut droit, le haut de l'arc, son bas et le disque sont arrondis."""
+def test_wrap_has_eight_rounded_corners(body: Solid) -> None:
+    """Le coin haut droit, l'arc, la bande, le tenon et le disque sont arrondis."""
     centers = sorted((e.arc_center.X, e.arc_center.Z) for e in wrap_arcs(body))
     # Le coin rentrant est au bas de l'arc, au-dessus du tenon : son arrondi touche le
     # cercle en dehors, et le bord qui prolonge la charnière, côté vide
@@ -378,7 +401,7 @@ def test_wrap_has_five_rounded_corners(body: Solid) -> None:
         u.polar_point(u.disc_radius + small, angle)
         for angle in (u.travel_margin + gap, 180 - u.travel_margin - gap)
     ]
-    expected = sorted([inner, *disc, *corner_fillet_centers()])
+    expected = sorted([inner, *disc, *band_fillet_centers(), *corner_fillet_centers()])
     assert len(centers) == len(expected)
     for center, target in zip(centers, expected, strict=True):
         assert center == pytest.approx(target, abs=TOLERANCE)
@@ -539,7 +562,7 @@ def test_wrap_vertical_slits_are_a_single_open_line() -> None:
 
 def test_wrap_inner_corner_above_the_tab_is_rounded(body: Solid) -> None:
     """Le coin rentrant, où la bande quitte le cadran sur la charnière, est arrondi."""
-    small = c.construction.fillet.light
+    small = c.construction.fillet.large
     center = inner_fillet_center()
     arcs = [
         e
@@ -742,8 +765,9 @@ def test_strip_head_widens_in_the_window_then_narrows_behind_the_panel(body: Sol
     # Derrière, il rétrécit de nouveau, jusqu'à la largeur de la fenêtre au bout
     behind = u.base_back + c.merit_profile.strip.overhang / 2
     assert strip_width_at(body, strip, behind) == pytest.approx(window + barb / 2, abs=0.05)
+    # Les 2 angles du bout sont arrondis : tout au bout, il est un peu moins large
     tip = u.base_back + c.merit_profile.strip.overhang - 0.01
-    assert strip_width_at(body, strip, tip) == pytest.approx(window, abs=0.05)
+    assert strip_width_at(body, strip, tip) < window - 0.05
 
 
 def test_foot_text_gathers_the_project_values_and_the_date() -> None:
@@ -1062,3 +1086,61 @@ def test_front_panel_covers_the_band_beside_the_tab(body: Solid) -> None:
     # Devant le tenon, entre la charnière et la découpe, il n'y en a pas non plus
     near, far = wrap_tab_hinge()
     assert not inside(((near[0] + far[0]) * dx + (near[1] + far[1]) * dy) / 2, gap - 1)
+
+
+def test_back_panel_cut_has_rounded_lower_corners(body: Solid) -> None:
+    """Les 2 coins du bord bas de la découpe sont arrondis : sur le cercle, et au côté."""
+    dx, dy = wrap_tab_direction()
+    nx, ny = wrap_tab_out()
+    r, radius = c.construction.fillet.large, u.tab_base_radius
+    # Sur le cercle, le coin est rentrant : le centre est dans la découpe, à `r` du bord
+    # radial, et à `rayon + r` du rivet
+    along = sqrt((radius + r) ** 2 - r**2)
+    circle = along * dx + r * nx, along * dy + r * ny
+    # Au côté, le coin est convexe : le centre est dans la matière, à `r` du bord et du côté
+    x = -c.merit_profile.display_stand.size / 2 + r
+    side = x, (-r - x * nx) / ny
+    for center in (circle, side):
+        arcs = [
+            e
+            for e in body.edges()
+            if e.geom_type == GeomType.CIRCLE
+            and e.radius == pytest.approx(r, abs=TOLERANCE)
+            and wrap_outer_y() + c.materials.cardboard.thickness < e.center().Y
+            and hypot(e.arc_center.X - center[0], e.arc_center.Z - center[1]) < TOLERANCE
+        ]
+        assert arcs, f"congé introuvable en {center}"
+
+
+def test_strip_tips_have_light_rounded_corners(body: Solid) -> None:
+    """Les 2 angles du bout de chaque tenon, derrière le panneau arrière, sont arrondis."""
+    tip = u.base_back + c.merit_profile.strip.overhang - u.min_gap
+    arcs = [
+        e
+        for e in body.edges()
+        if e.geom_type == GeomType.CIRCLE
+        and e.radius == pytest.approx(c.construction.fillet.light, abs=TOLERANCE)
+        and tip - c.construction.fillet.light - TOLERANCE < e.center().Y
+    ]
+    # 2 tenons, 2 angles chacun, sur les 2 faces de la tôle
+    assert len(arcs) >= 4  # noqa: PLR2004
+
+
+def test_wedge_cut_has_rounded_top_corners(body: Solid) -> None:
+    """Les 2 coins du haut de la découpe en U du cale-pied, sur le panneau arrière."""
+    r = c.construction.fillet.large
+    allowance = fold_angles()[1] * (
+        c.construction.bend.radius + c.materials.cardboard.thickness / 2
+    )
+    top = wedge_hinge_z() + wedge_length() + allowance
+    for side in (-1, 1):
+        center = side * (c.merit_profile.wedge.width / 2 - r), top - r
+        arcs = [
+            e
+            for e in body.edges()
+            if e.geom_type == GeomType.CIRCLE
+            and e.radius == pytest.approx(r, abs=TOLERANCE)
+            and wrap_outer_y() + c.materials.cardboard.thickness < e.center().Y
+            and hypot(e.arc_center.X - center[0], e.arc_center.Z - center[1]) < TOLERANCE
+        ]
+        assert arcs, f"congé introuvable en {center}"

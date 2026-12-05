@@ -18,6 +18,7 @@ from . import utils as u
 from .text import text_strokes
 
 base_view_angle = len(c.merit_profile.dials.labels) * u.tab_step_angle
+TIP_REACH = 0.05  # écart maximal à la hauteur du bout des tenons pour en être un coin
 BISECTIONS = 60  # itérations de la dichotomie des angles du pied
 
 
@@ -242,7 +243,14 @@ def cut_wedge(sheet: BuildSheet) -> None:
         Locations((0, wedge_hinge_z() + height / 2)),
     ):
         Rectangle(width, height)
-    u.sketch_on(sheet, Plane((0, 0, back_panel_z(sheet))), window.sketch, Mode.SUBTRACT)
+    z = back_panel_z(sheet)
+    u.sketch_on(sheet, Plane((0, 0, z)), window.sketch, Mode.SUBTRACT)
+
+    # Congés des 2 coins du haut de la découpe en U
+    for side in (-1, 1):
+        point = side * width / 2, wedge_hinge_z() + height, z
+        vertex = sheet.vertices().sort_by_distance(point)[0]
+        fillet([vertex], c.construction.fillet.large)
 
 
 def trim_wedge(sheet: BuildSheet) -> None:
@@ -563,9 +571,17 @@ def round_front(sheet: BuildSheet) -> None:
     for corner in [(half, u.cut_height(half)), wrap_arc_start()]:
         fillet([front_vertex(sheet, corner)], c.construction.fillet.large)
 
-    # Le coin rentrant au bas de l'arc, où il rejoint le bord qui prolonge la charnière, au-
-    # dessus du tenon. Ce bord est court : l'arrondi est petit.
-    fillet([front_vertex(sheet, wrap_band_start())], c.construction.fillet.light)
+    # Les coins de la bande qui recouvre le cadran : en haut, où son bord suit le cercle
+    # du diamètre des cadrans, et en bas, où elle rejoint la charnière du tenon gauche.
+    # Le bord de la charnière rejoint aussi le côté du présentoir, sous le tenon.
+    dx, dy = wrap_tab_direction()
+    corners = [wrap_band_start(), (u.dial_radius * dx, u.dial_radius * dy)]
+    corners.append(wrap_hinge_point(wrap_tab_limits()[1]))
+
+    # Le pied de la bande, où l'arc de la gravure rejoint la découpe oblique
+    corners.append((u.tab_base_radius * dx, u.tab_base_radius * dy))
+    for corner in corners:
+        fillet([front_vertex(sheet, corner)], c.construction.fillet.large)
 
     # Mini arrondis des coins rentrants, de part et d'autre du disque, où il rejoint les
     # bords de la découpe. La sélection est refaite après chaque arrondi : les sommets
@@ -727,10 +743,15 @@ def cut_back_window(sheet: BuildSheet) -> None:
     z = back_panel_z(sheet)
     u.sketch_on(sheet, Plane((0, 0, z)), window.sketch, Mode.SUBTRACT)
 
-    # Congés des 2 coins du bord haut : au côté du panneau, et sur le cercle de la gravure
+    # Congés des coins des bords haut et bas : au côté du panneau, et sur le cercle de la
+    # gravure. Le bord bas est radial : il rejoint le cercle à `radius` du rivet dans sa
+    # direction, et le côté gauche à `tab_line_end`.
     half, radius = c.merit_profile.display_stand.size / 2, u.tab_base_radius
-    for x in (-half, -sqrt(radius**2 - level**2)):
-        vertex = sheet.vertices().sort_by_distance((x, level, z))[0]
+    dx, dy = wrap_tab_direction()
+    corners = [(-half, level), (-sqrt(radius**2 - level**2), level)]
+    corners += [(radius * dx, radius * dy), tab_line_end()]
+    for x, y in corners:
+        vertex = sheet.vertices().sort_by_distance((x, y, z))[0]
         fillet([vertex], c.construction.fillet.large)
 
 
@@ -756,6 +777,13 @@ def round_back_top(sheet: BuildSheet) -> None:
         for side in (-1, 1):
             vertex = sheet.vertices().sort_by_distance((side * x, y, z))[0]
             fillet([vertex], c.construction.fillet.large)
+
+
+def round_tips(sheet: BuildSheet) -> None:
+    """Arrondit finement les 2 angles du bout de chaque tenon, derrière le panneau."""
+    tip = u.base_back + c.merit_profile.strip.overhang - u.min_gap
+    corners = [v for v in sheet.vertices() if abs(v.Z + tip) < TIP_REACH]
+    fillet(corners, c.construction.fillet.light)
 
 
 def base_sheet() -> tuple[Part, BuildSheet]:
@@ -843,6 +871,7 @@ def base_sheet() -> tuple[Part, BuildSheet]:
                 cut_strip_window(sheet, wall, angle, width)
 
             fold_tab(sheet)
+            round_tips(sheet)
             fold_wedge(sheet)
             fold_foot(sheet)
         thicken()
