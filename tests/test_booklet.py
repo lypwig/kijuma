@@ -109,6 +109,23 @@ def foot_corner_area(reach: float) -> float:
     return c.construction.fillet.light**2 * (1 / tan(angle / 2) - (pi - angle) / 2)
 
 
+def rivet_disc_area() -> float:
+    """
+    Retourne l'aire du disque du rivet qu'épargne la coupe au-dessus d'un onglet.
+
+    La coupe, sur la profondeur des onglets depuis le bord gauche, s'arrête sous le haut du
+    1er onglet. Elle n'entame pas le disque de rayon `rivet_inset` autour du rivet.
+    """
+    inset = c.booklet.general.rivet_inset
+    reach = c.booklet.tabs.height
+    cut = Pos(-inset, inset - c.booklet.tabs.position) * Rectangle(
+        reach,
+        2 * inset,
+        align=(Align.MIN, Align.MAX),
+    )
+    return (Circle(inset) & cut).area
+
+
 def corners(radius: float) -> float:
     """Retourne l'aire que retire un arrondi de ce rayon à un angle droit."""
     return (1 - pi / 4) * radius**2
@@ -150,6 +167,9 @@ def test_pages_are_squarish_with_rounded_corners(pages: list[Shape]) -> None:
         if slot != len(pages) - 1:
             reach -= c.booklet.tabs.height
         expected = area - swing_sliver(reach) - foot_corner_area(reach)
+        # Au-dessus de son onglet, la coupe épargne le disque du rivet, sauf pour la 1ère
+        if slot:
+            expected += rivet_disc_area()
         assert volume(page) / box.size.Y == pytest.approx(expected, abs=1), f"page {slot}"
 
 
@@ -487,7 +507,10 @@ def test_top_left_corner_is_rounded_around_the_rivet(
             if e.geom_type == GeomType.CIRCLE
             and e.radius == pytest.approx(c.booklet.general.rivet_inset, abs=TOLERANCE)
         ]
-        assert len(arcs) == faces  # un arc par face de feuillet
+        # Un arc par face de feuillet. Au-dessus de son onglet, la coupe de la page épargne
+        # un arc de plus par face, de même rayon, autour du rivet
+        spared = 2 if part in pages[1:] else 0
+        assert len(arcs) == faces + spared
         for arc in arcs:
             assert pytest.approx(center.X, abs=TOLERANCE) == arc.arc_center.X
             assert pytest.approx(center.Z, abs=TOLERANCE) == arc.arc_center.Z

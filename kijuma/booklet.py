@@ -190,7 +190,8 @@ def leaf(
                 Rectangle(width(), top - bottom)
             if slot is not None:
                 # Au-dessus et au-dessous de l'onglet, la page est coupée sur la profondeur
-                # des onglets, depuis son bord gauche
+                # des onglets, depuis son bord gauche, sans entamer le disque de rayon
+                # `rivet_inset` autour du rivet
                 for high, low in (
                     (tabs_top, tabs_top - slot * pitch),
                     (tabs_top - (slot + 1) * pitch, bottom),
@@ -198,13 +199,15 @@ def leaf(
                     if high - low > EPSILON:
                         # La coupe déborde à gauche, et en bas au pli
                         below = 1 if low == bottom else 0
-                        with Locations((left - 1, low - below)):
-                            Rectangle(
-                                reach + 1,
-                                high - low + below,
-                                align=(Align.MIN, Align.MIN),
-                                mode=Mode.SUBTRACT,
-                            )
+                        # Elle laisse un arc de cercle autour du rivet, de `rivet_inset`
+                        cut = Pos(left - 1, low - below) * Rectangle(
+                            reach + 1,
+                            high - low + below,
+                            align=(Align.MIN, Align.MIN),
+                            mode=Mode.PRIVATE,
+                        )
+                        spare = Circle(c.booklet.general.rivet_inset, mode=Mode.PRIVATE)
+                        insert(cut - spare, mode=Mode.SUBTRACT)
 
                 # Le bas gauche, qui passe sous le rivet quand la page pivote, est coupé en
                 # arc de cercle centré sur le rivet, tangent au bas de la page, pour ne pas
