@@ -1,6 +1,6 @@
 """Vérifie que le développé des cadrans ne se superpose pas."""
 
-from math import hypot, pi, radians, sqrt
+from math import cos, hypot, pi, radians, sin, sqrt
 
 import pytest
 from build123d import *
@@ -49,13 +49,17 @@ def test_dial_has_only_the_rivet_hole_and_the_window(index: int) -> None:
 
 
 def test_dial_corner_right_of_the_disc_is_rounded() -> None:
-    """Le coin à droite du disque, entre son arc et le bord plat, est arrondi."""
+    """Le coin à droite du disque, entre son arc et le bord de droite, est arrondi."""
     # Le centre est à `construction.fillet.large` au-dessus du bord plat et à `rayon +
     # construction.fillet.large` du rivet
     inner = u.disc_radius
-    expected = (
-        sqrt((inner + c.construction.fillet.large) ** 2 - c.construction.fillet.large**2),
-        c.construction.fillet.large,
+    expected = right_edge_turn(
+        (
+            sqrt(
+                (inner + c.construction.fillet.large) ** 2 - c.construction.fillet.large**2,
+            ),
+            c.construction.fillet.large,
+        ),
     )
     arcs = [
         e
@@ -65,6 +69,13 @@ def test_dial_corner_right_of_the_disc_is_rounded() -> None:
         and pytest.approx(expected, abs=TOLERANCE) == (e.arc_center.X, e.arc_center.Z)
     ]
     assert arcs
+
+
+def right_edge_turn(point: tuple[float, float]) -> tuple[float, float]:
+    """Tourne un point du bord plat de droite avec ce bord, qui dépasse de `outer_angle`."""
+    angle = radians(c.merit_profile.dials.outer_angle - 180)
+    x, z = point
+    return x * cos(angle) - z * sin(angle), x * sin(angle) + z * cos(angle)
 
 
 def front_arcs(index: int, radius: float) -> list[Edge]:
@@ -86,7 +97,7 @@ def test_outer_corners_of_the_flat_edge_are_rounded() -> None:
     inner = u.tab_base_radius
     # Le centre d'un arrondi est à `radius` sous le bord plat, à `rayon - radius` du rivet
     left = -sqrt((inner - radius) ** 2 - radius**2), -radius
-    right = sqrt((u.dial_radius - radius) ** 2 - radius**2), -radius
+    right = right_edge_turn((sqrt((u.dial_radius - radius) ** 2 - radius**2), -radius))
     centers = [(e.arc_center.X, e.arc_center.Z) for e in front_arcs(index, radius)]
     for expected in (left, right):
         assert any(center == pytest.approx(expected, abs=TOLERANCE) for center in centers)

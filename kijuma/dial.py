@@ -22,7 +22,11 @@ def rounded_corners(vertices: ShapeList[Vertex], tab_angle: float) -> list[Verte
     # Les coins extérieurs du bord plat : le départ de l'onglet, à gauche, et le bout de
     # l'arc extérieur, à droite. Le premier est déjà arrondi sur le cadran sans onglet.
     outer = u.polar_vertices(vertices, 180, (tab_radii[1],))
-    outer += u.polar_vertices(vertices, 0, (tab_radii[0],))
+    outer += u.polar_vertices(
+        vertices,
+        c.merit_profile.dials.outer_angle - 180,
+        (tab_radii[0],),
+    )
     return corners + [p for p in outer if p not in corners]
 
 
@@ -68,6 +72,7 @@ def dial_sheet(tab_angle: float) -> tuple[Part, BuildSheet]:
             Circle(u.disc_radius)
             Circle(u.tab_base_radius, -180, None)
             Circle(u.dial_radius, -180 + tab_angle, None)
+            Circle(u.dial_radius, c.merit_profile.dials.outer_angle - 180, None)
 
             fillet(
                 rounded_corners(sketch.vertices(), tab_angle),

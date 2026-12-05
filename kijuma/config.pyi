@@ -119,13 +119,14 @@ class _MeritProfileDials:
     tab_height: int
     smiley_size: int
     window_width: int
+    outer_angle: int
     window_angle: int
     window_margin: int
 
 class _BookletGeneral:
     group_label: str
-    height: float
     width: int
+    height: int
     rivet_inset: float
 
 class _BookletCover:
@@ -140,7 +141,7 @@ class _BookletPages:
     animation_angle: int
 
 class _BookletTabs:
-    height: int
+    height: float
     position: float
 
 class _AccessoriesDipsticks:
@@ -149,7 +150,7 @@ class _AccessoriesDipsticks:
     digit_size: float
     digit_gap: float
     digit_step_from: int
-    ear_length: int
+    ear_length: float
     bottom_depth: int
     notch_width: int
 

@@ -180,6 +180,7 @@ merit_profile:
     tab_height: 5  # largeur des onglets des cadrans
     smiley_size: 5  # taille des smileys gravés sur les onglets
     window_width: 15  # largeur de la fenêtre circulaire du disque central
+    outer_angle: 183  # angle de l'arc extérieur des cadrans, au-delà du bord plat
     window_angle: 130  # angle de la fenêtre, centrée vers le demi-cercle extérieur
     window_margin: 5  # écart entre la fenêtre et le bord du disque central
 
