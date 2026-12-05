@@ -124,23 +124,24 @@ class _MeritProfileDials:
 
 class _BookletGeneral:
     group_label: str
-    size: float
-    rivet_inset: int
+    height: float
+    width: int
+    rivet_inset: float
 
 class _BookletCover:
     group_label: str
     clearance: float
-    notch_rib: float
+    notch_rib: int
 
 class _BookletPages:
     group_label: str
+    smiley_size: int
+    smiley_gap: int
     animation_angle: int
-    smiley_size: float
-    smiley_gap: float
 
 class _BookletTabs:
     height: int
-    position: int
+    position: float
 
 class _AccessoriesDipsticks:
     group_label: str

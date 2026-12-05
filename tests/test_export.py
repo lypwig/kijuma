@@ -517,7 +517,7 @@ def test_cover_is_one_strip_with_two_folds() -> None:
     piece = cover_piece()
     box = piece.outline.bounding_box()
     flap = (
-        c.booklet.general.size
+        c.booklet.general.height
         - c.materials.cardboard.thickness
         - c.construction.bend.radius
     )

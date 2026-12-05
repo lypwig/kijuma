@@ -25,14 +25,14 @@ def center_x() -> float:
 
 def center_z() -> float:
     """Retourne la hauteur du centre du livret, dont le bas est celui du présentoir."""
-    return c.booklet.general.size / 2 - u.base_half_width
+    return c.booklet.general.height / 2 - u.base_half_width
 
 
 def rivet_position() -> tuple[float, float]:
     """Retourne la position (x, z) du rivet, dans le coin haut gauche du livret."""
     inset = c.booklet.general.rivet_inset
     return center_x() - (width() / 2 - inset), center_z() + (
-        c.booklet.general.size / 2 - inset
+        c.booklet.general.height / 2 - inset
     )
 
 
@@ -50,7 +50,7 @@ def fold_height() -> float:
     """Retourne la hauteur où la couverture quitte le pli, au-dessus du bas du livret."""
     return (
         center_z()
-        - c.booklet.general.size / 2
+        - c.booklet.general.height / 2
         + c.materials.cardboard.thickness
         + c.construction.bend.radius
     )
@@ -59,22 +59,15 @@ def fold_height() -> float:
 def leaf_height() -> float:
     """Retourne la hauteur d'un feuillet : celle du livret, moins le pli."""
     return (
-        c.booklet.general.size
+        c.booklet.general.height
         - c.materials.cardboard.thickness
         - c.construction.bend.radius
     )
 
 
 def width() -> float:
-    """
-    Retourne la largeur du livret, qui rend carrée la partie visible d'un feuillet déplié.
-
-    Un feuillet déplié pivote de 90° autour du rivet, et dépasse du haut du livret : cette
-    partie visible a pour hauteur la largeur du feuillet, moins deux fois le retrait du
-    rivet, et pour largeur la hauteur du feuillet. Elle est carrée si la largeur est la
-    hauteur du feuillet, plus deux fois le retrait du rivet.
-    """
-    return leaf_height() + 2 * c.booklet.general.rivet_inset
+    """Retourne la largeur du livret, réglée indépendamment de sa hauteur."""
+    return c.booklet.general.width
 
 
 def tabs_length() -> float:
@@ -182,7 +175,7 @@ def leaf(
     sur le livret : l'animer tourne donc autour du rivet.
     """
     x, z = rivet_position()
-    top = center_z() - z + c.booklet.general.size / 2
+    top = center_z() - z + c.booklet.general.height / 2
     bottom = fold_height() - z
     left = center_x() - x - width() / 2
     right = left + width()
@@ -296,7 +289,7 @@ def cover() -> Part:
 def smiley_center(rank: int) -> tuple[float, float]:
     """Retourne le centre du smiley de la page n° `rank`, sur son onglet, dans (X, Z)."""
     left = center_x() - width() / 2
-    top = center_z() + c.booklet.general.size / 2 - c.booklet.tabs.position
+    top = center_z() + c.booklet.general.height / 2 - c.booklet.tabs.position
     x = left + c.booklet.pages.smiley_gap + c.booklet.pages.smiley_size / 2
     return x, top - (rank + 0.5) * tab_pitch()
 

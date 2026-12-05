@@ -193,7 +193,8 @@ booklet:
   # Paramètres globaux
   general:
     group_label: "Livret"
-    size: 75  # hauteur des couvertures et des pages (leur largeur en découle)
+    width: 90
+    height: 75
     rivet_inset: 7.5  # distance du rivet au coin haut gauche
 
   # Couverture

@@ -70,7 +70,7 @@ def pin() -> Shape:
 
 def fold_top() -> float:
     """Retourne la hauteur de la couverture ou d'une page, au-dessus du pli."""
-    return fold_height() - center_z() + c.booklet.general.size / 2
+    return fold_height() - center_z() + c.booklet.general.height / 2
 
 
 def volume(part: Shape) -> float:
@@ -80,7 +80,7 @@ def volume(part: Shape) -> float:
 
 def tabs_top() -> float:
     """Retourne la hauteur du haut du 1er onglet, sur le bord gauche du livret."""
-    return center_z() + c.booklet.general.size / 2 - c.booklet.tabs.position
+    return center_z() + c.booklet.general.height / 2 - c.booklet.tabs.position
 
 
 def tab_z(rank: int) -> float:
@@ -130,7 +130,7 @@ def test_booklet_has_a_single_cover_around_the_pages(
 
 def test_pages_are_squarish_with_rounded_corners(pages: list[Shape]) -> None:
     """Les pages sont à coins ronds, de la `size` du livret, et reposent sur le pli."""
-    height = c.booklet.general.size - fold_top()
+    height = c.booklet.general.height - fold_top()
     hole = pi * (c.construction.rivets.diam / 2) ** 2
     # Les coins haut droit et bas droit sont arrondis, et le haut gauche autour du rivet.
     # Les autres coins de l'onglet se compensent, convexes comme concaves
@@ -168,12 +168,12 @@ def test_cover_is_two_flaps_joined_by_a_fold(cover: Shape) -> None:
     """La couverture est de la hauteur `size` et de la largeur du livret, pli en tube."""
     box = cover.bounding_box()
     assert pytest.approx(booklet_width(), abs=TOLERANCE) == box.size.X
-    assert pytest.approx(c.booklet.general.size, abs=TOLERANCE) == box.size.Z
+    assert pytest.approx(c.booklet.general.height, abs=TOLERANCE) == box.size.Z
     hole = pi * (c.construction.rivets.diam / 2) ** 2
     # Les deux côtés ont les coins haut gauche et droit arrondis, et leur bas se prolonge
     # par le pli. Chacun a une encoche en demi-cercle par onglet
     notch = pi * notch_radius() ** 2 / 2
-    back = booklet_width() * (c.booklet.general.size - fold_top()) - hole
+    back = booklet_width() * (c.booklet.general.height - fold_top()) - hole
     back -= corners(c.construction.fillet.large) + corners(c.booklet.general.rivet_inset)
     # Les entrées des encoches sont arrondies, 2 par encoche
     flap = back - len(c.merit_profile.dials.labels) * (notch + 2 * corners(mouth_radius()))
@@ -344,10 +344,10 @@ def test_rivet_is_in_the_top_left_corner(pin: Shape) -> None:
     center = pin.bounding_box().center()
     left = center_x() - booklet_width() / 2
     assert pytest.approx(left + c.booklet.general.rivet_inset, abs=TOLERANCE) == center.X
-    bottom = center_z() - c.booklet.general.size / 2
+    bottom = center_z() - c.booklet.general.height / 2
     assert (
         pytest.approx(
-            bottom + c.booklet.general.size - c.booklet.general.rivet_inset,
+            bottom + c.booklet.general.height - c.booklet.general.rivet_inset,
             abs=TOLERANCE,
         )
         == center.Z
@@ -590,7 +590,7 @@ def test_unfolded_leaf_is_square_above_the_booklet(pages: list[Shape]) -> None:
     """Déplié à 90°, un feuillet est carré dans la partie qui dépasse du haut du livret."""
     x, z = rivet_position()
     axis = Axis((x, 0, z), (0, 1, 0))
-    top = center_z() + c.booklet.general.size / 2
+    top = center_z() + c.booklet.general.height / 2
     for page in (pages[0], pages[-1]):
         turned = page.rotate(axis, -c.booklet.pages.animation_angle)
         above = turned & Pos(0, 0, top + 50) * Box(1000, 1000, 100)
