@@ -30,11 +30,8 @@ viewer:
 
   # Placement des modèles sur la vue
   positions:
-    booklet_distance: 30  # espace entre le présentoir et le livret
-    dipsticks_distance: 30  # écart entre le présentoir et les jauges posées au sol
-    dipsticks_gap: 10  # écart entre deux jauges posées au sol
-    proposals_distance: 30  # écart entre le présentoir et les libellés posés au sol
-    proposals_gap: 10  # écart entre deux libellés posés au sol
+    x_gap: 30  # écart horizontal entre les éléments (libellés, jauges, présentoir, livret)
+    y_gap: 10  # écart vers l'arrière entre les éléments (entre deux jauges ou deux libellés)
 
 
 # ==================

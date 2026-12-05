@@ -19,8 +19,8 @@ def stack_thickness() -> float:
 
 
 def center_x() -> float:
-    """Retourne l'abscisse du centre du livret, à `booklet_distance` du présentoir."""
-    return u.base_right + c.viewer.positions.booklet_distance + width() / 2
+    """Retourne l'abscisse du centre du livret, à `x_gap` du présentoir."""
+    return u.base_right + c.viewer.positions.x_gap + width() / 2
 
 
 def center_z() -> float:
@@ -360,7 +360,7 @@ def booklet() -> Compound:
     Construit le livret, à droite du présentoir, aligné sur lui par le bas et par le dos.
 
     Son dos est dans le plan du dos du présentoir, son bas à la hauteur du bas du
-    présentoir, et son bord gauche à `viewer.positions.booklet_distance` du bord droit du
+    présentoir, et son bord gauche à `viewer.positions.x_gap` du bord droit du
     présentoir. Sa couverture, pliée en bas et dont les deux côtés sont encochés à gauche
     devant chaque onglet, enferme les pages, une par cadran et du même nom. Le rivet est
     dans le coin haut gauche, tête avant contre la couverture avant.

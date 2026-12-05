@@ -184,10 +184,10 @@ def test_other_cards_are_between_the_display_and_the_proposals(
     display = base().bounding_box()
     for floor_card in cards:
         box = floor_card.bounding_box()
-        assert display.min.X - c.viewer.positions.dipsticks_distance == pytest.approx(
+        assert display.min.X - c.viewer.positions.x_gap == pytest.approx(
             box.max.X,
             abs=1,
         )
         assert box.min.X > proposal.bounding_box().max.X
     gap = cards[0].bounding_box().min.X - proposal.bounding_box().max.X
-    assert gap == pytest.approx(c.viewer.positions.proposals_distance)
+    assert gap == pytest.approx(c.viewer.positions.x_gap)

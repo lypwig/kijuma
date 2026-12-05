@@ -333,8 +333,7 @@ def test_booklet_is_beside_the_base_and_aligned_with_it(cover: Shape) -> None:
     """Le livret est à droite du présentoir, son bas et son dos alignés sur les siens."""
     box = cover.bounding_box()
     assert (
-        pytest.approx(u.base_right + c.viewer.positions.booklet_distance, abs=TOLERANCE)
-        == box.min.X
+        pytest.approx(u.base_right + c.viewer.positions.x_gap, abs=TOLERANCE) == box.min.X
     )
     assert pytest.approx(-u.base_half_width, abs=TOLERANCE) == box.min.Z
     assert pytest.approx(u.base_back, abs=TOLERANCE) == box.max.Y
@@ -377,14 +376,14 @@ def test_booklet_parts_do_not_intersect(
 
 
 def test_booklet_is_apart_from_the_base_by_the_distance() -> None:
-    """Le livret est à `booklet_distance` du présentoir, pièce la plus large du profil."""
+    """Le livret est à `x_gap` du présentoir, pièce la plus large du profil."""
     children = {p.label: p for p in assembly().children}
     # La distance se mesure au carton : le texte du pied est dessiné sur sa face intérieure
     profile = {p.label: p for p in children[c.merit_profile.general.group_label].children}
     gap = children[c.booklet.general.group_label].distance_to(
         profile[c.merit_profile.display_stand.group_label],
     )
-    assert gap == pytest.approx(c.viewer.positions.booklet_distance, abs=TOLERANCE)
+    assert gap == pytest.approx(c.viewer.positions.x_gap, abs=TOLERANCE)
 
 
 def box_faces(part: Shape) -> list[Face]:

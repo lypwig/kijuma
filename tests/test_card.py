@@ -359,7 +359,7 @@ def test_card_of_a_given_count_leaves_the_default_untouched() -> None:
 def test_other_cards_lie_flat_on_the_floor_left_of_the_display() -> None:
     """Une jauge au sol est à plat, sur le niveau du bas du présentoir, vers sa gauche."""
     floor = -u.base_half_width
-    right = -u.base_right - c.viewer.positions.dipsticks_distance
+    right = -u.base_right - c.viewer.positions.x_gap
     outline = card_outline().bounding_box()
     for rank in range(3):
         group = floor_card(8, rank, right)
@@ -372,6 +372,5 @@ def test_other_cards_lie_flat_on_the_floor_left_of_the_display() -> None:
         assert pytest.approx(outline.size.Y) == box.size.Y
         # Elles se suivent vers l'arrière, depuis le plan avant du présentoir
         assert (
-            pytest.approx(rank * (outline.size.Y + c.viewer.positions.dipsticks_gap))
-            == box.min.Y
+            pytest.approx(rank * (outline.size.Y + c.viewer.positions.y_gap)) == box.min.Y
         )

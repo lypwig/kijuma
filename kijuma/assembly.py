@@ -67,10 +67,10 @@ def merit_profile() -> Compound:
     right = -u.base_right
     floor = []
     if other_counts:
-        right -= c.viewer.positions.dipsticks_distance
+        right -= c.viewer.positions.x_gap
         floor += [floor_card(count, rank, right) for rank, count in enumerate(other_counts)]
         right -= card_width()
-    right -= c.viewer.positions.proposals_distance
+    right -= c.viewer.positions.x_gap
     floor += [floor_proposal(text, rank, right) for rank, text in enumerate(others)]
     return Compound(
         label=c.merit_profile.general.group_label,

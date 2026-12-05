@@ -306,7 +306,7 @@ def floor_card(count: int, rank: int, right: float) -> Compound:
     Construit la jauge de `count` participants posée à plat au sol, du côté du présentoir.
 
     Son bord gauche est à `right`, et les jauges du rang `rank` (de 0) se suivent vers
-    l'arrière, `viewer.positions.dipsticks_gap` entre elles, la 1ère partant du plan avant
+    l'arrière, `viewer.positions.y_gap` entre elles, la 1ère partant du plan avant
     du présentoir. Elle se lit d'en haut, depuis l'avant.
     """
     group = card(count)
@@ -316,6 +316,6 @@ def floor_card(count: int, rank: int, right: float) -> Compound:
     # Tourner de -90° autour de X couche la jauge : sa face avant est vers le haut, et son
     # haut vers l'arrière. Elle repose sur le sol, au niveau du bas du présentoir.
     x = right - box.size.X / 2
-    y = -box.min.Y + rank * (box.size.Y + c.viewer.positions.dipsticks_gap)
+    y = -box.min.Y + rank * (box.size.Y + c.viewer.positions.y_gap)
     group.locate(Location((x, y, -u.base_half_width), (-90, 0, 0)))
     return group

@@ -15,11 +15,8 @@ class _ViewerBallot:
     participants: tuple[int, ...]
 
 class _ViewerPositions:
-    booklet_distance: int
-    dipsticks_distance: int
-    dipsticks_gap: int
-    proposals_distance: int
-    proposals_gap: int
+    x_gap: int
+    y_gap: int
 
 class _AssemblyGeneral:
     group_label: str

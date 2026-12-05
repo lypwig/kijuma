@@ -127,7 +127,7 @@ def test_other_proposals_lie_flat_on_the_floor_left_of_the_display() -> None:
         c.accessories.proposal_sheets.height,
     )
     floor = -u.base_half_width
-    right = -u.base_right - c.viewer.positions.proposals_distance
+    right = -u.base_right - c.viewer.positions.x_gap
     for rank in range(3):
         group = floor_proposal("B", rank, right)
         assert group.label == f"{c.accessories.proposal_sheets.group_label} B"
@@ -138,11 +138,9 @@ def test_other_proposals_lie_flat_on_the_floor_left_of_the_display() -> None:
         assert pytest.approx(right) == box.max.X
         assert pytest.approx(width) == box.size.X
         assert pytest.approx(height) == box.size.Y
-        # Ils se suivent vers l'arrière, à `viewer.positions.proposals_gap`, depuis le plan
+        # Ils se suivent vers l'arrière, à `viewer.positions.y_gap`, depuis le plan
         # avant
-        assert (
-            pytest.approx(rank * (height + c.viewer.positions.proposals_gap)) == box.min.Y
-        )
+        assert pytest.approx(rank * (height + c.viewer.positions.y_gap)) == box.min.Y
         # Sa gravure est sur la face du dessus, lisible d'en haut
         engraving = group.children[1].moved(group.location)
         assert pytest.approx(box.max.Z) == engraving.bounding_box().max.Z
