@@ -90,10 +90,6 @@ construction:
   bend:
     radius: 0.5  # rayon de courbure intérieur
 
-  # Texte
-  text:
-    font: "futural"  # police Hershey
-
   # Rivets
   rivets:
     label: "Rivet"  # label des rivets

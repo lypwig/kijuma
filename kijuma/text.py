@@ -1,28 +1,8 @@
-"""Le texte gravé d'un seul trait, avec une police Hershey, et son épaississement en 3D."""
-
-from functools import cache
-from itertools import combinations, pairwise
-from math import atan2, degrees, hypot
-from statistics import median
+"""Le texte gravé d'un seul trait, avec la police monoligne de build123d."""
 
 from build123d import *
-from HersheyFonts import HersheyFonts
 
-from . import config as c
-
-EPSILON = 1e-9  # tolérance des calculs de croisement
-MIN_LOOP_POINTS = 2  # points au-delà desquels un retour sur un point referme une boucle
-PERIODIC_MIN_POINTS = 4  # points minimum d'une courbe fermée : 3 distincts, plus le retour
-TEXT_CORNER_ANGLE = 50  # changement de direction d'un angle vif du texte, en °
-TEXT_STRAIGHT_RATIO = 2.5  # longueur, en fois la médiane, d'un segment qui reste droit
-
-
-@cache
-def load_font(name: str) -> HersheyFonts:
-    """Charge la police Hershey `name`, une seule fois : sa lecture dure environ 1 s."""
-    font = HersheyFonts()
-    font.load_default_font(name)
-    return font
+FONT = "singleline"  # police de build123d : chaque lettre est un trait, sans contour
 
 
 def text_strokes(text: str, size: float, spacing: float = 0) -> list[Wire]:
@@ -32,130 +12,15 @@ def text_strokes(text: str, size: float, spacing: float = 0) -> list[Wire]:
     Un retour à la ligne passe à la ligne suivante, `spacing` plus bas : chaque ligne est
     centrée sur l'origine, et l'ensemble aussi.
     """
-    font = load_font(c.construction.text.font)
-    font.normalize_rendering(size)
-    lines: list[list[tuple[float, float]]] = []
+    lines: list[Wire] = []
     for row, line in enumerate(text.split("\n")):
-        strokes = line_strokes(font, line)
-        xs = [p[0] for stroke in strokes for p in stroke]
-        middle = (min(xs) + max(xs)) / 2 if xs else 0
+        if not line.strip():
+            continue
+        strokes = Compound.make_text(line, size, FONT)
+        middle = strokes.bounding_box().center().X
         lines.extend(
-            [(x - middle, y - row * spacing) for x, y in stroke] for stroke in strokes
+            stroke.moved(Location((-middle, -row * spacing, 0)))
+            for stroke in strokes.wires()
         )
-    ys = [p[1] for stroke in lines for p in stroke]
-    center = (min(ys) + max(ys)) / 2
-    return [smooth_stroke([(x, y - center) for x, y in stroke]) for stroke in lines]
-
-
-def line_strokes(font: HersheyFonts, line: str) -> list[list[tuple[float, float]]]:
-    """Retourne les traits d'une ligne de texte, sans croisement ni retour sur un point."""
-    # La police donne des segments : on enchaîne ceux qui se suivent en un seul trait
-    strokes: list[list[tuple[float, float]]] = []
-    for start, end in font.lines_for_text(line):
-        if strokes and strokes[-1][-1] == start:
-            strokes[-1].append(end)
-        else:
-            strokes.append([start, end])
-
-    # Un trait qui se croise (le « 8 ») ou repasse sur un de ses points (le « e », le « 6 »)
-    # est coupé à cet endroit, car une ligne qui se touche ne peut pas être épaissie
-    strokes = [add_crossings(stroke) for stroke in strokes]
-    return [part for stroke in strokes for part in split_at_revisits(stroke)]
-
-
-def crossing(
-    a: tuple[tuple[float, float], tuple[float, float]],
-    b: tuple[tuple[float, float], tuple[float, float]],
-) -> tuple[float, float] | None:
-    """Retourne le point où deux segments se croisent en leur milieu, sinon `None`."""
-    (x0, y0), (x1, y1) = a
-    (x2, y2), (x3, y3) = b
-    det = (x1 - x0) * (y3 - y2) - (y1 - y0) * (x3 - x2)
-    if abs(det) < EPSILON:
-        return None
-    along = ((x2 - x0) * (y3 - y2) - (y2 - y0) * (x3 - x2)) / det
-    other = ((x2 - x0) * (y1 - y0) - (y2 - y0) * (x1 - x0)) / det
-    if EPSILON < along < 1 - EPSILON and EPSILON < other < 1 - EPSILON:
-        return x0 + along * (x1 - x0), y0 + along * (y1 - y0)
-    return None
-
-
-def add_crossings(points: list[tuple[float, float]]) -> list[tuple[float, float]]:
-    """Ajoute un point à chaque endroit où le trait se croise lui-même (le « 8 »)."""
-    points = list(points)
-    found = True
-    while found:
-        found = False
-        segments = list(pairwise(points))
-        for i, j in combinations(range(len(segments)), 2):
-            point = crossing(segments[i], segments[j]) if j > i + 1 else None
-            if point:
-                # Le plus loin d'abord, pour ne pas décaler l'autre indice
-                points.insert(j + 1, point)
-                points.insert(i + 1, point)
-                found = True
-                break
-    return points
-
-
-def split_at_revisits(
-    points: list[tuple[float, float]],
-) -> list[list[tuple[float, float]]]:
-    """
-    Coupe le trait à chaque point où il repasse sur un point déjà parcouru.
-
-    Le morceau d'avant, la boucle fermée, et la suite deviennent trois traits distincts :
-    une ligne qui se touche ne peut pas être épaissie.
-    """
-    parts = [[points[0]]]
-    for point in points[1:]:
-        part = parts[-1]
-        part.append(point)
-        if len(part) > MIN_LOOP_POINTS and point in part[:-1]:
-            start = part.index(point)
-            if start:
-                parts[-1:] = [part[: start + 1], part[start:]]
-            parts.append([point])
-    return [part for part in parts if len(part) > 1]
-
-
-def cut_indices(points: list[tuple[float, float]]) -> list[int]:
-    """
-    Retourne les indices des points où le trait doit être coupé en courbes distinctes.
-
-    Ce sont les angles vifs, et les bouts des longs segments droits, qui ne doivent pas
-    être courbés avec leurs voisins.
-    """
-    lengths = [hypot(b[0] - a[0], b[1] - a[1]) for a, b in pairwise(points)]
-    long_segment = TEXT_STRAIGHT_RATIO * median(lengths)
-    cuts = set()
-    for i in range(1, len(points) - 1):
-        (x0, y0), (x1, y1), (x2, y2) = points[i - 1 : i + 2]
-        turn = degrees(atan2(y2 - y1, x2 - x1) - atan2(y1 - y0, x1 - x0))
-        # Ramène le changement de direction entre -180° et 180°
-        turn = (turn + 180) % 360 - 180
-        sharp = abs(turn) > TEXT_CORNER_ANGLE
-        straight = long_segment < max(lengths[i - 1], lengths[i])
-        if sharp or straight:
-            cuts.add(i)
-    return sorted(cuts)
-
-
-def smooth_stroke(points: list[tuple[float, float]]) -> Wire:
-    """Construit un trait lisse par les points, en gardant vifs les angles marqués."""
-    vectors: list[VectorLike] = [Vector(x, y) for x, y in points]
-    corners = cut_indices(points)
-
-    # Un trait fermé sans angle (le « o ») est une seule courbe périodique
-    if points[0] == points[-1] and len(points) >= PERIODIC_MIN_POINTS and not corners:
-        return Wire([Edge.make_spline(vectors[:-1], periodic=True)])
-
-    # Sinon, une courbe entre deux angles consécutifs, ou une droite entre 2 points
-    cuts = [0, *corners, len(points) - 1]
-    edges = [
-        Edge.make_spline(vectors[a : b + 1])
-        if b - a > 1
-        else Edge.make_line(vectors[a], vectors[b])
-        for a, b in pairwise(cuts)
-    ]
-    return Wire(edges)
+    center = Compound(lines).bounding_box().center().Y if lines else 0
+    return [stroke.moved(Location((0, -center, 0))) for stroke in lines]

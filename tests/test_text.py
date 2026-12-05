@@ -1,4 +1,4 @@
-"""Vérifie le texte gravé d'un seul trait, lissé."""
+"""Vérifie le texte gravé d'un seul trait, avec la police monoligne de build123d."""
 
 import pytest
 from build123d import *
@@ -8,20 +8,19 @@ from kijuma.text import text_strokes
 SAMPLE = "Proposition"  # contient des lettres fermées, à angles vifs et à boucle
 
 
-def test_text_curves_are_smooth_but_corners_stay_sharp() -> None:
-    """Les courbes du texte sont lissées, et les angles marqués séparent des courbes."""
+def test_text_is_made_of_open_or_closed_strokes() -> None:
+    """Le texte est un ensemble de traits (des fils), sans surface."""
     strokes = text_strokes(SAMPLE, 12)
-    kinds = {e.geom_type for s in strokes for e in s.edges()}
-    assert GeomType.BSPLINE in kinds
-    assert GeomType.LINE in kinds
-    # Un trait à angle vif (le « P », le « t ») est fait de plusieurs courbes
-    assert any(len(s.edges()) > 1 for s in strokes)
+    assert strokes
+    assert all(isinstance(s, Wire) for s in strokes)
+    assert pytest.approx(0, abs=1e-3) == Compound(strokes).bounding_box().size.Z
 
 
-def test_long_straight_segments_stay_straight() -> None:
-    """La barre verticale du « t » reste droite, et n'est pas courbée avec son crochet."""
-    stem = max(text_strokes("t", 12), key=lambda s: s.length).edges()[0]
-    assert stem.geom_type == GeomType.LINE
+def test_text_height_follows_the_size() -> None:
+    """Un texte deux fois plus grand est deux fois plus haut."""
+    small = Compound(text_strokes(SAMPLE, 5)).bounding_box()
+    big = Compound(text_strokes(SAMPLE, 10)).bounding_box()
+    assert pytest.approx(2 * small.size.Y, rel=0.05) == big.size.Y
 
 
 def test_new_line_stacks_centered_lines_around_the_origin() -> None:
@@ -39,8 +38,7 @@ def test_new_line_stacks_centered_lines_around_the_origin() -> None:
     assert pytest.approx(single.size.X, abs=1e-3) == trailing.size.X
 
 
-def test_self_crossing_stroke_is_cut_at_the_crossing() -> None:
-    """Le « 8 » se croise : il est coupé en traits simples qui ne se croisent plus."""
-    strokes = text_strokes("8", 5)
-    assert len(strokes) > 1
-    assert any(s.is_closed for s in strokes)
+def test_empty_text_has_no_stroke() -> None:
+    """Un texte vide, ou fait d'espaces, n'a aucun trait."""
+    assert text_strokes("", 5) == []
+    assert text_strokes(" \n ", 5) == []

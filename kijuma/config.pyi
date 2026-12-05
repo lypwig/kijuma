@@ -47,9 +47,6 @@ class _ConstructionFillet:
 class _ConstructionBend:
     radius: float
 
-class _ConstructionText:
-    font: str
-
 class _ConstructionRivets:
     label: str
     color: str
@@ -246,7 +243,6 @@ class _Materials:
 class _Construction:
     fillet: _ConstructionFillet
     bend: _ConstructionBend
-    text: _ConstructionText
     rivets: _ConstructionRivets
 
 class _MeritProfile:
