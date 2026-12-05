@@ -17,6 +17,7 @@ def default_contents() -> Generator[None]:
         patch.setattr(c.viewer.ballot, "propositions", ("Proposition",))
         patch.setattr(c.viewer.ballot, "participants", ())
         patch.setattr(c.export.paper_sheet, "by_color", False)
+        patch.setattr(c.export.paper_sheet, "double_sided", False)
         for name in ("merit_profiles", "booklets", "test_boards"):
             patch.setattr(c.export.pieces_amount, name, 1)
         yield

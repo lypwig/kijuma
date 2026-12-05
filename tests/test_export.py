@@ -15,7 +15,6 @@ from PIL import ImageColor
 from kijuma import card
 from kijuma import config as c
 from kijuma import utils as u
-from kijuma.base import foot_strokes
 from kijuma.booklet import bend_length, leaf, spine_width
 from kijuma.booklet import width as booklet_width
 from kijuma.dial import dial_angle, dial_sheet, engraving_marks
@@ -23,24 +22,13 @@ from kijuma.export import (
     CARDBOARD_FILE,
     PAPER_FILE,
     PDF_FILE,
-    calibration_piece,
-    calibration_pieces,
-    calibration_smileys,
-    card_pairs,
     check_config,
-    cover_piece,
-    dial_pieces,
     export_cardboard,
     export_paper,
-    export_svg,
-    flat_piece,
-    flat_pieces,
-    flat_placement,
-    flipped,
-    group_ids,
-    paper_pieces,
     sheet_path,
 )
+from kijuma.flat import flat_piece, flat_placement, flipped
+from kijuma.foot import foot_strokes
 from kijuma.nest import (
     EXPORT_RESOLUTION,
     Piece,
@@ -50,7 +38,18 @@ from kijuma.nest import (
     nest,
     used_length,
 )
+from kijuma.pieces import (
+    calibration_piece,
+    calibration_pieces,
+    calibration_smileys,
+    card_pairs,
+    cover_piece,
+    dial_pieces,
+    flat_pieces,
+    paper_pieces,
+)
 from kijuma.smiley import mood, smiley_lines
+from kijuma.svg import export_svg, group_ids
 
 EYES_AND_MOUTH = 3
 TOLERANCE = 1e-3  # mm

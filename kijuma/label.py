@@ -4,8 +4,8 @@ from build123d import *
 
 from . import config as c
 from . import utils as u
-from .base import wrap_slits
 from .text import text_strokes
+from .wrap import wrap_slits
 
 
 def label_outline() -> Face:

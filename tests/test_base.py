@@ -9,11 +9,9 @@ from build123d import *
 
 from kijuma import config as c
 from kijuma import utils as u
-from kijuma.base import (
-    Strip,
-    back_arc,
-    back_arc_engraving,
-    base,
+from kijuma.base import base
+from kijuma.dial import tab_start
+from kijuma.foot import (
     fold_angles,
     foot_engraving,
     foot_frame,
@@ -24,14 +22,17 @@ from kijuma.base import (
     foot_planes,
     foot_strokes,
     foot_text,
-    stand_engraving,
-    strips,
-    tab_line_start,
-    top_arc_radius,
     wedge_hinge_z,
     wedge_length,
     wedge_plane,
     wedge_tab_center,
+)
+from kijuma.layout import tab_line_start
+from kijuma.strips import Strip, strips, top_arc_radius
+from kijuma.wrap import (
+    back_arc,
+    back_arc_engraving,
+    stand_engraving,
     wrap_arc_slit,
     wrap_arc_start,
     wrap_lines,
@@ -43,7 +44,6 @@ from kijuma.base import (
     wrap_tab_limits,
     wrap_tab_out,
 )
-from kijuma.dial import tab_start
 
 TOLERANCE = 0.01  # mm ou degrés
 FLAT_NORMAL = 0.99  # composante minimale de la normale d'une face orientée selon X
