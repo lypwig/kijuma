@@ -1,6 +1,6 @@
 [project]
 name = "kijuma"
-version = "0.3.1"
+version = "0.3.2"
 description = "Kit de jugement majoritaire"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -71,7 +71,3 @@ sequence = [
 
 [tool.poe.tasks]
 stub = { cmd = "python -m kijuma.options", help = "régénère kijuma/config.pyi d'après config.yml" }
-
-# necessary for sheet metal until 0.14.0 is out
-[tool.uv.sources]
-build123d = { git = "https://github.com/gumyr/build123d.git" }
