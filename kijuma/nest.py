@@ -2,7 +2,7 @@
 
 import logging
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from itertools import pairwise
 from math import ceil, hypot
 
@@ -39,6 +39,7 @@ class Piece:
     cuts: list[Wire]  # traits de découpe : le contour, et les bords des tenons
     folds: list[Edge]
     engravings: list[Wire] = field(default_factory=list)  # textes à graver ou imprimer
+    color: str = ""  # nom de la couleur de la feuille de papier, vide si aucune
 
     def fold_marks(self) -> list[Edge]:
         """
@@ -56,7 +57,13 @@ class Piece:
         cuts = [cut.moved(location) for cut in self.cuts]
         folds = [fold.moved(location) for fold in self.folds]
         engravings = [engraving.moved(location) for engraving in self.engravings]
-        return Piece(self.label, self.outline.moved(location), cuts, folds, engravings)
+        return replace(
+            self,
+            outline=self.outline.moved(location),
+            cuts=cuts,
+            folds=folds,
+            engravings=engravings,
+        )
 
     def mirrored(self, length: float) -> "Piece":
         """Retourne le patron en miroir, d'avant en arrière, sur une feuille de `length`."""
@@ -68,7 +75,13 @@ class Piece:
         cuts = [flip(cut) for cut in self.cuts]
         folds = [flip(fold) for fold in self.folds]
         engravings = [flip(engraving) for engraving in self.engravings]
-        return Piece(self.label, flip(self.outline), cuts, folds, engravings)
+        return replace(
+            self,
+            outline=flip(self.outline),
+            cuts=cuts,
+            folds=folds,
+            engravings=engravings,
+        )
 
     def rotated(self, angle: float) -> "Piece":
         """Retourne le patron pivoté de `angle` degrés, recalé dans l'angle (0, 0)."""

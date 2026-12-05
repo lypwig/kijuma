@@ -28,6 +28,7 @@ from kijuma.export import (
     check_config,
     cover_piece,
     export_cardboard,
+    export_paper,
     export_svg,
     flat_piece,
     flat_pieces,
@@ -865,3 +866,35 @@ def test_display_stand_pattern_has_the_back_arc_around_the_rivet() -> None:
     box = arcs[0].bounding_box()
     assert pytest.approx(2 * u.dial_radius, abs=0.01) == box.size.X
     assert pytest.approx(u.dial_radius, abs=0.01) == box.size.Y
+
+
+def test_paper_pieces_of_a_dial_share_its_color() -> None:
+    """Le cadran et ses pages du livret portent sa couleur, les autres pièces aucune."""
+    pieces = paper_pieces(booklets=2)
+    for label in c.merit_profile.dials.labels:
+        names = [p.label for p in pieces if p.color == label]
+        assert names[0] == label
+        assert len(names) == 1 + 2
+    assert all(p.color == "" for p in pieces if p.color not in c.merit_profile.dials.labels)
+    assert any(p.color == "" for p in pieces)
+
+
+def test_paper_is_written_one_file_per_color(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Avec `by_color`, chaque couleur a son fichier, et les autres pièces le leur."""
+    monkeypatch.setattr(c.export.paper_sheet, "by_color", True)
+    sheets = export_paper(tmp_path / PAPER_FILE)
+    stems = sorted(f.stem for f in tmp_path.glob("*.svg"))
+    expected = [
+        f"papier-{label.lower().replace(' ', '-')}"
+        for label in c.merit_profile.dials.labels
+    ]
+    assert stems == sorted([*expected, "papier"])
+    assert len(sheets) == len(stems)
+    # Chaque feuille ne porte que les pièces de sa couleur, et la feuille des autres aucune
+    for sheet in sheets:
+        colors = {p.piece.color for p in sheet.placements} - {""}
+        assert len(colors) == (0 if sheet.name == "papier" else 1)
+    assert {s.name for s in sheets} == set(stems)

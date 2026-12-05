@@ -180,6 +180,7 @@ class _ExportPaperSheet:
     enable: bool
     width: int
     height: int
+    by_color: bool
 
 class _ExportPdf:
     enable: bool

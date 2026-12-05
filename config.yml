@@ -264,13 +264,14 @@ export:
     enable: true
     width: 650
     height: 500
-    mirror: false  # imprimé en miroir, pour le poser verso vers le haut
+    mirror: false  # imprimé en miroir, pour découper verso vers le haut
 
   # Feuille de papier
   paper_sheet:
     enable: true
     width: 700
     height: 500
+    by_color: true  # une feuille par couleur (cadrans et feuillets)
 
   # Document PDF de prévisualisation
   pdf:

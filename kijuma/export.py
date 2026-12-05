@@ -520,7 +520,7 @@ def dial_pieces() -> list[Piece]:
     for i, label in enumerate(c.merit_profile.dials.labels):
         logger.info("Construction de %s", label)
         _, sheet = dial_sheet(dial_angle(i))
-        pieces.append(flat_piece(label, sheet, engraving_marks(i)))
+        pieces.append(replace(flat_piece(label, sheet, engraving_marks(i)), color=label))
     return pieces
 
 
@@ -564,7 +564,7 @@ def paper_pieces(
         if amount:
             page = flat_face(leaf(0, u.PAPER_THICKNESS, slot=i))
             name = f"{c.booklet.pages.group_label} {label}"
-            piece = paper_piece(page, name, smiley_wires(i))
+            piece = replace(paper_piece(page, name, smiley_wires(i)), color=label)
             pieces.extend(copies(piece, amount))
     return pieces
 
@@ -642,12 +642,25 @@ def export_paper(  # noqa: PLR0913, PLR0917
     """
     Range les cadrans, libellés, jauges et pages sur des feuilles de papier, et les écrit.
 
-    Les platines de test sont sur la première feuille seulement.
+    Les platines de test sont sur la première feuille seulement. Avec
+    `export.paper_sheet.by_color`, chaque couleur de cadran a ses feuilles, avec les pages
+    du livret de cette couleur, dans un fichier à son nom : les autres pièces sont à part.
     """
     size = size or sheet_size("paper")
     pieces = paper_pieces(proposals, cards, booklets)
-    sheets = nest(pieces, sheet=size, first_sheet=calibration_pieces(test_pieces))
-    return write_sheets(sheets, path, size)
+    tests = calibration_pieces(test_pieces)
+    if not c.export.paper_sheet.by_color:
+        return write_sheets(nest(pieces, sheet=size, first_sheet=tests), path, size)
+    written: list[Sheet] = []
+    names = [*c.merit_profile.dials.labels, ""]
+    for name in names:
+        group = [p for p in pieces if p.color == name]
+        if group:
+            stem = f"{path.stem}-{name.lower().replace(' ', '-')}" if name else path.stem
+            # Les platines de test sont sur la première feuille, la 1ère couleur
+            sheets = nest(group, sheet=size, first_sheet=tests if not written else ())
+            written += write_sheets(sheets, path.with_stem(stem), size)
+    return written
 
 
 def check_config() -> set[str]:

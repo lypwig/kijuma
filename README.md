@@ -107,6 +107,8 @@ Pour exporter les fichiers SVG pour la découpe du papier et carton :
 
 Les fichiers svg pour sont alors générés dans le dossier de sortie (`./export` par défaut), ainsi qu'un document PDF de prévisualisation.
 
+Avec `export.paper_sheet.by_color: true`, le papier est écrit en une feuille par couleur de cadran (`papier-excellent.svg`, `papier-bien.svg`…), avec les pages du livret de cette couleur, et les autres pièces (libellés, jauges) dans `papier.svg`.
+
 ## Paternité
 
 Auteur : Nathanaël Jourdane
