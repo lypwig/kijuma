@@ -23,11 +23,18 @@ EXPORT_RESOLUTION = 1  # taille des pixels de la grille de rangement
 THRESHOLD = 0.5  # seuil entre un pixel vide et un pixel occupé, après convolution
 
 
-def double_fold(fold: Edge) -> list[Edge]:
-    """Retourne les deux lignes parallèles, écartées de `export.fold_line.gap`, d'un pli."""
+def double_fold(fold: Edge, gap: float) -> list[Edge]:
+    """Retourne les deux lignes parallèles, écartées de `gap`, d'un pli."""
     direction = fold.tangent_at(0.5)
-    shift = Vector(-direction.Y, direction.X, 0) * (c.export.fold_line.gap / 2)
+    shift = Vector(-direction.Y, direction.X, 0) * (gap / 2)
     return [fold.moved(Location(shift)), fold.moved(Location(-shift))]
+
+
+def fold_lines(folds: list[Edge], gap: float) -> list[Edge]:
+    """Retourne les lignes des plis : deux parallèles, ou une seule si `gap` est nul."""
+    if not gap:
+        return list(folds)
+    return [line for fold in folds for line in double_fold(fold, gap)]
 
 
 @dataclass
@@ -37,49 +44,60 @@ class Piece:
     label: str
     outline: Face  # surface du patron, pour le rangement
     cuts: list[Wire]  # traits de découpe : le contour, et les bords des tenons
-    folds: list[Edge]
+    folds: list[Edge]  # plis vallée : la feuille se replie vers le dessus
     engravings: list[Wire] = field(default_factory=list)  # textes à graver ou imprimer
     color: str = ""  # nom de la couleur de la feuille de papier, vide si aucune
+    mountain_folds: list[Edge] = field(default_factory=list)  # plis vers le dessous
 
-    def fold_marks(self) -> list[Edge]:
+    def valley_marks(self) -> list[Edge]:
         """
-        Retourne les lignes qui marquent les plis sur le SVG et le PDF.
+        Retourne les lignes qui marquent les plis vallée sur le SVG et le PDF.
 
-        Chaque pli est deux lignes parallèles, ou une seule si `export.fold_line.gap` est
+        Chaque pli est deux lignes parallèles, ou une seule si `export.valley_line.gap` est
         nul.
         """
-        if not c.export.fold_line.gap:
-            return list(self.folds)
-        return [line for fold in self.folds for line in double_fold(fold)]
+        return fold_lines(self.folds, c.export.valley_line.gap)
+
+    def mountain_marks(self) -> list[Edge]:
+        """Retourne les lignes des plis montagne, de `export.mountain_line`."""
+        return fold_lines(self.mountain_folds, c.export.mountain_line.gap)
 
     def moved(self, location: Location) -> "Piece":
         """Retourne le patron déplacé."""
         cuts = [cut.moved(location) for cut in self.cuts]
         folds = [fold.moved(location) for fold in self.folds]
+        mountains = [fold.moved(location) for fold in self.mountain_folds]
         engravings = [engraving.moved(location) for engraving in self.engravings]
         return replace(
             self,
             outline=self.outline.moved(location),
             cuts=cuts,
             folds=folds,
+            mountain_folds=mountains,
             engravings=engravings,
         )
 
     def mirrored(self, length: float) -> "Piece":
-        """Retourne le patron en miroir, d'avant en arrière, sur une feuille de `length`."""
+        """
+        Retourne le patron en miroir, d'avant en arrière, sur une feuille de `length`.
+
+        La feuille est retournée : ses plis vallée sont des plis montagne, et inversement.
+        """
         shift = Location((length, 0, 0))
 
         def flip[T: Shape](shape: T) -> T:
             return shape.mirror(Plane.YZ).moved(shift)
 
         cuts = [flip(cut) for cut in self.cuts]
-        folds = [flip(fold) for fold in self.folds]
+        valleys = [flip(fold) for fold in self.mountain_folds]
+        mountains = [flip(fold) for fold in self.folds]
         engravings = [flip(engraving) for engraving in self.engravings]
         return replace(
             self,
             outline=flip(self.outline),
             cuts=cuts,
-            folds=folds,
+            folds=valleys,
+            mountain_folds=mountains,
             engravings=engravings,
         )
 
@@ -341,7 +359,8 @@ def line_style(name: str) -> tuple[float, str, str]:
     """
     Retourne l'épaisseur, la couleur et les pointillés d'une ligne de l'export.
 
-    `name` est `cut`, `fold`, `engrave` ou `end` : `export.cut_line.thickness`, etc.
+    `name` est `cut`, `valley`, `mountain`, `engrave` ou `end` :
+    `export.cut_line.thickness`, etc.
     """
     line = getattr(c.export, f"{name}_line")
     return line.thickness, hex_color(line.color), line.dashes

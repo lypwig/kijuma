@@ -29,7 +29,7 @@ def bent_test_board() -> Compound:
     """
     piece = calibration_piece()
     thickness, angle = c.materials.cardboard.thickness, c.accessories.test_board.fold_angle
-    first, second = sorted(fold.center().X for fold in piece.folds)
+    first, second = sorted(fold.center().X for fold in piece.mountain_folds)
     reach = piece.outline.bounding_box()
     length = reach.size.Y
 

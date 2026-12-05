@@ -301,12 +301,19 @@ export:
     color: "f00"
     dashes: ""  # pointillés svg (ex. "2 3" ; "" = trait continu)
 
-  # Trait de pliage
-  fold_line:
+  # Trait de pli vallée
+  valley_line:
+    thickness: 0.001
+    color: "0ff"
+    dashes: ""
+    gap: 1  # écart entre les 2 lignes parallèles (0 pour une seule ligne)
+
+  # Trait de pli montagne
+  mountain_line:
     thickness: 0.001
     color: "00f"
     dashes: ".1 5"
-    gap: 1  # écart entre les 2 lignes parallèles (0 pour une seule ligne)
+    gap: 1
 
   # Trait de gravure
   engrave_line:

@@ -205,7 +205,13 @@ class _ExportCutLine:
     color: str
     dashes: str
 
-class _ExportFoldLine:
+class _ExportValleyLine:
+    thickness: float
+    color: str
+    dashes: str
+    gap: int
+
+class _ExportMountainLine:
     thickness: float
     color: str
     dashes: str
@@ -273,7 +279,8 @@ class _Export:
     nesting: _ExportNesting
     pieces_amount: _ExportPiecesAmount
     cut_line: _ExportCutLine
-    fold_line: _ExportFoldLine
+    valley_line: _ExportValleyLine
+    mountain_line: _ExportMountainLine
     engrave_line: _ExportEngraveLine
     end_line: _ExportEndLine
 

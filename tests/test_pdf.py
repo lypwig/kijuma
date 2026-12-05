@@ -26,11 +26,19 @@ MIN_CURVE_POINTS = 100
 
 
 def square_sheet(name: str, size: tuple[float, float] = (60, 40)) -> Sheet:
-    """Retourne une feuille avec un carré de 10 mm à (5, 5), pliage et gravure compris."""
+    """Retourne une feuille avec un carré de 10 mm à (5, 5), plis et gravure compris."""
     outline = Face.make_rect(10, 10).moved(Location((5, 5, 0)))
     fold = Edge.make_line((5, 10), (15, 10))
     engraving = Wire([Edge.make_line((6, 6), (9, 6))])
-    piece = Piece("Carré", outline, [outline.outer_wire()], [fold], [engraving])
+    mountain = Edge.make_line((5, 8), (15, 8))
+    piece = Piece(
+        "Carré",
+        outline,
+        [outline.outer_wire()],
+        [fold],
+        [engraving],
+        mountain_folds=[mountain],
+    )
     return Sheet(name, size, [Placement(piece, (0, 0))])
 
 
@@ -96,12 +104,10 @@ def test_pdf_cross_reference_points_at_every_object() -> None:
 def test_pdf_draws_cuts_folds_and_engravings_with_their_style() -> None:
     """Chaque type de trait a son style, et les pliages leurs pointillés."""
     text = build_pdf([square_sheet("a")]).decode("cp1252")
-    for name in ("cut", "fold", "engrave"):
+    for name in ("cut", "valley", "mountain", "engrave"):
         assert stroke_style(line_style(name)) in text
-    assert (
-        f"[{' '.join(number(d) for d in parse_dashes(c.export.fold_line.dashes))}] 0 d"
-        in text
-    )
+    for line in (c.export.valley_line, c.export.mountain_line):
+        assert f"[{' '.join(number(d) for d in parse_dashes(line.dashes))}] 0 d" in text
 
 
 def test_pdf_draws_two_lines_per_fold_unless_single(
@@ -110,9 +116,11 @@ def test_pdf_draws_two_lines_per_fold_unless_single(
     """Un pli est tracé de deux lignes parallèles, ou d'une seule avec `single`."""
     sheet = square_sheet("a")
     double = build_pdf([sheet]).decode("cp1252").count(" S\n")
-    monkeypatch.setattr(c.export.fold_line, "gap", 0)
+    monkeypatch.setattr(c.export.valley_line, "gap", 0)
+    monkeypatch.setattr(c.export.mountain_line, "gap", 0)
     single = build_pdf([sheet]).decode("cp1252").count(" S\n")
-    assert double == single + 1
+    # Un pli vallée et un pli montagne : une ligne de moins pour chacun
+    assert double == single + 2
 
 
 def test_pdf_has_a_line_where_the_placement_ends() -> None:

@@ -176,7 +176,9 @@ def test_mirrored_piece_is_flipped_along_the_sheet_length(
         assert pytest.approx(length - box.min.X, abs=TOLERANCE) == mirror.max.X
         assert pytest.approx((box.min.Y, box.max.Y)) == (mirror.min.Y, mirror.max.Y)
         assert len(flipped.cuts) == len(piece.cuts)
-        assert len(flipped.folds) == len(piece.folds)
+        # La feuille est retournée : ses plis vallée sont des plis montagne
+        assert len(flipped.folds) == len(piece.mountain_folds)
+        assert len(flipped.mountain_folds) == len(piece.folds)
         assert len(flipped.engravings) == len(piece.engravings)
         assert flipped.mirrored(length).outline.area == pytest.approx(piece.outline.area)
 
@@ -214,10 +216,15 @@ def test_svg_mirror_flips_cuts_folds_engravings_and_the_end_line(
 
     before, after = abscissas(straight), abscissas(flipped)
     assert after["Fin"][0] == pytest.approx(SHEET[0] - before["Fin"][0], abs=TOLERANCE)
-    for kind in ("Decoupe", "Pliage"):
+    # La feuille retournée : les plis vallée y sont des plis montagne, et inversement
+    for kind, other in (
+        ("Decoupe", "Decoupe"),
+        ("Vallee", "Montagne"),
+        ("Montagne", "Vallee"),
+    ):
         assert before[kind]
-        assert min(after[kind]) == pytest.approx(SHEET[0] - max(before[kind]), abs=0.01)
-        assert max(after[kind]) == pytest.approx(SHEET[0] - min(before[kind]), abs=0.01)
+        assert min(after[other]) == pytest.approx(SHEET[0] - max(before[kind]), abs=0.01)
+        assert max(after[other]) == pytest.approx(SHEET[0] - min(before[kind]), abs=0.01)
 
 
 def test_cardboard_is_mirrored_only_when_configured(
@@ -257,24 +264,24 @@ def test_svg_has_cuts_and_folds(placements: list[Placement], tmp_path: Path) -> 
     layers = svg_layers(root)
     assert "Cadre" not in layers
     assert layers["Decoupe"]
-    assert layers["Pliage"]
+    assert layers["Vallee"]
+    assert layers["Montagne"]
 
 
 def test_double_fold_is_two_parallel_lines_around_the_fold() -> None:
-    """Un pli est tracé par deux lignes parallèles, écartées de `export.fold_line.gap`."""
+    """Un pli est tracé par deux lignes parallèles, écartées de `export.valley_line.gap`."""
     fold = Edge.make_line((10, 5, 0), (40, 25, 0))
-    first, second = double_fold(fold)
+    gap = c.export.valley_line.gap
+    first, second = double_fold(fold, gap)
     assert first.length == pytest.approx(fold.length)
     assert second.length == pytest.approx(fold.length)
     assert first.tangent_at(0.5).dot(second.tangent_at(0.5)) == pytest.approx(1)
     # Chacune est à la demi-écart du pli, de part et d'autre
-    half = c.export.fold_line.gap / 2
+    half = gap / 2
     middle = Vertex(*fold.center())
     assert first.distance_to(middle) == pytest.approx(half)
     assert second.distance_to(middle) == pytest.approx(half)
-    assert (first.center() - second.center()).length == pytest.approx(
-        c.export.fold_line.gap,
-    )
+    assert (first.center() - second.center()).length == pytest.approx(gap)
 
 
 def test_svg_draws_each_fold_once_when_single(
@@ -282,13 +289,17 @@ def test_svg_draws_each_fold_once_when_single(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Avec `export.fold_line.gap` nul, le calque de pliage a un seul trait par pli."""
-    monkeypatch.setattr(c.export.fold_line, "gap", 0)
+    """Avec un écart nul, les calques de pliage ont un seul trait par pli."""
+    monkeypatch.setattr(c.export.valley_line, "gap", 0)
+    monkeypatch.setattr(c.export.mountain_line, "gap", 0)
     path = tmp_path / "kijuma.svg"
     export_svg(placements, str(path), SHEET)
     root = ET.parse(path).getroot()  # noqa: S314
-    folds = sum(len(p.placed().folds) for p in placements)
-    assert len(svg_layers(root)["Pliage"]) == folds
+    layers = svg_layers(root)
+    valleys = sum(len(p.placed().folds) for p in placements)
+    mountains = sum(len(p.placed().mountain_folds) for p in placements)
+    assert len(layers["Vallee"]) == valleys
+    assert len(layers["Montagne"]) == mountains
 
 
 def test_svg_draws_each_fold_twice(placements: list[Placement], tmp_path: Path) -> None:
@@ -296,8 +307,11 @@ def test_svg_draws_each_fold_twice(placements: list[Placement], tmp_path: Path) 
     path = tmp_path / "kijuma.svg"
     export_svg(placements, str(path), SHEET)
     root = ET.parse(path).getroot()  # noqa: S314
-    folds = sum(len(p.placed().folds) for p in placements)
-    assert len(svg_layers(root)["Pliage"]) == 2 * folds
+    layers = svg_layers(root)
+    valleys = sum(len(p.placed().folds) for p in placements)
+    mountains = sum(len(p.placed().mountain_folds) for p in placements)
+    assert len(layers["Vallee"]) == 2 * valleys
+    assert len(layers["Montagne"]) == 2 * mountains
 
 
 def test_svg_lines_use_the_configured_dashes(
@@ -306,8 +320,10 @@ def test_svg_lines_use_the_configured_dashes(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Chaque type de calque a les pointillés de la config, continu s'ils sont vides."""
-    monkeypatch.setattr(c.export.fold_line, "thickness", 0.5)
-    monkeypatch.setattr(c.export.fold_line, "dashes", "2 1.5")
+    monkeypatch.setattr(c.export.valley_line, "thickness", 0.5)
+    monkeypatch.setattr(c.export.valley_line, "dashes", "2 1.5")
+    monkeypatch.setattr(c.export.mountain_line, "thickness", 0.5)
+    monkeypatch.setattr(c.export.mountain_line, "dashes", "5 1")
     monkeypatch.setattr(c.export.cut_line, "thickness", 0.5)
     path = tmp_path / "kijuma.svg"
     export_svg(placements, str(path), SHEET)
@@ -316,7 +332,8 @@ def test_svg_lines_use_the_configured_dashes(
     for group in root.iter("{http://www.w3.org/2000/svg}g"):
         kind = (group.get("id") or "").rpartition("/")[2]
         dashes.setdefault(kind, set()).add(group.get("stroke-dasharray"))
-    assert dashes["Pliage"] == {"2 1.5"}
+    assert dashes["Vallee"] == {"2 1.5"}
+    assert dashes["Montagne"] == {"5 1"}
     assert dashes["Decoupe"] == {None}
 
 
@@ -701,7 +718,7 @@ def test_foot_text_is_engraved_on_the_foot_pattern() -> None:
     assert pytest.approx(text.size.Y, abs=1e-3) == box.size.X
     # Le texte est à `merit_profile.foot_text.offset` du milieu du pied, et centré dans sa
     # largeur
-    fold = max(piece.folds, key=lambda f: f.center().Y)
+    fold = max([*piece.folds, *piece.mountain_folds], key=lambda f: f.center().Y)
     middle = box.center().Y - fold.center().Y
     assert middle == pytest.approx(
         c.merit_profile.display_stand.size / 2 + c.merit_profile.foot_text.offset,
@@ -765,8 +782,9 @@ def test_calibration_piece_is_a_folded_strip_with_a_zigzag_and_digits() -> None:
     assert pytest.approx((width, length)) == (box.size.X, box.size.Y)
     # Les 2 traits sont parallèles, sur toute la longueur, espacés de `fold_gap`, et
     # centrés sur la platine
-    first, second = sorted(piece.folds, key=lambda f: f.center().X)
-    assert len(piece.folds) == 2  # noqa: PLR2004
+    first, second = sorted(piece.mountain_folds, key=lambda f: f.center().X)
+    assert len(piece.mountain_folds) == 2  # noqa: PLR2004
+    assert not piece.folds
     for fold in (first, second):
         assert fold.length == pytest.approx(length)
         assert pytest.approx(fold.end_point().X) == fold.start_point().X
@@ -979,3 +997,22 @@ def test_two_stands_two_covers_and_three_test_boards_fit_on_a_single_sheet() -> 
         first_sheet=calibration_pieces(3),
     )
     assert len(sheets) == 1
+
+
+def test_stand_folds_are_valleys_or_mountains_by_their_direction() -> None:
+    """Les plis du présentoir sont vallée ou montagne selon leur sens, des deux."""
+    stand = flat_pieces(0)[0]
+    assert stand.folds
+    assert stand.mountain_folds
+    # Les pliages rentrent tous dans le patron, sur sa surface
+    box = stand.outline.bounding_box()
+    for fold in [*stand.folds, *stand.mountain_folds]:
+        assert box.min.X - TOLERANCE <= fold.center().X <= box.max.X + TOLERANCE
+        assert box.min.Y - TOLERANCE <= fold.center().Y <= box.max.Y + TOLERANCE
+
+
+def test_calibration_piece_folds_are_mountains() -> None:
+    """Les côtés de la platine de test se relèvent vers le dessous : plis montagne."""
+    piece = calibration_piece()
+    assert not piece.folds
+    assert len(piece.mountain_folds) == 2  # noqa: PLR2004

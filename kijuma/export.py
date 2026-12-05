@@ -218,8 +218,10 @@ def flat_piece(
     """
     logger.info("Dépliage de %s", label)
     flat, faces = unfold(sheet.sheet_local, sheet_parameters=sheet.sheet_parameters)
-    folds = [f.bend_line for f in faces.values() if f.is_bend and f.bend_line]
-    cuts = cut_lines(flat, fold_joints(flat, folds))
+    bends = [f for f in faces.values() if f.is_bend and f.bend_line]
+    folds = [f.bend_line for f in bends if f.up and f.bend_line]
+    mountains = [f.bend_line for f in bends if not f.up and f.bend_line]
+    cuts = cut_lines(flat, fold_joints(flat, [*folds, *mountains]))
 
     # Les plats et les pliages, fusionnés en une seule surface, servent au rangement
     parts = flat.faces()
@@ -245,6 +247,7 @@ def flat_piece(
         [fold.moved(shift) for fold in folds],
         [wire_of(shape).moved(place) for shape in engravings or []]
         + [fit(w).moved(shift) for panel, fit in marks for w in panel.engravings],
+        mountain_folds=[fold.moved(shift) for fold in mountains],
     )
 
 
@@ -271,6 +274,7 @@ def flipped(piece: Piece, text: int = 0) -> Piece:
         [wire.mirror(axis) for wire in piece.cuts],
         [fold.mirror(axis) for fold in piece.folds],
         [mark.moved(carry) for mark in words] + [line.mirror(axis) for line in lines],
+        mountain_folds=[fold.mirror(axis) for fold in piece.mountain_folds],
     )
 
 
@@ -339,12 +343,14 @@ def calibration_piece() -> Piece:
     side = (width - c.accessories.test_board.fold_gap) / 2
     folds = [Edge.make_line((x, 0, 0), (x, length, 0)) for x in (side, width - side)]
     engravings = [zigzag(side / 2, length), *calibration_digits(width - side / 2, length)]
+    # Les côtés se relèvent vers le dessous : la face gravée est à l'extérieur des plis
     return Piece(
         c.accessories.test_board.group_label,
         outline,
         [outline.outer_wire()],
-        folds,
+        [],
         engravings,
+        mountain_folds=folds,
     )
 
 
@@ -474,10 +480,10 @@ def export_svg(
     Écrit le SVG de la feuille `sheet` (longueur, largeur) : un groupe par pièce.
 
     Le groupe d'une pièce, à la racine du SVG et portant son label, contient ses calques
-    Decoupe, Pliage et Gravure, nommés `label/calque`. Leurs pointillés viennent de la
-    config. Chaque pli est tracé par une ou deux lignes (`Piece.fold_marks`). Un dernier
-    groupe, `Fin`, est la ligne verticale où le rangement s'arrête, à l'écart et dans les
-    marges de la config, sauf s'il reste trop peu de feuille.
+    Decoupe, Vallee, Montagne et Gravure, nommés `label/calque`. Leurs pointillés viennent
+    de la config. Chaque pli est tracé par une ou deux lignes (`Piece.valley_marks`). Un
+    dernier groupe, `Fin`, est la ligne verticale où le rangement s'arrête, à l'écart et
+    dans les marges de la config, sauf s'il reste trop peu de feuille.
 
     Avec `mirror`, toute la feuille est retournée en miroir, d'avant en arrière : le carton
     se pose verso vers le haut, sans que les pièces sortent de la feuille.
@@ -489,7 +495,8 @@ def export_svg(
     groups = group_ids(moved)
     kinds = (
         ("Decoupe", line_style("cut")),
-        ("Pliage", line_style("fold")),
+        ("Vallee", line_style("valley")),
+        ("Montagne", line_style("mountain")),
         ("Gravure", line_style("engrave")),
         (END_GROUP, line_style("end")),
     )
@@ -500,7 +507,8 @@ def export_svg(
     add_layer(svg, f"{END_GROUP}/{END_GROUP}", line_style("end"))
     for group, piece in zip(groups, moved, strict=True):
         svg.add_shape(piece.cuts, f"{group}/Decoupe")
-        svg.add_shape(piece.fold_marks(), f"{group}/Pliage")
+        svg.add_shape(piece.valley_marks(), f"{group}/Vallee")
+        svg.add_shape(piece.mountain_marks(), f"{group}/Montagne")
         svg.add_shape(piece.engravings, f"{group}/Gravure")
     if ends := end_line(placements, sheet):
         line = Edge.make_line(*ends)
