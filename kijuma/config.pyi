@@ -196,8 +196,9 @@ class _ExportNesting:
     gap: int
 
 class _ExportPiecesAmount:
+    merit_profiles: int
     booklets: int
-    test_pieces: int
+    test_boards: int
 
 class _ExportCutLine:
     thickness: float

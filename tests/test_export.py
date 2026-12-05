@@ -27,6 +27,7 @@ from kijuma.export import (
     calibration_pieces,
     check_config,
     cover_piece,
+    dial_pieces,
     export_cardboard,
     export_paper,
     export_svg,
@@ -671,7 +672,7 @@ def test_export_booklets_set_the_number_of_copies(
 
 @pytest.mark.parametrize(
     "name",
-    ["booklets", "test_pieces"],
+    ["merit_profiles", "booklets", "test_pieces"],
 )
 def test_check_config_rejects_a_negative_number_of_copies(
     monkeypatch: pytest.MonkeyPatch,
@@ -787,7 +788,7 @@ def test_calibration_piece_is_a_folded_strip_with_a_zigzag_and_digits() -> None:
 
 def test_calibration_pieces_follow_their_amount() -> None:
     """Il y a `test_pieces` platines, ou le nombre demandé, numérotées."""
-    assert len(calibration_pieces()) == c.export.pieces_amount.test_pieces
+    assert len(calibration_pieces()) == c.export.pieces_amount.test_boards
     labels = [p.label for p in calibration_pieces(3)]
     assert len(set(labels)) == 3  # noqa: PLR2004
     assert not calibration_pieces(0)
@@ -935,3 +936,36 @@ def test_sheets_have_the_color_of_their_material(
     assert {s.color for s in export_paper(tmp_path / PAPER_FILE)} == {
         c.materials.paper.color,
     }
+
+
+def test_merit_profiles_amount_repeats_the_stand_and_the_dials() -> None:
+    """Chaque profil de mérite a son présentoir et ses cadrans, numérotés s'il y en a 2."""
+    stand = c.merit_profile.display_stand.group_label
+    dials = c.merit_profile.dials.labels
+    pieces = [*flat_pieces(0, profiles=2), *paper_pieces(booklets=0, profiles=2)]
+    labels = [p.label for p in pieces]
+    assert [stand + " 1", stand + " 2"] == [x for x in labels if x.startswith(stand)]
+    for dial in dials:
+        assert [f"{dial} 1", f"{dial} 2"] == [x for x in labels if x.startswith(dial)]
+    # Un seul profil : les noms ne changent pas
+    single = [p.label for p in [*flat_pieces(0, profiles=1), *paper_pieces(booklets=0)]]
+    assert stand in single
+    assert set(dials) <= set(single)
+
+
+def test_merit_profiles_amount_defaults_to_the_config() -> None:
+    """Sans nombre donné, il y a `export.pieces_amount.merit_profiles` profils de mérite."""
+    with patch.object(c.export.pieces_amount, "merit_profiles", 2):
+        stands = [
+            p
+            for p in flat_pieces(0)
+            if p.label.startswith(c.merit_profile.display_stand.group_label)
+        ]
+        dials = [p for p in dial_pieces() if p.color == c.merit_profile.dials.labels[0]]
+    assert len(stands) == len(dials) == 2  # noqa: PLR2004
+
+
+def test_zero_merit_profiles_exports_neither_stand_nor_dials() -> None:
+    """Avec 0 profil, ni présentoir ni cadran n'est exporté."""
+    assert not flat_pieces(0, profiles=0)
+    assert not [p for p in paper_pieces(booklets=0, profiles=0) if p.color]

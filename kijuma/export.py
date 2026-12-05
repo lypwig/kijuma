@@ -355,18 +355,29 @@ def copies(piece: Piece, amount: int) -> list[Piece]:
     return [replace(piece, label=f"{piece.label} {n}") for n in range(1, amount + 1)]
 
 
+def repeated(piece: Piece, amount: int) -> list[Piece]:
+    """Retourne `amount` exemplaires de `piece`, numérotés s'il y en a plusieurs."""
+    return [piece] if amount == 1 else copies(piece, amount)
+
+
+def merit_profiles_amount(amount: int | None) -> int:
+    """Retourne `amount` profils de mérite, sinon `export.pieces_amount.merit_profiles`."""
+    return c.export.pieces_amount.merit_profiles if amount is None else amount
+
+
 def calibration_pieces(amount: int | None = None) -> list[Piece]:
     """Retourne `amount` platines de test, sinon `export.pieces_amount.test_pieces`."""
-    amount = c.export.pieces_amount.test_pieces if amount is None else amount
+    amount = c.export.pieces_amount.test_boards if amount is None else amount
     return copies(calibration_piece(), amount) if amount else []
 
 
-def flat_pieces(booklets: int | None = None) -> list[Piece]:
+def flat_pieces(booklets: int | None = None, profiles: int | None = None) -> list[Piece]:
     """
     Retourne les patrons du présentoir et des couvertures du livret, en carton.
 
     Il y a une couverture par exemplaire du livret : `booklets`, sinon
-    `export.pieces_amount.booklets`.
+    `export.pieces_amount.booklets`. Il y a un présentoir par profil de mérite : `profiles`,
+    sinon `export.pieces_amount.merit_profiles`.
     """
     amount = c.export.pieces_amount.booklets if booklets is None else booklets
     logger.info("Construction de %s", c.merit_profile.display_stand.group_label)
@@ -376,20 +387,19 @@ def flat_pieces(booklets: int | None = None) -> list[Piece]:
     def back_face(face: Face) -> bool:
         return abs(face.center().Z - back_z) < u.TOLERANCE
 
-    pieces = [
-        flipped(
-            flat_piece(
-                c.merit_profile.display_stand.group_label,
-                sheet,
-                panels=[
-                    Panel(lambda f: abs(f.center().Z) < u.TOLERANCE, [], wrap_cuts()),
-                    Panel(is_foot_inner, foot_strokes(), [], foot_frame()),
-                    Panel(back_face, [back_arc()], []),
-                ],
-            ),
-            text=len(foot_strokes()),
+    stand = flipped(
+        flat_piece(
+            c.merit_profile.display_stand.group_label,
+            sheet,
+            panels=[
+                Panel(lambda f: abs(f.center().Z) < u.TOLERANCE, [], wrap_cuts()),
+                Panel(is_foot_inner, foot_strokes(), [], foot_frame()),
+                Panel(back_face, [back_arc()], []),
+            ],
         ),
-    ]
+        text=len(foot_strokes()),
+    )
+    pieces = repeated(stand, merit_profiles_amount(profiles))
     logger.info("Construction de %s", c.booklet.cover.group_label)
     return [*pieces, *(copies(cover_piece(), amount) if amount else [])]
 
@@ -514,13 +524,15 @@ def paper_piece(outline: Face, label: str, engravings: list[Wire] | None = None)
     )
 
 
-def dial_pieces() -> list[Piece]:
-    """Retourne les patrons des cadrans, avec leur gravure."""
+def dial_pieces(profiles: int | None = None) -> list[Piece]:
+    """Retourne les patrons des cadrans, avec leur gravure, pour `profiles` profils."""
+    amount = merit_profiles_amount(profiles)
     pieces = []
     for i, label in enumerate(c.merit_profile.dials.labels):
         logger.info("Construction de %s", label)
         _, sheet = dial_sheet(dial_angle(i))
-        pieces.append(replace(flat_piece(label, sheet, engraving_marks(i)), color=label))
+        piece = replace(flat_piece(label, sheet, engraving_marks(i)), color=label)
+        pieces.extend(repeated(piece, amount) if amount else [])
     return pieces
 
 
@@ -528,9 +540,13 @@ def paper_pieces(
     proposals: list[str] | None = None,
     cards: list[int] | None = None,
     booklets: int | None = None,
+    profiles: int | None = None,
 ) -> list[Piece]:
     """
     Retourne les patrons des cadrans, libellés, jauges et pages du livret.
+
+    Il y a les cadrans de `profiles` profils de mérite, ou de
+    `export.pieces_amount.merit_profiles`.
 
     Il y a un libellé par proposition : sans `proposals`, ceux de
     `viewer.ballot.propositions`. Sans `cards`, il n'y a qu'une jauge, avec
@@ -539,7 +555,7 @@ def paper_pieces(
     """
     amount = c.export.pieces_amount.booklets if booklets is None else booklets
     texts = proposals or proposal_texts()
-    pieces = dial_pieces()
+    pieces = dial_pieces(profiles)
     pieces += [
         paper_piece(
             label_outline(),

@@ -291,8 +291,9 @@ export:
 
   # Nombre d'exemplaires des pièces
   pieces_amount:
-    booklets: 1  # livrets
-    test_pieces: 1  # platines de test exportées sur la 1ère feuille
+    merit_profiles: 2  # profils de mérite (présentoir et cadrans)
+    booklets: 2  # livrets
+    test_boards: 3  # platines de test (toujours exportées sur la 1ère feuille)
 
   # Trait de découpe
   cut_line:
