@@ -8,8 +8,30 @@ from .base import base, foot_engraving, wrap_lines
 from .booklet import booklet
 from .card import card, card_counts, card_width, floor_card
 from .dial import dial, dial_angle, engraving
+from .export import calibration_piece
 from .label import floor_proposal, proposal, proposal_texts
 from .rivet import rivet
+
+
+def floor_test_board(right: float) -> Compound:
+    """
+    Construit la platine de test posée à plat au sol, jusqu'à l'abscisse `right`.
+
+    C'est la pièce de l'export, non pliée : du carton, gravé sur sa face du dessus. Elle
+    repose sur le sol, au niveau du bas du présentoir, le long du plan avant.
+    """
+    piece = calibration_piece()
+    box = piece.outline.bounding_box()
+    thickness = c.materials.cardboard.thickness
+    board = u.painted(
+        extrude(piece.outline, amount=thickness),
+        c.materials.cardboard.label,
+        c.materials.cardboard.color,
+    )
+    lines = u.engrave(piece.engravings, Plane.XY.offset(thickness))
+    group = Compound(label=piece.label, children=[board, lines])
+    group.locate(Location((right - box.max.X, -box.min.Y, -u.base_half_width)))
+    return group
 
 
 def merit_profile() -> Compound:
@@ -72,6 +94,11 @@ def merit_profile() -> Compound:
         right -= card_width()
     right -= c.viewer.positions.x_gap
     floor += [floor_proposal(text, rank, right) for rank, text in enumerate(others)]
+
+    # La platine de test est posée à plat, à gauche des libellés
+    if others:
+        right -= c.accessories.proposal_sheets.width + c.viewer.positions.x_gap
+    floor.append(floor_test_board(right))
     return Compound(
         label=c.merit_profile.general.group_label,
         children=[

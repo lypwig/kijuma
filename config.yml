@@ -243,7 +243,7 @@ accessories:
   test_board:
     group_label: "Platine de test"
     width: 50
-    height: 20
+    height: 30
     margin: 2  # marge entre les gravures et le bord
     zigzag_step: 4  # longueur d'un côté du zigzag
     zigzag_amplitude: 3  # écart du zigzag de part et d'autre de son axe

@@ -149,10 +149,10 @@ def leaf_labels(shape: Shape) -> list[str]:
 def test_every_engraving_is_labelled_the_same() -> None:
     """Toutes les gravures, du dos au livret, portent le même nom."""
     labels = [*leaf_labels(merit_profile()), *leaf_labels(booklet())]
-    # Les cadrans et les pages du livret, le dos, la jauge et le libellé
+    # Les cadrans et les pages du livret, le dos, la jauge, le libellé et la platine
     assert (
         labels.count(c.assembly.engraving.label)
-        == 2 * len(c.merit_profile.dials.labels) + 3
+        == 2 * len(c.merit_profile.dials.labels) + 4
     )
     assert not {"Graduations", "Smileys", "Texte"} & set(labels)
 
@@ -190,4 +190,43 @@ def test_other_cards_are_between_the_display_and_the_proposals(
         )
         assert box.min.X > proposal.bounding_box().max.X
     gap = cards[0].bounding_box().min.X - proposal.bounding_box().max.X
+    assert gap == pytest.approx(c.viewer.positions.x_gap)
+
+
+def test_test_board_lies_flat_left_of_the_proposals(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """La platine de test est à plat au sol, à `x_gap` à gauche des libellés."""
+    monkeypatch.setattr(c.viewer.ballot, "propositions", ("A", "B"))
+    children = {p.label: p for p in merit_profile().children}
+    board = children[c.accessories.test_board.group_label]
+    proposal = children[f"{c.accessories.proposal_sheets.group_label} B"]
+    box = board.bounding_box()
+    # Elle repose sur le sol, comme les libellés, en carton, et avance de ses dimensions
+    assert pytest.approx(-u.base_half_width) == box.min.Z
+    assert pytest.approx(c.materials.cardboard.thickness) == box.size.Z
+    assert pytest.approx(0) == box.min.Y
+    assert pytest.approx(c.accessories.test_board.height) == box.size.X
+    assert pytest.approx(c.accessories.test_board.width) == box.size.Y
+    assert (
+        pytest.approx(
+            c.viewer.positions.x_gap,
+        )
+        == proposal.bounding_box().min.X - box.max.X
+    )
+    # Elle porte ses gravures, sur sa face du dessus
+    lines = next(ch for ch in board.children if ch.label == c.assembly.engraving.label)
+    assert pytest.approx(c.materials.cardboard.thickness) == lines.bounding_box().min.Z
+
+
+def test_test_board_follows_the_cards_when_there_are_no_other_proposals(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Sans libellé au sol, la platine est à `x_gap` de la dernière jauge au sol."""
+    monkeypatch.setattr(c.viewer.ballot, "participants", (5, 8))
+    monkeypatch.setattr(c.viewer.ballot, "propositions", ("A",))
+    children = {p.label: p for p in merit_profile().children}
+    card = children[f"{c.accessories.dipsticks.group_label} 8"]
+    board = children[c.accessories.test_board.group_label]
+    gap = card.bounding_box().min.X - board.bounding_box().max.X
     assert gap == pytest.approx(c.viewer.positions.x_gap)
