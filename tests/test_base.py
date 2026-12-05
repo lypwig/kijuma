@@ -22,7 +22,6 @@ from kijuma.base import (
     foot_strokes,
     foot_text,
     strips,
-    tab_line_end,
     tab_line_start,
     top_arc_radius,
     wedge_hinge_z,
@@ -34,8 +33,11 @@ from kijuma.base import (
     wrap_cut_edge,
     wrap_lines,
     wrap_slits,
+    wrap_tab_direction,
     wrap_tab_edge,
+    wrap_tab_gap,
     wrap_tab_hinge,
+    wrap_tab_limits,
     wrap_tab_out,
 )
 from kijuma.dial import tab_start
@@ -353,17 +355,13 @@ def wrap_arcs(body: Solid) -> list[Edge]:
 
 
 def inner_fillet_center() -> tuple[float, float]:
-    """Retourne le centre de l'arrondi du coin rentrant, au bas de l'arc."""
-    (x1, y1), (x2, y2) = wrap_tab_hinge()
-    length = hypot(x1 - x2, y1 - y2)
-    ux, uy = (x1 - x2) / length, (y1 - y2) / length  # le long de la droite, vers le rivet
+    """Retourne le centre de l'arrondi du coin rentrant, où la bande quitte le cadran."""
     nx, ny = wrap_tab_out()
-    small, radius = c.construction.fillet.light, u.tab_base_radius
-    # Le centre est à `small` de la droite, côté vide, et à `rayon + small` du rivet
-    qx, qy = x1 + small * nx, y1 + small * ny
-    dot = qx * ux + qy * uy
-    reach = -dot - sqrt(dot**2 - (qx**2 + qy**2) + (radius + small) ** 2)
-    return qx + reach * ux, qy + reach * uy
+    dx, dy = wrap_tab_direction()
+    small, gap = c.construction.fillet.light, wrap_tab_gap()
+    # Le centre est à `small` de la charnière, côté vide, et à `rayon + small` du rivet
+    along = sqrt((u.dial_radius + small) ** 2 - (gap - small) ** 2)
+    return along * dx - (gap - small) * nx, along * dy - (gap - small) * ny
 
 
 def test_wrap_has_five_rounded_corners(body: Solid) -> None:
@@ -540,8 +538,8 @@ def test_wrap_vertical_slits_are_a_single_open_line() -> None:
 
 
 def test_wrap_inner_corner_above_the_tab_is_rounded(body: Solid) -> None:
-    """Le coin rentrant, où le bas de l'arc rejoint le bord du tenon, est arrondi."""
-    radius, small = u.tab_base_radius, c.construction.fillet.light
+    """Le coin rentrant, où la bande quitte le cadran sur la charnière, est arrondi."""
+    small = c.construction.fillet.light
     center = inner_fillet_center()
     arcs = [
         e
@@ -552,13 +550,15 @@ def test_wrap_inner_corner_above_the_tab_is_rounded(body: Solid) -> None:
         and hypot(e.arc_center.X - center[0], e.arc_center.Z - center[1]) < TOLERANCE
     ]
     assert len(arcs) == 1
-    # L'arc est tangent au cercle de l'arc, au-dessus, et à la droite de la charnière
-    ends = sorted(((v.X, v.Z) for v in arcs[0].vertices()), key=lambda p: p[1])
-    scale = radius / (radius + small)
-    assert ends[1] == pytest.approx((center[0] * scale, center[1] * scale), abs=TOLERANCE)
+    # L'arc est tangent à la charnière, côté vide, et au cercle du diamètre des cadrans
     nx, ny = wrap_tab_out()
-    line = center[0] - small * nx, center[1] - small * ny
-    assert ends[0] == pytest.approx(line, abs=TOLERANCE)
+    on_hinge = center[0] - small * nx, center[1] - small * ny
+    scale = u.dial_radius / (u.dial_radius + small)
+    on_circle = center[0] * scale, center[1] * scale
+    ends = [(v.X, v.Z) for v in arcs[0].vertices()]
+    assert len(ends) == 2  # noqa: PLR2004
+    for target in (on_hinge, on_circle):
+        assert min(hypot(x - target[0], z - target[1]) for x, z in ends) < TOLERANCE
 
 
 def test_tab_hinge_extends_the_last_dial_engraving_line(body: Solid) -> None:
@@ -592,19 +592,17 @@ def test_tab_hinge_extends_the_last_dial_engraving_line(body: Solid) -> None:
 
 
 def test_tab_is_centered_between_the_last_dial_and_the_side() -> None:
-    """Le tenon est centré entre le bord du cadran et le côté gauche, sur le trait."""
-    near, far = wrap_cut_edge()
-    side = hypot(*tab_line_end())
-    before = hypot(*near) - u.dial_radius  # ce qui reste entre le cadran et le tenon
-    after = side - hypot(*far)  # ce qui reste entre le tenon et le côté
-    assert before > 0
-    assert before == pytest.approx(after, abs=TOLERANCE)
-    assert hypot(*far) - hypot(*near) == pytest.approx(
-        c.merit_profile.strip.left_width,
-        abs=TOLERANCE,
-    )
-    # Les 2 bouts sont sur le même rayon, et le tenon tient dans le côté gauche
-    assert atan2(near[1], near[0]) == pytest.approx(atan2(far[1], far[0]), abs=1e-6)
+    """Le tenon est centré entre le bord du cadran et le côté gauche, sur sa charnière."""
+    near, far = wrap_tab_hinge()
+    dx, dy = wrap_tab_direction()
+    start, end = near[0] * dx + near[1] * dy, far[0] * dx + far[1] * dy
+    exit_dial, side = wrap_tab_limits()
+    assert start - exit_dial > 0  # ce qui reste entre le cadran et le tenon
+    assert start - exit_dial == pytest.approx(side - end, abs=TOLERANCE)
+    assert end - start == pytest.approx(c.merit_profile.strip.left_width, abs=TOLERANCE)
+    # Le tenon est sur une parallèle au trait de gravure, qu'il ne touche pas : le cadran
+    # et le côté gauche sont à la même distance de ses bouts
+    assert hypot(*near) > u.dial_radius
     assert far[0] > -c.merit_profile.display_stand.size / 2
 
 
@@ -1041,3 +1039,26 @@ def test_back_panel_cut_has_rounded_top_corners(body: Solid) -> None:
             and hypot(e.arc_center.X - center[0], e.arc_center.Z - center[1]) < TOLERANCE
         ]
         assert arcs, f"congé introuvable en {center}"
+
+
+def test_front_panel_covers_the_band_beside_the_tab(body: Solid) -> None:
+    """Entre le tenon et l'arc, le panneau avant monte jusqu'à la découpe oblique."""
+    dx, dy = wrap_tab_direction()
+    nx, ny = wrap_tab_out()
+    middle = wrap_outer_y() + c.materials.cardboard.thickness / 2
+    gap = wrap_tab_gap()
+    exit_dial, _ = wrap_tab_limits()
+
+    def inside(along: float, across: float) -> bool:
+        """Dit s'il y a de la matière à `along` du rivet, `across` de la charnière."""
+        x = along * dx - (gap - across) * nx
+        z = along * dy - (gap - across) * ny
+        return body.is_inside(Vector(x, middle, z))
+
+    # Juste avant la sortie du cadran, entre la charnière et la découpe : de la matière
+    assert inside(exit_dial - 2, gap / 2)
+    # Juste après, le profil suit le cercle des cadrans : il n'y en a plus
+    assert not inside(exit_dial + 2, gap / 2)
+    # Devant le tenon, entre la charnière et la découpe, il n'y en a pas non plus
+    near, far = wrap_tab_hinge()
+    assert not inside(((near[0] + far[0]) * dx + (near[1] + far[1]) * dy) / 2, gap - 1)

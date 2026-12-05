@@ -402,45 +402,80 @@ def wrap_arc_end() -> tuple[float, float]:
     return x + reach * ux, y + reach * uy
 
 
-def wrap_cut_edge() -> tuple[tuple[float, float], tuple[float, float]]:
-    """Retourne les bouts du tenon gauche, projetés sur la découpe oblique."""
-    # La découpe prolonge le trait de gravure du dernier cadran, qui va de `tab_line_start`
-    # au côté gauche. La place disponible va du bord du cadran, à `dial_radius` du rivet,
-    # au côté du présentoir : le tenon est centré dans cet espace, sans toucher le cadran.
-    (x, y), (end_x, end_y) = tab_line_start(), tab_line_end()
-    length = hypot(end_x - x, end_y - y)
-    ux, uy = (end_x - x) / length, (end_y - y) / length
-    free = hypot(end_x, end_y) - u.dial_radius - c.merit_profile.strip.left_width
-    near = u.dial_radius - hypot(x, y) + max(0, free) / 2
-    far = near + c.merit_profile.strip.left_width
-    return (x + near * ux, y + near * uy), (x + far * ux, y + far * uy)
+def wrap_tab_direction() -> tuple[float, float]:
+    """Retourne la direction unitaire du trait de gravure du dernier cadran, radial."""
+    x, y = tab_line_start()
+    return x / hypot(x, y), y / hypot(x, y)
 
 
 def wrap_tab_out() -> tuple[float, float]:
     """Retourne la direction unitaire, perpendiculaire à la découpe, vers le vide."""
-    (x1, y1), (x2, y2) = wrap_cut_edge()
-    length = hypot(x2 - x1, y2 - y1)
-    return (y2 - y1) / length, -(x2 - x1) / length
+    dx, dy = wrap_tab_direction()
+    return dy, -dx
 
 
-def wrap_tab_edge() -> tuple[tuple[float, float], tuple[float, float]]:
-    """Retourne les bouts du tenon gauche, sur son bord radial."""
-    # Le tenon est déplacé parallèlement à la découpe, dans la matière : il est à
-    # `left_offset` d'elle, et la fenêtre du panneau arrière ne touche pas sa fente
-    shift = c.merit_profile.strip.left_offset
-    nx, ny = wrap_tab_out()
-    (x1, y1), (x2, y2) = wrap_cut_edge()
-    return (x1 - shift * nx, y1 - shift * ny), (x2 - shift * nx, y2 - shift * ny)
+def wrap_tab_gap() -> float:
+    """Retourne l'écart de la charnière du tenon gauche à la découpe oblique."""
+    # Le tenon est déplacé parallèlement à la découpe, dans la matière : son bord est à
+    # `left_offset` d'elle, et la charnière, derrière, de l'arrondi du pli et de l'épaisseur
+    return (
+        c.merit_profile.strip.left_offset
+        + c.construction.bend.radius
+        + c.materials.cardboard.thickness
+    )
+
+
+def wrap_hinge_point(along: float) -> tuple[float, float]:
+    """Retourne le point de la droite de la charnière à `along` du pied du rivet."""
+    (dx, dy), (nx, ny), gap = wrap_tab_direction(), wrap_tab_out(), wrap_tab_gap()
+    return along * dx - gap * nx, along * dy - gap * ny
+
+
+def wrap_tab_limits() -> tuple[float, float]:
+    """Retourne où la droite de la charnière sort du cadran, et où elle rejoint le côté."""
+    # Mesurés depuis le pied du rivet sur la droite, qui est à `gap` du rivet
+    (dx, dy), (nx, ny), gap = wrap_tab_direction(), wrap_tab_out(), wrap_tab_gap()
+    half = c.merit_profile.display_stand.size / 2
+    near = sqrt(u.dial_radius**2 - gap**2)
+    far = min(
+        (-half + gap * n) / d
+        for d, n in ((dx, nx), (dy, ny))
+        if d < -1e-9  # noqa: PLR2004
+    )
+    return near, far
 
 
 def wrap_tab_hinge() -> tuple[tuple[float, float], tuple[float, float]]:
     """Retourne les bouts de la charnière du tenon gauche."""
+    # La place disponible va du bord du cadran au côté du présentoir : le tenon est centré
+    # dans cet espace, sans toucher le cadran
+    near, far = wrap_tab_limits()
+    width = c.merit_profile.strip.left_width
+    start = near + max(0, far - near - width) / 2
+    return wrap_hinge_point(start), wrap_hinge_point(start + width)
+
+
+def wrap_tab_edge() -> tuple[tuple[float, float], tuple[float, float]]:
+    """Retourne les bouts du tenon gauche, sur son bord radial."""
     # La charnière est de `rayon + épaisseur` en retrait du bord radial, l'arrondi du pli
     # et le mur du tenon étant au-delà de la charnière, côté vide
     shift = c.construction.bend.radius + c.materials.cardboard.thickness
     nx, ny = wrap_tab_out()
+    (x1, y1), (x2, y2) = wrap_tab_hinge()
+    return (x1 + shift * nx, y1 + shift * ny), (x2 + shift * nx, y2 + shift * ny)
+
+
+def wrap_cut_edge() -> tuple[tuple[float, float], tuple[float, float]]:
+    """Retourne les bouts du tenon gauche, projetés sur la découpe oblique."""
+    shift = c.merit_profile.strip.left_offset
+    nx, ny = wrap_tab_out()
     (x1, y1), (x2, y2) = wrap_tab_edge()
-    return (x1 - shift * nx, y1 - shift * ny), (x2 - shift * nx, y2 - shift * ny)
+    return (x1 + shift * nx, y1 + shift * ny), (x2 + shift * nx, y2 + shift * ny)
+
+
+def wrap_band_start() -> tuple[float, float]:
+    """Retourne le bout de la bande recouverte : où la charnière sort du cadran."""
+    return wrap_hinge_point(wrap_tab_limits()[0])
 
 
 def front_cutter() -> Sketch:
@@ -481,6 +516,23 @@ def front_cutter() -> Sketch:
             align=None,
         )
 
+        # Entre le tenon et l'arc, le panneau monte jusqu'à la découpe oblique : la bande
+        # qui sépare la charnière de la découpe recouvre le cadran. Son bout suit le
+        # diamètre extérieur des cadrans, où elle s'arrête.
+        nx, ny = wrap_tab_out()
+        gap = wrap_tab_gap()
+        sx, sy = wrap_hinge_point(wrap_tab_limits()[0] + 1)
+        with BuildSketch(mode=Mode.PRIVATE) as band:
+            Polygon(
+                (sx, sy),
+                (sx + gap * nx, sy + gap * ny),
+                (0, 0),
+                (-gap * nx, -gap * ny),
+                align=None,
+            )
+            Circle(u.dial_radius, mode=Mode.INTERSECT)
+        insert(band.sketch_local)
+
     # Sous les bords de la découpe en V : le secteur de la course, sauf le disque central
     reach = 2 * c.merit_profile.display_stand.size
     x, y = reach * cos(radians(u.travel_margin)), reach * sin(radians(u.travel_margin))
@@ -513,7 +565,7 @@ def round_front(sheet: BuildSheet) -> None:
 
     # Le coin rentrant au bas de l'arc, où il rejoint le bord qui prolonge la charnière, au-
     # dessus du tenon. Ce bord est court : l'arrondi est petit.
-    fillet([front_vertex(sheet, wrap_arc_end())], c.construction.fillet.light)
+    fillet([front_vertex(sheet, wrap_band_start())], c.construction.fillet.light)
 
     # Mini arrondis des coins rentrants, de part et d'autre du disque, où il rejoint les
     # bords de la découpe. La sélection est refaite après chaque arrondi : les sommets
