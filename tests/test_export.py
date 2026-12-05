@@ -898,3 +898,18 @@ def test_paper_is_written_one_file_per_color(
         colors = {p.piece.color for p in sheet.placements} - {""}
         assert len(colors) == (0 if sheet.name == "papier" else 1)
     assert {s.name for s in sheets} == set(stems)
+
+
+def test_color_sheets_have_their_own_size(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Les feuilles de couleur ont la taille de `color_sheet`, les autres du papier."""
+    monkeypatch.setattr(c.export.paper_sheet, "by_color", True)
+    monkeypatch.setattr(c.export.color_sheet, "width", 650)
+    monkeypatch.setattr(c.export.color_sheet, "height", 480)
+    monkeypatch.setattr(c.export.paper_sheet, "width", 700)
+    monkeypatch.setattr(c.export.paper_sheet, "height", 500)
+    for sheet in export_paper(tmp_path / PAPER_FILE):
+        expected = (700, 500) if sheet.name == "papier" else (650, 480)
+        assert sheet.size == expected

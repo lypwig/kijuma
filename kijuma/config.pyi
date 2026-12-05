@@ -182,6 +182,10 @@ class _ExportPaperSheet:
     height: int
     by_color: bool
 
+class _ExportColorSheet:
+    width: int
+    height: int
+
 class _ExportPdf:
     enable: bool
     line_thickness: float
@@ -263,6 +267,7 @@ class _Accessories:
 class _Export:
     cardboard_sheet: _ExportCardboardSheet
     paper_sheet: _ExportPaperSheet
+    color_sheet: _ExportColorSheet
     pdf: _ExportPdf
     nesting: _ExportNesting
     pieces_amount: _ExportPiecesAmount

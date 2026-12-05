@@ -12,10 +12,11 @@ from kijuma.export import export
 
 @pytest.fixture(scope="session", autouse=True)
 def default_contents() -> Generator[None]:
-    """Les tests ne dépendent pas des propositions ni des jauges choisies dans la config."""
+    """Les tests ne dépendent pas des propositions, jauges et feuilles de la config."""
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(c.viewer.ballot, "propositions", ("Proposition",))
         patch.setattr(c.viewer.ballot, "participants", ())
+        patch.setattr(c.export.paper_sheet, "by_color", False)
         yield
 
 

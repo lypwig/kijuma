@@ -644,8 +644,10 @@ def export_paper(  # noqa: PLR0913, PLR0917
 
     Les platines de test sont sur la première feuille seulement. Avec
     `export.paper_sheet.by_color`, chaque couleur de cadran a ses feuilles, avec les pages
-    du livret de cette couleur, dans un fichier à son nom : les autres pièces sont à part.
+    du livret de cette couleur, dans un fichier à son nom, de la taille de
+    `export.color_sheet` : les autres pièces sont à part, sur `export.paper_sheet`.
     """
+    color_size = size or sheet_size("color")
     size = size or sheet_size("paper")
     pieces = paper_pieces(proposals, cards, booklets)
     tests = calibration_pieces(test_pieces)
@@ -658,8 +660,9 @@ def export_paper(  # noqa: PLR0913, PLR0917
         if group:
             stem = f"{path.stem}-{name.lower().replace(' ', '-')}" if name else path.stem
             # Les platines de test sont sur la première feuille, la 1ère couleur
-            sheets = nest(group, sheet=size, first_sheet=tests if not written else ())
-            written += write_sheets(sheets, path.with_stem(stem), size)
+            fit = color_size if name else size
+            sheets = nest(group, sheet=fit, first_sheet=tests if not written else ())
+            written += write_sheets(sheets, path.with_stem(stem), fit)
     return written
 
 

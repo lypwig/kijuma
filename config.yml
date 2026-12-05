@@ -273,6 +273,11 @@ export:
     height: 500
     by_color: true  # une feuille par couleur (cadrans et feuillets)
 
+  # Feuille de papier de couleur, avec `paper_sheet.by_color`
+  color_sheet:
+    width: 297
+    height: 210
+
   # Document PDF de prévisualisation
   pdf:
     enable: true
