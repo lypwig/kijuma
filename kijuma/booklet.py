@@ -1,6 +1,6 @@
 """Le livret : une couverture en carton pliée et des pages en papier, fermées au rivet."""
 
-from math import pi
+from math import pi, sqrt
 from typing import cast
 
 from build123d import *
@@ -136,6 +136,18 @@ def round_corners(sketch: BuildSketch, edges: dict[str, float], slot: int | None
         # Les onglets ont de petits congés à part : leurs coins ne dépendent pas des autres
         tabs = vertices.filter_by(
             lambda v: tabs_end + EPSILON > v.X and tabs_top + EPSILON > v.Y,
+        )
+        # Sauf les coins qui ont un congé large : celui où l'arc du rivet rejoint le bord
+        # de la coupe, et ceux de la base de l'onglet, où il rejoint le bord de la coupe
+        wide = [
+            Vector(tabs_end, tabs_top - rank * tab_pitch()) for rank in (slot, slot + 1)
+        ]
+        if slot:
+            wide.append(
+                Vector(tabs_end, -sqrt(c.booklet.general.rivet_inset**2 - tabs_end**2)),
+            )
+        tabs = tabs.filter_by(
+            lambda v: all(Vector(v.X, v.Y).sub(corner).length > EPSILON for corner in wide),
         )
         vertices = ShapeList(v for v in vertices if v not in tabs)
         if tabs:

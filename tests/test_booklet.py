@@ -152,6 +152,7 @@ def test_pages_are_squarish_with_rounded_corners(pages: list[Shape]) -> None:
     """Les pages sont à coins ronds, de la `size` du livret, et reposent sur le pli."""
     height = c.booklet.general.height - fold_top()
     hole = pi * (c.construction.rivets.diam / 2) ** 2
+    light = c.construction.fillet.light
     # Les coins haut droit et bas droit sont arrondis, et le haut gauche autour du rivet.
     # Les autres coins de l'onglet se compensent, convexes comme concaves
     area = booklet_width() * height - hole - 2 * corners(c.construction.fillet.large)
@@ -175,6 +176,10 @@ def test_pages_are_squarish_with_rounded_corners(pages: list[Shape]) -> None:
             # La coupe monte de la hauteur du haut de l'onglet à celle du rivet
             rise = c.booklet.tabs.position - c.booklet.general.rivet_inset
             expected -= rise * c.booklet.tabs.height
+        # Les coins concaves de la base de l'onglet, large et non plus léger, ajoutent de la
+        # matière : un coin de chaque côté, sauf au-dessus du 1er onglet et sous le dernier
+        bases = (slot > 0) + (slot < len(pages) - 1)
+        expected += bases * (corners(c.construction.fillet.large) - corners(light))
         assert volume(page) / box.size.Y == pytest.approx(expected, abs=1), f"page {slot}"
 
 
@@ -658,3 +663,46 @@ def test_page_has_no_step_where_the_cut_meets_the_rivet_arc() -> None:
                 if rivet_x > point.X and rivet_z - rise < point.Z < rivet_z:
                     gap = hypot(point.X - rivet_x, point.Z - rivet_z)
                     assert gap == pytest.approx(inset, abs=TOLERANCE)
+
+
+def large_fillets_near(page: Shape, x: float, z: float) -> list[Edge]:
+    """Retourne les arcs de congé large du feuillet, près du point (x, z)."""
+    reach = c.construction.fillet.large
+    return [
+        e
+        for e in page.edges()
+        if e.geom_type == GeomType.CIRCLE
+        and e.radius == pytest.approx(c.construction.fillet.large, abs=TOLERANCE)
+        and abs((e @ 0.5).X - x) < reach
+        and abs((e @ 0.5).Z - z) < reach
+    ]
+
+
+def test_rivet_arc_meets_the_cut_with_a_large_fillet() -> None:
+    """Le coin où l'arc du rivet rejoint le bord de la coupe a un congé large."""
+    rivet_x, rivet_z = rivet_position()
+    tabs_end = c.booklet.tabs.height - c.booklet.general.rivet_inset
+    corner_z = rivet_z - sqrt(c.booklet.general.rivet_inset**2 - tabs_end**2)
+    for slot in range(1, len(c.merit_profile.dials.labels)):
+        page = leaf(0, u.PAPER_THICKNESS, slot=slot)
+        fillets = large_fillets_near(page, rivet_x + tabs_end, corner_z)
+        assert len(fillets) == len(PAGE_FACES)
+
+
+def test_tab_base_has_large_fillets_on_each_side() -> None:
+    """La base de l'onglet a un congé large où elle rejoint le bord de la coupe."""
+    rivet_x, rivet_z = rivet_position()
+    tabs_end = c.booklet.tabs.height - c.booklet.general.rivet_inset
+    top = rivet_z + c.booklet.general.rivet_inset - c.booklet.tabs.position
+    last = len(c.merit_profile.dials.labels) - 1
+    for slot in range(last + 1):
+        page = leaf(0, u.PAPER_THICKNESS, slot=slot)
+        # L'onglet du haut n'a pas de bord au-dessus, celui du bas n'en a pas dessous
+        ranks = [slot] * bool(slot) + [slot + 1] * (slot != last)
+        for rank in ranks:
+            fillets = large_fillets_near(
+                page,
+                rivet_x + tabs_end,
+                top - rank * tab_pitch(),
+            )
+            assert len(fillets) == len(PAGE_FACES), (slot, rank)
