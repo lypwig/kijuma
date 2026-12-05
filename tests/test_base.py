@@ -387,22 +387,33 @@ def wrap_arcs(body: Solid) -> list[Edge]:
     ]
 
 
-def inner_fillet_center() -> tuple[float, float]:
-    """Retourne le centre de l'arrondi du coin rentrant, où la bande quitte le cadran."""
+def by_place(point: tuple[float, float]) -> tuple[float, float]:
+    """Retourne la clé de tri d'un centre, insensible au bruit de calcul."""
+    return round(point[0], 1), round(point[1], 1)
+
+
+def hinge_fillet_center() -> tuple[float, float]:
+    """Retourne le centre de l'arrondi où la charnière rejoint le bord gauche."""
     nx, ny = wrap_tab_out()
-    dx, dy = wrap_tab_direction()
-    small, gap = c.construction.fillet.large, wrap_tab_gap()
-    # Le centre est à `small` de la charnière, côté vide, et à `rayon + small` du rivet
-    along = sqrt((u.dial_radius + small) ** 2 - (gap - small) ** 2)
-    return along * dx - (gap - small) * nx, along * dy - (gap - small) * ny
+    r, gap = c.construction.fillet.large, wrap_tab_gap()
+    left = (
+        c.merit_profile.display_stand.size / 2 - c.merit_profile.display_stand.wrap_length
+    )
+    # Le coin est convexe : le centre est dans la matière, à `r` du bord gauche, vertical,
+    # et à `r` de la charnière
+    x = left - r
+    return x, (r - gap - x * nx) / ny
 
 
 def test_wrap_has_nine_rounded_corners(body: Solid) -> None:
     """Le coin haut droit, l'arc, la bande, le tenon, le bas et le disque sont arrondis."""
-    centers = sorted((e.arc_center.X, e.arc_center.Z) for e in wrap_arcs(body))
-    # Le coin rentrant est au bas de l'arc, au-dessus du tenon : son arrondi touche le
-    # cercle en dehors, et le bord qui prolonge la charnière, côté vide
-    inner = inner_fillet_center()
+    centers = sorted(
+        ((e.arc_center.X, e.arc_center.Z) for e in wrap_arcs(body)),
+        key=by_place,
+    )
+    # Le bord gauche de la bande est un nez entre le cercle des cadrans et la charnière :
+    # le coin rentrant, au-delà du bord gauche, n'existe plus
+    hinge = hinge_fillet_center()
     # Les coins rentrants du disque : à `construction.fillet.light` au-dessus des bords de
     # la découpe
     small = c.construction.fillet.light
@@ -413,12 +424,13 @@ def test_wrap_has_nine_rounded_corners(body: Solid) -> None:
     ]
     expected = sorted(
         [
-            inner,
+            hinge,
             *disc,
             bottom_fillet_center(),
             *band_fillet_centers(),
             *corner_fillet_centers(),
         ],
+        key=by_place,
     )
     assert len(centers) == len(expected)
     for center, target in zip(centers, expected, strict=True):
@@ -595,27 +607,24 @@ def test_wrap_vertical_slits_are_a_single_open_line() -> None:
         assert len(slit.edges()) == 5  # noqa: PLR2004 - trait, 2 arcs, 2 queues
 
 
-def test_wrap_inner_corner_above_the_tab_is_rounded(body: Solid) -> None:
-    """Le coin rentrant, où la bande quitte le cadran sur la charnière, est arrondi."""
+def test_wrap_hinge_corner_on_the_left_edge_is_rounded(body: Solid) -> None:
+    """Le coin où la charnière rejoint le bord gauche de la bande est arrondi."""
     small = c.construction.fillet.large
-    center = inner_fillet_center()
+    center = hinge_fillet_center()
     arcs = [
         e
-        for e in body.edges()
-        if e.geom_type == GeomType.CIRCLE
-        and pytest.approx(wrap_outer_y(), abs=TOLERANCE) == e.center().Y
-        and pytest.approx(small, abs=TOLERANCE) == e.radius
+        for e in wrap_arcs(body)
+        if pytest.approx(small, abs=TOLERANCE) == e.radius
         and hypot(e.arc_center.X - center[0], e.arc_center.Z - center[1]) < TOLERANCE
     ]
     assert len(arcs) == 1
-    # L'arc est tangent à la charnière, côté vide, et au cercle du diamètre des cadrans
+    # L'arc est tangent au bord gauche, vertical, et à la charnière, côté matière
     nx, ny = wrap_tab_out()
     on_hinge = center[0] - small * nx, center[1] - small * ny
-    scale = u.dial_radius / (u.dial_radius + small)
-    on_circle = center[0] * scale, center[1] * scale
+    on_left = center[0] + small, center[1]
     ends = [(v.X, v.Z) for v in arcs[0].vertices()]
     assert len(ends) == 2  # noqa: PLR2004
-    for target in (on_hinge, on_circle):
+    for target in (on_hinge, on_left):
         assert min(hypot(x - target[0], z - target[1]) for x, z in ends) < TOLERANCE
 
 
