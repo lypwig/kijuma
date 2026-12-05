@@ -3,35 +3,21 @@
   {
     "label": "show",
     "command": "nix-shell --run 'uv run kijuma show --open'",
-    "reveal": "always",
-    "hide": "never",
-    "allow_concurrent_runs": false
   },
   {
     "label": "export",
     "command": "nix-shell --run 'uv run kijuma export'",
-    "reveal": "always",
-    "hide": "never",
-    "allow_concurrent_runs": false
   },
   {
     "label": "patch",
     "command": "nix-shell --run 'wl-paste > git.diff' && git apply git.diff",
-    "reveal": "always",
-    "hide": "never"
   },
   {
     "label": "check",
     "command": "nix-shell --run 'uv run poe check'",
-    "reveal": "always",
-    "hide": "never",
-    "allow_concurrent_runs": false
   },
   {
     "label": "test",
     "command": "nix-shell --run 'uv run pytest'",
-    "reveal": "always",
-    "hide": "never",
-    "allow_concurrent_runs": false
   }
 ]
