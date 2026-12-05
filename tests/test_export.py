@@ -17,6 +17,7 @@ from kijuma import config as c
 from kijuma import utils as u
 from kijuma.base import foot_strokes
 from kijuma.booklet import bend_length, leaf, spine_width
+from kijuma.booklet import width as booklet_width
 from kijuma.dial import dial_angle, dial_sheet, engraving_marks
 from kijuma.export import (
     CARDBOARD_FILE,
@@ -520,12 +521,12 @@ def test_cover_is_one_strip_with_two_folds() -> None:
         - c.materials.cardboard.thickness
         - c.construction.bend.radius
     )
-    assert pytest.approx(c.booklet.general.size) == box.size.X
+    assert pytest.approx(booklet_width()) == box.size.X
     assert pytest.approx(2 * flap + 2 * bend_length() + spine_width()) == box.size.Y
     assert len(piece.folds) == 2  # noqa: PLR2004
     # Chaque pli est sur toute la largeur, au milieu d'un pli de la couverture
     for fold in piece.folds:
-        assert fold.length == pytest.approx(c.booklet.general.size)
+        assert fold.length == pytest.approx(booklet_width())
     first, second = sorted(piece.folds, key=lambda f: -f.center().Y)
     gap = first.center().Y - second.center().Y
     assert gap == pytest.approx(bend_length() + spine_width())
@@ -539,7 +540,7 @@ def test_cover_area_is_the_one_of_the_cover() -> None:
     area = cover_piece().outline.area
     flaps = leaf(0, 1, notched=True).faces().sort_by(Axis.Y)[0].area * 2
     assert area == pytest.approx(
-        flaps + c.booklet.general.size * (2 * bend_length() + spine_width()),
+        flaps + booklet_width() * (2 * bend_length() + spine_width()),
     )
 
 

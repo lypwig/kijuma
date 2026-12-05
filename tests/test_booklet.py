@@ -23,6 +23,9 @@ from kijuma.booklet import (
     stack_thickness,
     tab_pitch,
 )
+from kijuma.booklet import (
+    width as booklet_width,
+)
 
 TOLERANCE = 0.01  # mm
 PAGE_FACES = ("avant", "arrière")  # un feuillet a deux faces, et un arc par face
@@ -131,13 +134,13 @@ def test_pages_are_squarish_with_rounded_corners(pages: list[Shape]) -> None:
     hole = pi * (c.construction.rivets.diam / 2) ** 2
     # Les coins haut droit et bas droit sont arrondis, et le haut gauche autour du rivet.
     # Les autres coins de l'onglet se compensent, convexes comme concaves
-    area = c.booklet.general.size * height - hole - 2 * corners(c.construction.fillet.large)
+    area = booklet_width() * height - hole - 2 * corners(c.construction.fillet.large)
     area -= corners(c.booklet.general.rivet_inset)
     # Sur la longueur des onglets, il ne reste que l'onglet sur leur profondeur
     area -= (len(c.merit_profile.dials.labels) - 1) * tab_pitch() * c.booklet.tabs.height
     for slot, page in enumerate(pages):
         box = page.bounding_box()
-        assert pytest.approx(c.booklet.general.size, abs=TOLERANCE) == box.size.X
+        assert pytest.approx(booklet_width(), abs=TOLERANCE) == box.size.X
         assert pytest.approx(height, abs=TOLERANCE) == box.size.Z
         # Le bas gauche est coupé sous l'arc du rivet, à `reach` du rivet. Il est déjà
         # coupé, sur la profondeur des onglets, sauf pour la dernière page : son onglet est
@@ -162,23 +165,21 @@ def test_pages_turn_without_touching_the_cover(cover: Shape, pages: list[Shape])
 
 
 def test_cover_is_two_flaps_joined_by_a_fold(cover: Shape) -> None:
-    """La couverture est un carré de la `size` du livret : deux côtés et un pli en tube."""
+    """La couverture est de la hauteur `size` et de la largeur du livret, pli en tube."""
     box = cover.bounding_box()
-    assert pytest.approx(c.booklet.general.size, abs=TOLERANCE) == box.size.X
+    assert pytest.approx(booklet_width(), abs=TOLERANCE) == box.size.X
     assert pytest.approx(c.booklet.general.size, abs=TOLERANCE) == box.size.Z
     hole = pi * (c.construction.rivets.diam / 2) ** 2
     # Les deux côtés ont les coins haut gauche et droit arrondis, et leur bas se prolonge
     # par le pli. Chacun a une encoche en demi-cercle par onglet
     notch = pi * notch_radius() ** 2 / 2
-    back = c.booklet.general.size * (c.booklet.general.size - fold_top()) - hole
+    back = booklet_width() * (c.booklet.general.size - fold_top()) - hole
     back -= corners(c.construction.fillet.large) + corners(c.booklet.general.rivet_inset)
     # Les entrées des encoches sont arrondies, 2 par encoche
     flap = back - len(c.merit_profile.dials.labels) * (notch + 2 * corners(mouth_radius()))
     reach = c.construction.bend.radius + c.materials.cardboard.thickness
     bends = pi / 2 * (reach**2 - c.construction.bend.radius**2)  # 2 quarts de tube
-    fold = (
-        bends + spine_width() * c.materials.cardboard.thickness
-    ) * c.booklet.general.size
+    fold = (bends + spine_width() * c.materials.cardboard.thickness) * booklet_width()
     expected = c.materials.cardboard.thickness * 2 * flap + fold
     assert volume(cover) == pytest.approx(expected, abs=1)
 
@@ -218,7 +219,7 @@ def test_fold_is_bent_like_the_base(cover: Shape) -> None:
     ]
     assert len(spine) == 1
     assert spine[0].area == pytest.approx(
-        spine_width() * c.booklet.general.size,
+        spine_width() * booklet_width(),
         abs=TOLERANCE,
     )
     assert pytest.approx(box.min.Z, abs=TOLERANCE) == spine[0].center().Z
@@ -342,10 +343,9 @@ def test_booklet_is_beside_the_base_and_aligned_with_it(cover: Shape) -> None:
 def test_rivet_is_in_the_top_left_corner(pin: Shape) -> None:
     """Le rivet est en haut à gauche, à `rivet_inset` des bords du feuillet."""
     center = pin.bounding_box().center()
-    half = c.booklet.general.size / 2
-    left = center_x() - half
+    left = center_x() - booklet_width() / 2
     assert pytest.approx(left + c.booklet.general.rivet_inset, abs=TOLERANCE) == center.X
-    bottom = center_z() - half
+    bottom = center_z() - c.booklet.general.size / 2
     assert (
         pytest.approx(
             bottom + c.booklet.general.size - c.booklet.general.rivet_inset,
@@ -512,7 +512,7 @@ def test_smileys_are_engraved_on_the_front_of_their_page() -> None:
 
 def test_each_smiley_is_on_the_tab_seen_through_its_notch(engraving: Shape) -> None:
     """Chaque smiley est sur son onglet, à `smiley_gap` du bord, dans l'encoche."""
-    left = center_x() - c.booklet.general.size / 2
+    left = center_x() - booklet_width() / 2
     for rank in range(len(c.merit_profile.dials.labels)):
         wires = smiley_wires(engraving, rank)
         assert len(wires) == 3  # noqa: PLR2004 - 2 yeux, 1 bouche
@@ -585,3 +585,22 @@ def test_page_groups_are_placed_on_the_rivet_axis() -> None:
         for hole in holes:
             assert pytest.approx(0, abs=TOLERANCE) == hole.arc_center.X
             assert pytest.approx(0, abs=TOLERANCE) == hole.arc_center.Z
+
+
+def test_unfolded_leaf_is_square_above_the_booklet(pages: list[Shape]) -> None:
+    """Déplié à 90°, un feuillet est carré dans la partie qui dépasse du haut du livret."""
+    x, z = rivet_position()
+    axis = Axis((x, 0, z), (0, 1, 0))
+    top = center_z() + c.booklet.general.size / 2
+    for page in (pages[0], pages[-1]):
+        turned = page.rotate(axis, -c.booklet.pages.animation_angle)
+        above = turned & Pos(0, 0, top + 50) * Box(1000, 1000, 100)
+        box = above.bounding_box()
+        # La partie visible dépasse du haut du livret, aussi large que haute
+        assert (
+            pytest.approx(
+                booklet_width() - 2 * c.booklet.general.rivet_inset,
+            )
+            == box.size.Z
+        )
+        assert pytest.approx(box.size.Z, abs=0.5) == box.size.X

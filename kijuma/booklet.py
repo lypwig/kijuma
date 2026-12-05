@@ -20,7 +20,7 @@ def stack_thickness() -> float:
 
 def center_x() -> float:
     """Retourne l'abscisse du centre du livret, à `booklet_distance` du présentoir."""
-    return u.base_right + c.viewer.positions.booklet_distance + c.booklet.general.size / 2
+    return u.base_right + c.viewer.positions.booklet_distance + width() / 2
 
 
 def center_z() -> float:
@@ -30,8 +30,10 @@ def center_z() -> float:
 
 def rivet_position() -> tuple[float, float]:
     """Retourne la position (x, z) du rivet, dans le coin haut gauche du livret."""
-    corner = c.booklet.general.size / 2 - c.booklet.general.rivet_inset
-    return center_x() - corner, center_z() + corner
+    inset = c.booklet.general.rivet_inset
+    return center_x() - (width() / 2 - inset), center_z() + (
+        c.booklet.general.size / 2 - inset
+    )
 
 
 def pages_thickness() -> float:
@@ -61,6 +63,18 @@ def leaf_height() -> float:
         - c.materials.cardboard.thickness
         - c.construction.bend.radius
     )
+
+
+def width() -> float:
+    """
+    Retourne la largeur du livret, qui rend carrée la partie visible d'un feuillet déplié.
+
+    Un feuillet déplié pivote de 90° autour du rivet, et dépasse du haut du livret : cette
+    partie visible a pour hauteur la largeur du feuillet, moins deux fois le retrait du
+    rivet, et pour largeur la hauteur du feuillet. Elle est carrée si la largeur est la
+    hauteur du feuillet, plus deux fois le retrait du rivet.
+    """
+    return leaf_height() + 2 * c.booklet.general.rivet_inset
 
 
 def tabs_length() -> float:
@@ -170,8 +184,8 @@ def leaf(
     x, z = rivet_position()
     top = center_z() - z + c.booklet.general.size / 2
     bottom = fold_height() - z
-    left = center_x() - x - c.booklet.general.size / 2
-    right = left + c.booklet.general.size
+    left = center_x() - x - width() / 2
+    right = left + width()
     reach = c.booklet.tabs.height
     pitch = tab_pitch()
     tabs_top = top - c.booklet.tabs.position
@@ -180,7 +194,7 @@ def leaf(
         # Le plan XZ a sa normale vers -Y : l'extrusion va de la face arrière vers l'avant
         with BuildSketch(Plane.XZ) as sketch:
             with Locations((center_x() - x, (top + bottom) / 2)):
-                Rectangle(c.booklet.general.size, top - bottom)
+                Rectangle(width(), top - bottom)
             if slot is not None:
                 # Au-dessus et au-dessous de l'onglet, la page est coupée sur la profondeur
                 # des onglets, depuis son bord gauche
@@ -241,7 +255,7 @@ def fold() -> Part:
     bottom = fold_height() - radius - thickness  # bas du livret
     with BuildPart() as builder:
         # Le plan YZ a sa normale vers +X, et ses axes (Y, Z) dans cet ordre
-        plane = Plane.YZ.offset(center_x() - c.booklet.general.size / 2)
+        plane = Plane.YZ.offset(center_x() - width() / 2)
         reach = radius + thickness
         for axis, align in ((behind, Align.MIN), (front, Align.MAX)):
             with BuildSketch(plane), Locations((axis, fold_height())):
@@ -255,10 +269,10 @@ def fold() -> Part:
                     align=(align, Align.MAX),
                     mode=Mode.INTERSECT,
                 )
-            extrude(amount=c.booklet.general.size)
+            extrude(amount=width())
         with BuildSketch(plane), Locations(((behind + front) / 2, bottom + thickness / 2)):
             Rectangle(spine_width(), thickness)
-        extrude(amount=c.booklet.general.size)
+        extrude(amount=width())
     return builder.part
 
 
@@ -281,7 +295,7 @@ def cover() -> Part:
 
 def smiley_center(rank: int) -> tuple[float, float]:
     """Retourne le centre du smiley de la page n° `rank`, sur son onglet, dans (X, Z)."""
-    left = center_x() - c.booklet.general.size / 2
+    left = center_x() - width() / 2
     top = center_z() + c.booklet.general.size / 2 - c.booklet.tabs.position
     x = left + c.booklet.pages.smiley_gap + c.booklet.pages.smiley_size / 2
     return x, top - (rank + 0.5) * tab_pitch()
@@ -327,7 +341,7 @@ def flat_cover() -> Face:
     for start, length in ((0, bend), (bend, spine), (bend + spine, bend)):
         # Les faces se soudent si elles ont la même orientation, celle des feuillets (-Z)
         plane = Plane((center_x(), -start - length / 2, 0), (1, 0, 0), (0, 0, -1))
-        faces.append(Face.make_rect(c.booklet.general.size, length, plane))
+        faces.append(Face.make_rect(width(), length, plane))
     faces.append(front)
     outline = faces[0]
     for face in faces[1:]:

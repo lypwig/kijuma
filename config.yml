@@ -196,7 +196,7 @@ booklet:
   # Paramètres globaux
   general:
     group_label: "Livret"  # label du groupe du livret
-    size: 52.5  # largeur et hauteur des couvertures et des pages
+    size: 52.5  # hauteur des couvertures et des pages (leur largeur en découle)
     rivet_inset: 10  # distance du rivet au coin haut gauche
 
   # Couverture
