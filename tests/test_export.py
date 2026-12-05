@@ -571,16 +571,16 @@ def test_flat_placement_brings_the_sketch_onto_the_flat_pattern() -> None:
 
 @pytest.mark.parametrize("rank", range(len(c.merit_profile.dials.labels)))
 def test_dial_pattern_has_its_engraving(rank: int) -> None:
-    """Le patron d'un cadran a son smiley et son trait de largeur sur l'onglet, et l'arc."""
+    """Le patron d'un cadran a son smiley sur l'onglet, et l'arc."""
     _, sheet = dial_sheet(dial_angle(rank))
     piece = flat_piece("Cadran", sheet, engraving_marks(rank))
-    assert len(piece.engravings) == EYES_AND_MOUTH + 2
+    assert len(piece.engravings) == EYES_AND_MOUTH + 1
     hole = next(
         w for w in piece.cuts if abs(w.length - pi * c.construction.rivets.diam) < TOLERANCE
     )
     center = hole.edges()[0].arc_center
     # Une rotation autour du rivet garde les distances
-    *smiley, mark, arc = (
+    *smiley, arc = (
         [hypot(v.X - center.X, v.Y - center.Y) for v in wire.vertices()]
         for wire in piece.engravings
     )
@@ -588,9 +588,6 @@ def test_dial_pattern_has_its_engraving(rank: int) -> None:
     for radii in smiley:  # le smiley est sur l'onglet
         assert base < min(radii)
         assert max(radii) < u.dial_radius
-    # Le trait de largeur va de la base de l'onglet au bord du cadran
-    assert min(mark) == pytest.approx(base, abs=TOLERANCE)
-    assert max(mark) == pytest.approx(u.dial_radius, abs=TOLERANCE)
     mean = sum(arc) / len(arc)
     assert (
         pytest.approx(base, abs=c.assembly.engraving.thickness) == mean
@@ -615,7 +612,7 @@ def test_engravings_have_the_dials_and_the_cover() -> None:
     """Les cadrans gravent smiley et arc, les pages leur smiley, et la couverture rien."""
     counts = {p.label: len(p.engravings) for p in [*flat_pieces(), *paper_pieces()]}
     for label in c.merit_profile.dials.labels:
-        assert counts[label] == EYES_AND_MOUTH + 2
+        assert counts[label] == EYES_AND_MOUTH + 1
     assert counts[c.booklet.cover.group_label] == 0
     for label in c.merit_profile.dials.labels:
         assert counts[f"{c.booklet.pages.group_label} {label}"] == EYES_AND_MOUTH

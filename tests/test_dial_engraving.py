@@ -34,7 +34,7 @@ def points_of(wires: list[Wire]) -> list[tuple[float, float]]:
 
 
 def lines(rank: int) -> list[Wire]:
-    """Retourne les lignes du cadran n° `rank` : smiley, trait de largeur, puis arc."""
+    """Retourne les lignes du cadran n° `rank` : smiley, puis arc."""
     # Les lignes sont dans l'ordre des gravures
     return list(engraving(rank).wires())
 
@@ -42,7 +42,7 @@ def lines(rank: int) -> list[Wire]:
 def arc_and_smiley(rank: int) -> tuple[Wire, list[Wire]]:
     """Retourne l'arc, dernière ligne, et celles du smiley du cadran n° `rank`."""
     wires = lines(rank)
-    return wires[-1], wires[:-2]
+    return wires[-1], wires[:-1]
 
 
 def smiley_wires(rank: int) -> list[Wire]:
@@ -57,10 +57,10 @@ def mouth_and_eyes(rank: int) -> tuple[Wire, list[Wire]]:
 
 
 @pytest.mark.parametrize("rank", range(len(c.merit_profile.dials.labels)))
-def test_engraving_has_a_smiley_a_width_mark_and_an_arc(rank: int) -> None:
-    """La gravure est faite d'un smiley, d'un trait de largeur et d'un arc, en lignes."""
-    assert len(lines(rank)) == EYES_AND_MOUTH + 2
-    assert len(engraving_marks(rank)) == EYES_AND_MOUTH + 2
+def test_engraving_has_a_smiley_and_an_arc(rank: int) -> None:
+    """La gravure est faite d'un smiley et d'un arc, en lignes."""
+    assert len(lines(rank)) == EYES_AND_MOUTH + 1
+    assert len(engraving_marks(rank)) == EYES_AND_MOUTH + 1
     assert not engraving(rank).solids()
 
 
@@ -151,20 +151,3 @@ def test_engraving_has_its_label_and_color() -> None:
     assert part.label == c.assembly.engraving.label
     assert part.color is not None
     assert tuple(part.color) == tuple(u.rgb(c.assembly.engraving.color))
-
-
-@pytest.mark.parametrize("rank", range(len(c.merit_profile.dials.labels)))
-def test_width_mark_is_a_radial_line_on_the_tab_at_one_tab_step(rank: int) -> None:
-    """Le trait va vers le rivet, sur l'onglet, à un pas d'onglet de son début."""
-    points = points_of([lines(rank)[-2]])
-    base = u.tab_base_radius
-    radii = [hypot(x, z) for x, z in points]
-    # Il couvre la hauteur de l'onglet, de l'arc gravé au bord du cadran
-    assert min(radii) == pytest.approx(base, abs=TOLERANCE)
-    assert max(radii) == pytest.approx(u.dial_radius, abs=TOLERANCE)
-    # Radial : tous ses points sont sur le même angle
-    expected = 180 + (rank + 1) * u.tab_step_angle
-    for x, z in points:
-        assert degrees(atan2(z, x)) % 360 == pytest.approx(expected, abs=TOLERANCE)
-    # Il est du même côté du smiley que la suite de l'onglet
-    assert expected > tab_angle(rank)

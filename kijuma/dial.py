@@ -158,34 +158,19 @@ def arc_line(rank: int) -> Wire:
     return Wire([Edge.make_circle(radius, start_angle=arc_start(rank), end_angle=360)])
 
 
-def width_mark_line(rank: int) -> Wire:
-    """
-    Retourne la ligne du trait de largeur de l'onglet du cadran n° `rank`, dans l'esquisse.
-
-    Ce trait va vers le rivet, sur l'onglet, entre le bord du cadran et l'arc gravé. Il est
-    à un pas d'onglet (`tab_step_angle`) du début de l'onglet, après le smiley : il montre
-    la largeur de la partie visible de l'onglet.
-    """
-    angle = tab_start(rank + 1)
-    inner = u.tab_base_radius
-    return Wire(
-        [Edge.make_line(u.polar_point(inner, angle), u.polar_point(u.dial_radius, angle))],
-    )
-
-
 def engraving_marks(rank: int) -> list[Wire]:
     """
     Retourne les traits de gravure du patron du cadran n° `rank`.
 
-    Son smiley, le trait de largeur de l'onglet, puis l'arc. Ce sont tous des lignes seules,
+    Son smiley, puis l'arc. Ce sont tous des lignes seules,
     que l'épaisseur du trait ne dédouble pas.
     """
-    return [*smiley_lines(rank), width_mark_line(rank), arc_line(rank)]
+    return [*smiley_lines(rank), arc_line(rank)]
 
 
 def engraving(rank: int) -> Compound:
     """
-    Construit la gravure de la face avant du cadran n° `rank` : smiley, trait et arc.
+    Construit la gravure de la face avant du cadran n° `rank` : smiley et arc.
 
     Comme le cadran, elle est dans son repère local.
     """
