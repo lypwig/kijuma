@@ -32,6 +32,7 @@ from kijuma.export import (
     flat_piece,
     flat_pieces,
     flat_placement,
+    flipped,
     group_ids,
     paper_pieces,
     sheet_path,
@@ -707,6 +708,51 @@ def test_foot_text_is_engraved_on_the_foot_pattern() -> None:
     )
     sideways = abs(box.center().X - fold.center().X)
     assert sideways == pytest.approx(0, abs=c.merit_profile.foot_text.size)
+
+
+def test_flipped_piece_is_mirrored_left_to_right_but_its_text_is_not() -> None:
+    """Le patron retourné est le miroir de l'original, ses gravures gardent leur sens."""
+    # Un patron asymétrique : un L, avec un pli et un texte (un trait en travers) à gauche
+    outline = Polygon((0, 0), (10, 0), (10, 4), (4, 4), (4, 20), (0, 20), align=None)
+    piece = Piece(
+        "L",
+        Face(outline.wire()),
+        [outline.wire()],
+        [Edge.make_line((0, 10, 0), (4, 10, 0))],
+        [Wire.make_polygon([(1, 12, 0), (2, 12, 0), (2, 15, 0)])],
+    )
+    flat = flipped(piece)
+    # Le L est retourné : sa barre est à gauche, son pied à droite
+    assert pytest.approx(10) == flat.outline.bounding_box().size.X
+    assert pytest.approx(10 - piece.outline.center().X) == flat.outline.center().X
+    assert flat.outline.normal_at().Z > 0
+    assert flat.outline.area == pytest.approx(piece.outline.area)
+    assert pytest.approx(10 - 2) == flat.folds[0].center().X
+    # Le texte, à gauche, passe à droite, sans être retourné : même forme, même sens
+    before, after = piece.engravings[0], flat.engravings[0]
+    assert pytest.approx(before.bounding_box().size.X) == after.bounding_box().size.X
+    assert (
+        pytest.approx(10 - before.bounding_box().center().X)
+        == after.bounding_box().center().X
+    )
+    start = after.vertices().sort_by(Axis.X)[0].center()
+    assert pytest.approx(12) == start.Y
+
+
+def test_display_stand_pattern_folds_the_other_way() -> None:
+    """Le patron du présentoir est retourné : son texte reste lisible, au même endroit."""
+    stand = flat_pieces(0)[0]
+    # Le patron est à plat, à l'endroit, et son texte reste dedans
+    assert stand.outline.normal_at().Z > 0
+    for wire in stand.engravings:
+        for vertex in wire.vertices():
+            assert stand.outline.is_inside(vertex.center(), tolerance=1e-3)
+    # Le patron retourné reste calé sur l'origine : ses découpes sont toutes dans son cadre
+    box = stand.outline.bounding_box()
+    cut = Compound(stand.cuts).bounding_box()
+    assert pytest.approx(0, abs=1e-3) == box.min.X
+    assert pytest.approx(0, abs=1e-3) == cut.min.X
+    assert pytest.approx(box.max.X, abs=1e-3) == cut.max.X
 
 
 def test_calibration_piece_is_a_folded_strip_with_a_zigzag_and_digits() -> None:

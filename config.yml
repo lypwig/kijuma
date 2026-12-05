@@ -298,7 +298,7 @@ export:
   fold_line:
     thickness: 0.001
     color: "00f"
-    dashes: ""
+    dashes: ".1 5"
     gap: 1  # écart entre les 2 lignes parallèles (0 pour une seule ligne)
 
   # Trait de gravure

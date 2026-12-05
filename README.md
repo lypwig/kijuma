@@ -26,21 +26,19 @@ Valeurs recommandées. Si nécessaire, changez l'épaisseur des matériaux et la
 
 Une machine de découpe laser est nécessaire : raprochez-vous de votre fablab préféré.
 
-Il faut mettre le verso du carton eu haut (coté "joli" vers le bas) : les pliages seront plus esthétiques dans ce sens.
-
 Réglages machine suggérés (testés sur une Trotec Speedy 500) :
 
 Carton :
 
 - gravure : puissance 40%, vitesse 50%, offset 10mm
 - découpe : puissance 75%, vitesse 5%, offset 0mm
-- pliage : à définir
+- pliage : idem que découpe
 
 Papier :
 
 - gravure : puissance 35%, vitesse 70%, offset 10mm
 - découpe : puissance 100%, vitesse 15%, offset 0mm
-- pliage : à définir
+- pliage : idem que découpe
 
 Ces paramètres varient d'une machine à l'autre : faites des tests avant de lancer la découpe (une pièce est dédiée pour ça dans les fichiers svg).
 

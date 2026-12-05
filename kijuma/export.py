@@ -242,6 +242,30 @@ def flat_piece(
     )
 
 
+def flipped(piece: Piece) -> Piece:
+    """
+    Retourne le patron en miroir, de gauche à droite : la tôle se plie dans l'autre sens.
+
+    Les gravures gardent leur sens de lecture : le texte est gravé de la face qu'on voit
+    alors, et seul son emplacement suit le patron.
+    """
+    width = piece.outline.bounding_box().size.X
+    axis = Plane.YZ.offset(width / 2)
+    outline = piece.outline.mirror(axis)
+    # Le miroir retourne la face : on la remet à l'endroit
+    outline = outline if outline.normal_at().Z > 0 else -outline
+    marks = Compound(piece.engravings).bounding_box() if piece.engravings else None
+    # Les gravures ne sont pas retournées, seul leur bloc est placé à l'opposé
+    carry = Location((width - 2 * marks.center().X, 0, 0)) if marks else Location()
+    return Piece(
+        piece.label,
+        outline,
+        [wire.mirror(axis) for wire in piece.cuts],
+        [fold.mirror(axis) for fold in piece.folds],
+        [mark.moved(carry) for mark in piece.engravings],
+    )
+
+
 def cover_piece() -> Piece:
     """
     Retourne le patron de la couverture du livret : une bande d'une pièce, pliée deux fois.
@@ -340,13 +364,15 @@ def flat_pieces(booklets: int | None = None) -> list[Piece]:
     logger.info("Construction de %s", c.merit_profile.display_stand.group_label)
     _, sheet = base_sheet()
     pieces = [
-        flat_piece(
-            c.merit_profile.display_stand.group_label,
-            sheet,
-            panels=[
-                Panel(lambda f: abs(f.center().Z) < u.TOLERANCE, [], wrap_cuts()),
-                Panel(is_foot_inner, foot_strokes(), [], foot_frame()),
-            ],
+        flipped(
+            flat_piece(
+                c.merit_profile.display_stand.group_label,
+                sheet,
+                panels=[
+                    Panel(lambda f: abs(f.center().Z) < u.TOLERANCE, [], wrap_cuts()),
+                    Panel(is_foot_inner, foot_strokes(), [], foot_frame()),
+                ],
+            ),
         ),
     ]
     logger.info("Construction de %s", c.booklet.cover.group_label)

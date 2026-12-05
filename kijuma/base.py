@@ -942,6 +942,13 @@ def foot_inner_plane() -> Plane:
     return Plane(mid.origin + shift, x_dir=mid.x_dir, z_dir=mid.z_dir)
 
 
+def foot_outer_plane() -> Plane:
+    """Retourne le plan de la face extérieure du pied : x le long de lui, z vers dehors."""
+    mid = foot_plane()
+    shift = mid.z_dir * (c.materials.cardboard.thickness / 2)
+    return Plane(mid.origin - shift, x_dir=mid.x_dir, z_dir=-mid.z_dir)
+
+
 def foot_frame() -> Plane:
     """Retourne le plan de la face intérieure du pied, dans le repère de la tôle."""
     return u.to_sheet(foot_inner_plane())
@@ -958,5 +965,10 @@ def is_foot_inner(face: Face) -> bool:
 
 
 def foot_engraving() -> Compound:
-    """Construit la gravure du texte sur la face intérieure du pied, lisible de ce côté."""
-    return u.engrave(foot_strokes(), foot_inner_plane())
+    """
+    Construit la gravure du texte sur la face extérieure du pied, lisible de ce côté.
+
+    Le plan extérieur a son axe z vers l'extérieur : les traits y sont lus dans le sens
+    normal depuis ce côté, comme ceux de l'export le sont depuis la face intérieure.
+    """
+    return u.engrave(foot_strokes(), foot_outer_plane())

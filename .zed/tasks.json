@@ -2,7 +2,7 @@
 [
   {
     "label": "show",
-    "command": "nix-shell --run 'uv run kijuma show'",
+    "command": "nix-shell --run 'uv run kijuma show --open'",
     "reveal": "always",
     "hide": "never",
     "allow_concurrent_runs": false

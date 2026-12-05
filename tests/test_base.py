@@ -17,6 +17,7 @@ from kijuma.base import (
     foot_frame,
     foot_inner_plane,
     foot_notch_center,
+    foot_outer_plane,
     foot_plane,
     foot_planes,
     foot_strokes,
@@ -895,17 +896,17 @@ def test_foot_text_refuses_an_unknown_variable(monkeypatch: pytest.MonkeyPatch) 
         foot_text()
 
 
-def test_foot_engraving_is_on_the_inner_face_of_the_foot() -> None:
-    """Le texte est gravé sur la face intérieure du pied, le long de lui, hors du trou."""
-    plane = foot_inner_plane()
+def test_foot_engraving_is_on_the_outer_face_of_the_foot() -> None:
+    """Le texte est gravé sur la face extérieure du pied, le long de lui, hors du trou."""
+    plane = foot_outer_plane()
     engraving = foot_engraving()
     points = [
         cast("Vector", plane.to_local_coords(v.center())) for v in engraving.vertices()
     ]
-    # Il est dans le plan de la face intérieure, qui regarde le panneau arrière
+    # Il est dans le plan de la face extérieure, qui regarde à l'opposé du panneau arrière
     assert all(pytest.approx(0, abs=TOLERANCE) == p.Z for p in points)
     mid = foot_plane()
-    assert pytest.approx(c.materials.cardboard.thickness / 2, abs=TOLERANCE) == (
+    assert pytest.approx(-c.materials.cardboard.thickness / 2, abs=TOLERANCE) == (
         cast("Vector", mid.to_local_coords(plane.origin)).Z
     )
     # Il est perpendiculaire au pied : plus large que le long du pied, et centré sur son
@@ -925,20 +926,32 @@ def test_foot_engraving_is_on_the_inner_face_of_the_foot() -> None:
     assert max(xs) < c.merit_profile.display_stand.size
 
 
-def test_foot_text_reads_from_the_side_of_the_back_panel() -> None:
-    """Le plan du texte est celui de la face intérieure : sa normale va vers le panneau."""
-    plane = foot_inner_plane()
-    # La face intérieure regarde le centre du pliage, derrière le dos du panneau arrière
+def test_foot_text_reads_from_outside_the_foot() -> None:
+    """Le texte est lisible de l'extérieur, et son patron l'est de la face intérieure."""
+    plane = foot_outer_plane()
+    # La face extérieure tourne le dos au centre du pliage, derrière le panneau arrière
     center = Vector(
         0,
         u.base_back + c.construction.bend.radius,
         c.merit_profile.display_stand.size / 2,
     )
-    assert (center - plane.origin).dot(plane.z_dir) > 0
-    # Dans la tôle, le plan est le même, dans le repère de la tôle
-    frame = foot_frame()
-    assert frame.z_dir.dot(u.to_sheet(plane).z_dir) == pytest.approx(1)
+    assert (center - plane.origin).dot(plane.z_dir) < 0
+    # Les traits du patron sont ceux de la face intérieure, qui lui est opposée
+    inner = foot_inner_plane()
+    assert inner.z_dir.dot(plane.z_dir) == pytest.approx(-1)
+    assert foot_frame().z_dir.dot(u.to_sheet(inner).z_dir) == pytest.approx(1)
     assert len(foot_strokes()) == len(foot_engraving().wires())
+    # Le texte extérieur est celui de l'intérieur, carton retourné autour de son axe : à la
+    # même place, et lu dans le sens normal depuis l'autre face
+    mid = foot_plane()
+    turned = u.engrave(foot_strokes(), inner).rotate(Axis(mid.origin, mid.x_dir), 180)
+    expected = sorted(
+        (round(v.X, 3), round(v.Y, 3), round(v.Z, 3)) for v in turned.vertices()
+    )
+    got = sorted(
+        (round(v.X, 3), round(v.Y, 3), round(v.Z, 3)) for v in foot_engraving().vertices()
+    )
+    assert got == expected
 
 
 def back_face(body: Solid) -> Face:
