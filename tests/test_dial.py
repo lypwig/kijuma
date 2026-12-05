@@ -1,6 +1,6 @@
 """Vérifie que le développé des cadrans ne se superpose pas."""
 
-from math import cos, hypot, pi, radians, sin, sqrt
+from math import cos, pi, radians, sin, sqrt
 
 import pytest
 from build123d import *
@@ -50,27 +50,27 @@ def test_dial_has_only_the_rivet_hole_and_the_window(index: int) -> None:
     assert any(e.length > reach - TOLERANCE for e in straight)
 
 
-def test_dial_corner_right_of_the_disc_is_rounded() -> None:
-    """Le coin à droite du disque, entre son arc et le bord de droite, est arrondi."""
-    # Le centre est à `construction.fillet.large` au-dessus du bord plat et à `rayon +
-    # construction.fillet.large` du rivet
-    inner = u.disc_radius
-    expected = right_edge_turn(
-        (
-            sqrt(
-                (inner + c.construction.fillet.large) ** 2 - c.construction.fillet.large**2,
-            ),
-            c.construction.fillet.large,
-        ),
+def has_arc_at(index: int, center: tuple[float, float]) -> bool:
+    """Retourne si le cadran n° `index` a un arrondi fin centré en `center`."""
+    return any(
+        e.geom_type == GeomType.CIRCLE
+        and pytest.approx(c.construction.fillet.light, abs=TOLERANCE) == e.radius
+        and pytest.approx(center, abs=TOLERANCE) == (e.arc_center.X, e.arc_center.Z)
+        for e in dial(dial_angle(index)).edges()
     )
-    arcs = [
-        e
-        for e in dial(0).edges()
-        if e.geom_type == GeomType.CIRCLE
-        and pytest.approx(c.construction.fillet.large, abs=TOLERANCE) == e.radius
-        and pytest.approx(expected, abs=TOLERANCE) == (e.arc_center.X, e.arc_center.Z)
-    ]
-    assert arcs
+
+
+def disc_fillet_center() -> tuple[float, float]:
+    """Retourne le centre de l'arrondi du coin droit du disque, sur son bord plat."""
+    # Il est à `fillet.light` au-dessus du bord plat et à `rayon + fillet.light` du rivet
+    small = c.construction.fillet.light
+    return sqrt((u.disc_radius + small) ** 2 - small**2), small
+
+
+@pytest.mark.parametrize("index", range(len(c.merit_profile.dials.labels)))
+def test_dial_corner_right_of_the_disc_is_rounded_finely(index: int) -> None:
+    """Le coin à droite du disque, entre son arc et le bord de droite, est arrondi."""
+    assert has_arc_at(index, right_edge_turn(disc_fillet_center()))
 
 
 def right_edge_turn(point: tuple[float, float]) -> tuple[float, float]:
@@ -106,12 +106,10 @@ def test_outer_corners_of_the_flat_edge_are_rounded() -> None:
 
 
 @pytest.mark.parametrize("index", range(len(c.merit_profile.dials.labels)))
-def test_corner_left_of_the_disc_is_sharp(index: int) -> None:
-    """Le coin à gauche du disque, où le bord plat le rejoint, n'est pas arrondi."""
-    part = dial(dial_angle(index))
-    corner = Vector(-u.disc_radius, 0, 0)
-    near = [v for v in part.vertices() if hypot(v.X - corner.X, v.Z) < TOLERANCE]
-    assert near
+def test_dial_corner_left_of_the_disc_is_rounded_finely(index: int) -> None:
+    """Le coin à gauche du disque, où le bord plat le rejoint, est arrondi finement."""
+    x, z = disc_fillet_center()
+    assert has_arc_at(index, (-x, z))
 
 
 def window_cylinders(index: int, radius: float) -> list[Face]:

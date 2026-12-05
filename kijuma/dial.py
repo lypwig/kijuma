@@ -10,14 +10,16 @@ from .smiley import mood
 from .smiley import smiley_lines as smiley_lines_at
 
 
+def disc_corners(vertices: ShapeList[Vertex]) -> list[Vertex]:
+    """Retourne les sommets à arrondir finement : de part et d'autre du disque central."""
+    return [p for p in vertices if hypot(p.X, p.Y) < u.disc_radius + 1]
+
+
 def rounded_corners(vertices: ShapeList[Vertex], tab_angle: float) -> list[Vertex]:
-    """Retourne les sommets à arrondir : disque central, coins extérieurs et onglet."""
-    # Pas d'arrondi à gauche du disque, où le bord plat le rejoint
-    slot = u.polar_vertices(vertices, 180, (u.disc_radius,))
-    center = [p for p in vertices if hypot(p.X, p.Y) < u.disc_radius + 1]
+    """Retourne les sommets à arrondir largement : coins extérieurs et onglet."""
     tab_radii = u.dial_radius, u.tab_base_radius
     tab_end = u.polar_vertices(vertices, tab_angle - 180, tab_radii)
-    corners = [p for p in center if p not in slot] + tab_end
+    corners = tab_end
 
     # Les coins extérieurs du bord plat : le départ de l'onglet, à gauche, et le bout de
     # l'arc extérieur, à droite. Le premier est déjà arrondi sur le cadran sans onglet.
@@ -74,6 +76,7 @@ def dial_sheet(tab_angle: float) -> tuple[Part, BuildSheet]:
             Circle(u.dial_radius, -180 + tab_angle, None)
             Circle(u.dial_radius, c.merit_profile.dials.outer_angle - 180, None)
 
+            fillet(disc_corners(sketch.vertices()), c.construction.fillet.light)
             fillet(
                 rounded_corners(sketch.vertices(), tab_angle),
                 c.construction.fillet.large,
