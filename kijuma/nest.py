@@ -48,6 +48,9 @@ class Piece:
     engravings: list[Wire] = field(default_factory=list)  # textes à graver ou imprimer
     color: str = ""  # nom de la couleur de la feuille de papier, vide si aucune
     mountain_folds: list[Edge] = field(default_factory=list)  # plis montagne
+    back: list[Wire] = field(
+        default_factory=list,
+    )  # gravures de l'autre face, vues du recto
 
     def valley_marks(self) -> list[Edge]:
         """
@@ -75,6 +78,7 @@ class Piece:
             folds=folds,
             mountain_folds=mountains,
             engravings=engravings,
+            back=[engraving.moved(location) for engraving in self.back],
         )
 
     def mirrored(self, length: float) -> "Piece":
@@ -99,6 +103,7 @@ class Piece:
             folds=valleys,
             mountain_folds=mountains,
             engravings=engravings,
+            back=[flip(engraving) for engraving in self.back],
         )
 
     def rotated(self, angle: float) -> "Piece":

@@ -272,6 +272,7 @@ export:
     width: 700
     height: 500
     by_color: true  # une feuille par couleur (cadrans et feuillets)
+    double_sided: true  # jauges gravées recto et verso (2 par feuille)
 
   # Feuilles de papier de couleur, avec `paper_sheet.by_color`
   color_sheets:

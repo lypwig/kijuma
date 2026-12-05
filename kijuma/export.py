@@ -545,17 +545,50 @@ def export_svg(
     finish_svg(path, [*groups, END_GROUP], sheet, {k: line[2] for k, line in kinds})
 
 
-def paper_piece(outline: Face, label: str, engravings: list[Wire] | None = None) -> Piece:
-    """Retourne le patron d'une pièce en papier, découpée suivant son contour."""
+def paper_piece(
+    outline: Face,
+    label: str,
+    engravings: list[Wire] | None = None,
+    back: list[Wire] | None = None,
+) -> Piece:
+    """
+    Retourne le patron d'une pièce en papier, découpée suivant son contour.
+
+    `back` est la gravure de l'autre face, telle qu'on la lit de ce côté-là : le patron
+    la garde retournée, comme elle se voit à travers le papier depuis le recto.
+    """
     corner = outline.bounding_box().min
     shift = Location((-corner.X, -corner.Y, 0))
+    axis = Plane.YZ.offset(outline.bounding_box().size.X / 2)
     return Piece(
         label,
         outline.moved(shift),
         [wire.moved(shift) for wire in (outline.outer_wire(), *outline.inner_wires())],
         [],
         [wire.moved(shift) for wire in engravings or []],
+        back=[wire.moved(shift).mirror(axis) for wire in back or []],
     )
+
+
+def card_pairs(counts: list[int]) -> list[tuple[int, int | None]]:
+    """
+    Retourne les jauges de `counts` rangées 2 par 2, par nombre de participants croissant.
+
+    Chaque papier a le 1er nombre au recto et le 2e au verso, qui manque au dernier si
+    leur nombre est impair : `[5, 10, 11, 12]` donne `[(5, 10), (11, 12)]`.
+    """
+    ordered = sorted(counts)
+    return [
+        (ordered[i], ordered[i + 1] if i + 1 < len(ordered) else None)
+        for i in range(0, len(ordered), 2)
+    ]
+
+
+def card_marks(count: int) -> list[Wire]:
+    """Retourne la graduation et les chiffres de la jauge de `count` participants."""
+    # La jauge lit `PARTICIPANTS_AMOUNT` : on le change le temps de la dessiner
+    with participants(count):
+        return card_ticks() + card_digits()
 
 
 def dial_pieces(profiles: int | None = None) -> list[Piece]:
@@ -598,16 +631,18 @@ def paper_pieces(
         )
         for text in texts
     ]
-    for count in cards or card_counts():
-        # La jauge lit `PARTICIPANTS_AMOUNT` : on le change le temps de la dessiner
-        with participants(count):
-            engravings = card_ticks() + card_digits()
-            piece = paper_piece(
-                card_outline(),
-                f"{c.accessories.dipsticks.group_label} {count}",
-                engravings,
-            )
-            pieces.append(piece)
+    group = c.accessories.dipsticks.group_label
+    if c.export.paper_sheet.double_sided:
+        # Chaque papier porte 2 jauges : l'une au recto, l'autre au verso
+        for front, back in card_pairs(cards or card_counts()):
+            label = f"{group} {front}" + (f"-{back}" if back else "")
+            marks = card_marks(back) if back else None
+            pieces.append(paper_piece(card_outline(), label, card_marks(front), marks))
+    else:
+        pieces += [
+            paper_piece(card_outline(), f"{group} {count}", card_marks(count))
+            for count in cards or card_counts()
+        ]
 
     # Les pages du livret, une par cadran, sont découpées avec leur trou de rivet
     for i, label in enumerate(c.merit_profile.dials.labels):
@@ -633,20 +668,22 @@ def sheet_path(path: Path, index: int, count: int) -> Path:
     return path if count == 1 else path.with_stem(f"{path.stem}-{index + 1}")
 
 
-def write_sheets(
+def write_sheets(  # noqa: PLR0913
     sheets: list[list[Placement]],
     path: Path,
     size: tuple[float, float],
     *,
     mirror: bool = False,
     color: str = "",
+    paths: list[Path] | None = None,
 ) -> list[Sheet]:
     """
     Écrit un SVG par feuille, numérotés si plusieurs, et retourne les feuilles.
 
-    `color` est celle de la matière des feuilles, que le PDF prend pour fond.
+    `color` est celle de la matière des feuilles, que le PDF prend pour fond. Les
+    fichiers sont `paths` s'ils sont donnés, sinon ceux de `path` numérotés.
     """
-    paths = [sheet_path(path, i, len(sheets)) for i in range(len(sheets))]
+    paths = paths or [sheet_path(path, i, len(sheets)) for i in range(len(sheets))]
     for sheet_file, placements in zip(paths, sheets, strict=True):
         logger.info("Écriture de %s", sheet_file)
         export_svg(placements, str(sheet_file), size, mirror=mirror)
@@ -654,6 +691,49 @@ def write_sheets(
         Sheet(sheet_file.stem, size, placements, color)
         for sheet_file, placements in zip(paths, sheets, strict=True)
     ]
+
+
+def verso_placements(placements: list[Placement], length: float) -> list[Placement]:
+    """
+    Retourne les gravures du verso des patrons rangés, sans découpe, et en miroir.
+
+    La feuille de `length` est retournée autour de son axe vertical pour graver l'autre
+    face : chaque gravure est symétrique de sa place au recto, mais reste lisible.
+    """
+    versos = []
+    for placement in placements:
+        placed = placement.placed()
+        if placed.back:
+            piece = Piece(placed.label, placed.outline, [], [], placed.back)
+            versos.append(Placement(piece.mirrored(length), (0, 0)))
+    return versos
+
+
+def write_double_sided(
+    sheets: list[list[Placement]],
+    path: Path,
+    size: tuple[float, float],
+    color: str,
+) -> list[Sheet]:
+    """
+    Écrit les feuilles `-recto` avec leur découpe, puis les feuilles `-verso`.
+
+    Une feuille `-verso` n'a que les gravures de l'autre face des pièces de la feuille
+    `-recto` de même numéro, en miroir et sans découpe : elle ne manque que si la feuille
+    n'a aucune pièce à 2 faces.
+    """
+    recto, verso = (path.with_stem(f"{path.stem}-{side}") for side in ("recto", "verso"))
+    written = write_sheets(sheets, recto, size, color=color)
+    backs = [(i, verso_placements(s, size[0])) for i, s in enumerate(sheets)]
+    backs = [(i, placements) for i, placements in backs if placements]
+    paths = [sheet_path(verso, i, len(sheets)) for i, _ in backs]
+    return written + write_sheets(
+        [placements for _, placements in backs],
+        verso,
+        size,
+        color=color,
+        paths=paths,
+    )
 
 
 def export_cardboard(
@@ -713,14 +793,19 @@ def export_paper(  # noqa: PLR0913, PLR0917
     `export.paper_sheet.by_color`, chaque couleur de cadran a ses feuilles, avec les pages
     du livret de cette couleur, dans un fichier à son nom, de la taille de
     `export.color_sheets.sizes` : les autres pièces sont à part, sur `export.paper_sheet`.
+
+    Avec `export.paper_sheet.double_sided`, les jauges sont 2 par papier. Les feuilles de ce
+    papier sont `-recto`, avec la gravure du recto et les découpes, et `-verso`, avec la
+    seule gravure du verso, en miroir : on la grave après avoir retourné la feuille.
     """
     given = size is not None
     size = size or sheet_size("paper")
     pieces = paper_pieces(proposals, cards, booklets)
     tests = calibration_pieces(test_pieces)
+    write = write_double_sided if c.export.paper_sheet.double_sided else write_sheets
     if not c.export.paper_sheet.by_color:
         sheets = nest(pieces, sheet=size, first_sheet=tests)
-        return write_sheets(sheets, path, size, color=c.materials.paper.color)
+        return write(sheets, path, size, color=c.materials.paper.color)
     written: list[Sheet] = []
     names = [*c.merit_profile.dials.labels, ""]
     for rank, name in enumerate(names):
@@ -734,7 +819,9 @@ def export_paper(  # noqa: PLR0913, PLR0917
             sheets = nest(group, sheet=fit, first_sheet=tests if not written else ())
             # La feuille d'une couleur est de cette couleur, les autres de papier
             color = c.merit_profile.dials.colors[rank] if name else c.materials.paper.color
-            written += write_sheets(sheets, path.with_stem(stem), fit, color=color)
+            # Les pièces à 2 faces sont celles du papier, sans couleur
+            write_group = write if not name else write_sheets
+            written += write_group(sheets, path.with_stem(stem), fit, color=color)
     return written
 
 

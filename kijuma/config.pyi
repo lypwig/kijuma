@@ -181,6 +181,7 @@ class _ExportPaperSheet:
     width: int
     height: int
     by_color: bool
+    double_sided: bool
 
 class _ExportColorSheets:
     sizes: tuple[dict[str, int], ...]

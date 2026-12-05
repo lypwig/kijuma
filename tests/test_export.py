@@ -26,6 +26,7 @@ from kijuma.export import (
     calibration_piece,
     calibration_pieces,
     calibration_smileys,
+    card_pairs,
     check_config,
     cover_piece,
     dial_pieces,
@@ -462,6 +463,75 @@ def test_paper_has_a_card_per_participant_count() -> None:
     # Plus il y a de participants, plus il y a de traits gravés
     assert len(pieces[2].engravings) > len(pieces[1].engravings)
     assert before == card.PARTICIPANTS_AMOUNT
+
+
+def test_cards_are_paired_by_increasing_participants() -> None:
+    """Les jauges, triées, sont 2 par papier : la dernière est seule si impair."""
+    assert card_pairs([12, 5, 11, 10]) == [(5, 10), (11, 12)]
+    assert card_pairs([5, 10, 11]) == [(5, 10), (11, None)]
+    assert card_pairs([]) == []
+
+
+def test_double_sided_cards_have_the_back_engraving(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Avec `double_sided`, un papier a 2 jauges : le recto est gravé, le verso à part."""
+    monkeypatch.setattr(c.export.paper_sheet, "double_sided", True)
+    group = c.accessories.dipsticks.group_label
+    pieces = paper_pieces(cards=[11, 5, 10])[DIALS:]
+    cards = [p for p in pieces if p.label.startswith(group)]
+    assert [p.label for p in cards] == [f"{group} 5-10", f"{group} 11"]
+    both, alone = cards
+    assert both.back
+    assert not alone.back
+    # Le verso est dans le contour du papier, et retourné (le recto reste à sa place)
+    box, outline = Compound(both.back).bounding_box(), both.outline.bounding_box()
+    assert box.min.X >= outline.min.X - TOLERANCE
+    assert box.max.X <= outline.max.X + TOLERANCE
+    with card.participants(10):
+        marks = Compound(card.card_ticks() + card.card_digits()).bounding_box()
+    assert pytest.approx(marks.size.X, abs=TOLERANCE) == box.size.X
+    assert pytest.approx(marks.size.Y, abs=TOLERANCE) == box.size.Y
+
+
+def test_double_sided_paper_exports_a_verso_sheet_aligned_with_the_recto(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Le verso n'a que les gravures, en miroir de la feuille, dans le contour du recto."""
+    monkeypatch.setattr(c.export.paper_sheet, "double_sided", True)
+    sheets = export_paper(tmp_path / PAPER_FILE, cards=[5, 10, 11, 12], size=SHEET)
+    assert [s.name for s in sheets] == ["papier-recto", "papier-verso"]
+    assert {path.name for path in tmp_path.iterdir()} == {
+        "papier-recto.svg",
+        "papier-verso.svg",
+    }
+    recto, verso = sheets
+    assert verso.size == recto.size
+    assert len(verso.placements) == len(card_pairs([5, 10, 11, 12]))
+    for placement in verso.placements:
+        piece = placement.piece
+        assert piece.engravings
+        assert not piece.cuts
+        assert not piece.valley_marks()
+        outline = next(
+            p.placed().outline.bounding_box()
+            for p in recto.placements
+            if p.piece.label == piece.label
+        )
+        box = Compound(piece.engravings).bounding_box()
+        # Le miroir de la feuille remet les gravures sur le contour du recto
+        assert recto.size[0] - box.max.X >= outline.min.X - TOLERANCE
+        assert recto.size[0] - box.min.X <= outline.max.X + TOLERANCE
+    verso_svg = ET.parse(tmp_path / "papier-verso.svg").getroot()  # noqa: S314
+    assert not svg_layers(verso_svg).get("Decoupe")
+
+
+def test_single_sided_paper_is_unchanged(tmp_path: Path) -> None:
+    """Sans `double_sided`, il n'y a ni recto ni verso : un papier par jauge."""
+    sheets = export_paper(tmp_path / PAPER_FILE, cards=[5, 10], size=SHEET)
+    assert [s.name for s in sheets] == ["papier"]
+    assert all(not p.piece.back for p in sheets[0].placements)
 
 
 def test_export_cards_add_cards(
