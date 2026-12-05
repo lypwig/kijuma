@@ -707,19 +707,26 @@ def test_foot_text_is_engraved_on_the_foot_pattern() -> None:
 
 
 def test_calibration_piece_is_a_folded_strip_with_a_zigzag_and_digits() -> None:
-    """La platine de test mesure 20x50, pliée au milieu, avec un zigzag et 10 chiffres."""
+    """La platine de test mesure 20x50, pliée par 2 traits, avec zigzag et 10 chiffres."""
     length, width = c.accessories.test_board.width, c.accessories.test_board.height
+    gap = c.accessories.test_board.fold_gap
     piece = calibration_piece()
     box = piece.outline.bounding_box()
     assert pytest.approx((width, length)) == (box.size.X, box.size.Y)
-    (fold,) = piece.folds
-    assert fold.length == pytest.approx(length)
-    assert pytest.approx(width / 2) == fold.center().X
+    # Les 2 traits sont parallèles, sur toute la longueur, espacés de `fold_gap`, et
+    # centrés sur la platine
+    first, second = sorted(piece.folds, key=lambda f: f.center().X)
+    assert len(piece.folds) == 2  # noqa: PLR2004
+    for fold in (first, second):
+        assert fold.length == pytest.approx(length)
+        assert pytest.approx(fold.end_point().X) == fold.start_point().X
+    assert pytest.approx(gap) == second.center().X - first.center().X
+    assert pytest.approx(width / 2) == (first.center().X + second.center().X) / 2
     zigzag, *digits = piece.engravings
-    # Le zigzag est d'un côté du pli, les chiffres de l'autre, tous sur la platine
-    assert width / 2 > zigzag.bounding_box().max.X
+    # Le zigzag est d'un côté des plis, les chiffres de l'autre, tous sur la platine
+    assert first.center().X > zigzag.bounding_box().max.X
     digits_box = Compound(digits).bounding_box()
-    assert width / 2 < digits_box.min.X
+    assert second.center().X < digits_box.min.X
     assert length / 2 < digits_box.size.Y
     for wire in piece.engravings:
         inner = wire.bounding_box()

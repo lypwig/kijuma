@@ -163,6 +163,8 @@ class _AccessoriesTestBoard:
     width: int
     height: int
     margin: int
+    fold_gap: int
+    fold_angle: int
     zigzag_step: int
     zigzag_amplitude: int
 

@@ -1,7 +1,7 @@
 """Vérifie que les pièces de l'assemblage ne s'interpénètrent pas."""
 
 from itertools import combinations
-from math import pi
+from math import cos, pi, radians, sin
 
 import pytest
 from build123d import *
@@ -193,20 +193,18 @@ def test_other_cards_are_between_the_display_and_the_proposals(
     assert gap == pytest.approx(c.viewer.positions.x_gap)
 
 
-def test_test_board_lies_flat_left_of_the_proposals(
+def test_test_board_is_folded_on_the_floor_left_of_the_proposals(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """La platine de test est à plat au sol, à `x_gap` à gauche des libellés."""
+    """La platine de test est au sol, pliée à chaque pli, à `x_gap` des libellés."""
     monkeypatch.setattr(c.viewer.ballot, "propositions", ("A", "B"))
     children = {p.label: p for p in merit_profile().children}
     board = children[c.accessories.test_board.group_label]
     proposal = children[f"{c.accessories.proposal_sheets.group_label} B"]
     box = board.bounding_box()
-    # Elle repose sur le sol, comme les libellés, en carton, et avance de ses dimensions
+    # Elle repose sur le sol, comme les libellés, le long du plan avant
     assert pytest.approx(-u.base_half_width) == box.min.Z
-    assert pytest.approx(c.materials.cardboard.thickness) == box.size.Z
     assert pytest.approx(0) == box.min.Y
-    assert pytest.approx(c.accessories.test_board.height) == box.size.X
     assert pytest.approx(c.accessories.test_board.width) == box.size.Y
     assert (
         pytest.approx(
@@ -214,9 +212,23 @@ def test_test_board_lies_flat_left_of_the_proposals(
         )
         == proposal.bounding_box().min.X - box.max.X
     )
-    # Elle porte ses gravures, sur sa face du dessus
+
+    # Chaque côté se relève de `fold_angle`, la tranche reste à plat. Le plus haut point
+    # est le coin de la face du dessus, au bout d'un côté
+    gap, angle = (
+        c.accessories.test_board.fold_gap,
+        radians(c.accessories.test_board.fold_angle),
+    )
+    side = (c.accessories.test_board.height - gap) / 2
+    thickness = c.materials.cardboard.thickness
+    rise = side * sin(angle) + thickness * cos(angle)
+    assert pytest.approx(rise, abs=0.05) == box.size.Z
+    # La platine est plus courte que la pièce à plat, qui est pliée
+    assert c.accessories.test_board.height > box.size.X
+
+    # Elle porte ses gravures, sur la face du dessus des côtés relevés
     lines = next(ch for ch in board.children if ch.label == c.assembly.engraving.label)
-    assert pytest.approx(c.materials.cardboard.thickness) == lines.bounding_box().min.Z
+    assert lines.bounding_box().min.Z > 0
 
 
 def test_test_board_follows_the_cards_when_there_are_no_other_proposals(

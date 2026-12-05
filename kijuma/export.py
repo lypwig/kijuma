@@ -286,11 +286,11 @@ def zigzag(x: float, length: float) -> Wire:
 
 
 def calibration_digits(x: float, length: float) -> list[Wire]:
-    """Retourne les chiffres de 0 à 9, de bas en haut, centrés sur la verticale `x`."""
+    """Retourne les chiffres de 9 à 0, de bas en haut, centrés sur la verticale `x`."""
     size, margin = c.accessories.dipsticks.digit_size, c.accessories.test_board.margin
     pitch = (length - 2 * margin - size) / 9
     return [
-        stroke.moved(Location((x, margin + size / 2 + digit * pitch, 0)))
+        stroke.moved(Location((x, margin + size / 2 + (9 - digit) * pitch, 0)))
         for digit in range(10)
         for stroke in text_strokes(str(digit), size)
     ]
@@ -300,19 +300,23 @@ def calibration_piece() -> Piece:
     """
     Retourne la platine de test des paramètres de découpe.
 
-    Un rectangle aux coins arrondis, plié sur sa longueur, au milieu. Une moitié porte un
-    zigzag gravé, l'autre les chiffres de 0 à 9, de la taille de ceux de la jauge.
+    Un rectangle aux coins arrondis, plié sur sa longueur par 2 traits parallèles au
+    milieu, espacés de `accessories.test_board.fold_gap`. Un côté porte un zigzag gravé,
+    l'autre les chiffres de 0 à 9, de la taille de ceux de la jauge.
     """
     length, width = c.accessories.test_board.width, c.accessories.test_board.height
     rect = Face.make_rect(width, length).moved(Location((width / 2, length / 2, 0)))
     outline = rect.fillet_2d(c.construction.fillet.large, rect.vertices())
-    fold = Edge.make_line((width / 2, 0, 0), (width / 2, length, 0))
-    engravings = [zigzag(width / 4, length), *calibration_digits(3 * width / 4, length)]
+
+    # Les 2 plis encadrent la tranche : chaque côté est large de la moitié du reste
+    side = (width - c.accessories.test_board.fold_gap) / 2
+    folds = [Edge.make_line((x, 0, 0), (x, length, 0)) for x in (side, width - side)]
+    engravings = [zigzag(side / 2, length), *calibration_digits(width - side / 2, length)]
     return Piece(
         c.accessories.test_board.group_label,
         outline,
         [outline.outer_wire()],
-        [fold],
+        folds,
         engravings,
     )
 
