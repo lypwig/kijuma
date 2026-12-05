@@ -388,6 +388,18 @@ def wrap_lines() -> Compound:
     return u.painted(Compound(wires), c.assembly.cut.label, c.assembly.cut.color)
 
 
+def back_arc() -> Wire:
+    """Retourne l'arc gravé sur le panneau arrière : le diamètre extérieur des cadrans."""
+    # Le demi-cercle du haut, centré sur le rivet, dans le repère de la tôle
+    return Wire([Edge.make_circle(u.dial_radius, start_angle=0, end_angle=180)])
+
+
+def back_arc_engraving() -> Compound:
+    """Construit la gravure de l'arc sur la face du panneau arrière, côté cadrans."""
+    face = u.base_back - c.materials.cardboard.thickness
+    return u.engrave([back_arc()], Plane.XZ.offset(-face))
+
+
 def wrap_arc_start() -> tuple[float, float]:
     """Retourne le haut de l'arc du rabat : où la découpe en V rejoint le cercle."""
     # Le bord gauche de la découpe en V, qui part du rivet, est prolongé jusqu'au cercle de

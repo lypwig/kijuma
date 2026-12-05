@@ -15,7 +15,15 @@ from build123d.topology import Shape
 
 from . import config as c
 from . import utils as u
-from .base import base_sheet, foot_frame, foot_strokes, is_foot_inner, wrap_cuts
+from .base import (
+    back_arc,
+    back_panel_z,
+    base_sheet,
+    foot_frame,
+    foot_strokes,
+    is_foot_inner,
+    wrap_cuts,
+)
 from .booklet import bend_length, flat_cover, flat_face, leaf, smiley_wires, spine_width
 from .card import (
     card_counts,
@@ -137,6 +145,9 @@ def panel_fit(
     celle de la face : le panneau déplié n'est jamais retourné. Sans cela, le retournement
     serait ambigu, la face étant symétrique.
     """
+    middle = Vector(sheet_face.center())
+    local = cast("Vector", frame.to_local_coords(middle)) if frame else middle
+    center = local.X, local.Y
     if frame:
         source = [
             (p.X, p.Y)
@@ -148,17 +159,12 @@ def panel_fit(
     else:
         source = [(v.X, v.Y) for v in sheet_face.vertices()]
     target = [(v.X, v.Y) for v in flat_face.vertices()]
-    mid_target = (
-        sum(x for x, _ in target) / len(target),
-        sum(y for _, y in target) / len(target),
-    )
+    flat_middle = Vector(flat_face.center())
+    mid_target = flat_middle.X, flat_middle.Y
     best: tuple[float, int, float, tuple[float, float]] | None = None
     for flip in (1,) if frame else (1, -1):
         points = [(x, flip * y) for x, y in source]
-        mid = (
-            sum(x for x, _ in points) / len(points),
-            sum(y for _, y in points) / len(points),
-        )
+        mid = (center[0], flip * center[1])
         polar = [(x - mid[0], y - mid[1]) for x, y in points]
 
         # Le sommet le plus loin du centre doit tomber sur un sommet du développé
@@ -242,27 +248,29 @@ def flat_piece(
     )
 
 
-def flipped(piece: Piece) -> Piece:
+def flipped(piece: Piece, text: int = 0) -> Piece:
     """
     Retourne le patron en miroir, de gauche à droite : la tôle se plie dans l'autre sens.
 
-    Les gravures gardent leur sens de lecture : le texte est gravé de la face qu'on voit
-    alors, et seul son emplacement suit le patron.
+    Les `text` premières gravures sont du texte : il garde son sens de lecture, gravé de la
+    face qu'on voit alors, et seul son emplacement suit le patron. Les autres sont des
+    traits, retournés avec lui.
     """
     width = piece.outline.bounding_box().size.X
     axis = Plane.YZ.offset(width / 2)
     outline = piece.outline.mirror(axis)
     # Le miroir retourne la face : on la remet à l'endroit
     outline = outline if outline.normal_at().Z > 0 else -outline
-    marks = Compound(piece.engravings).bounding_box() if piece.engravings else None
-    # Les gravures ne sont pas retournées, seul leur bloc est placé à l'opposé
+    words, lines = piece.engravings[:text], piece.engravings[text:]
+    marks = Compound(words).bounding_box() if words else None
+    # Le bloc de texte n'est pas retourné, il est seulement placé à l'opposé
     carry = Location((width - 2 * marks.center().X, 0, 0)) if marks else Location()
     return Piece(
         piece.label,
         outline,
         [wire.mirror(axis) for wire in piece.cuts],
         [fold.mirror(axis) for fold in piece.folds],
-        [mark.moved(carry) for mark in piece.engravings],
+        [mark.moved(carry) for mark in words] + [line.mirror(axis) for line in lines],
     )
 
 
@@ -363,6 +371,11 @@ def flat_pieces(booklets: int | None = None) -> list[Piece]:
     amount = c.export.pieces_amount.booklets if booklets is None else booklets
     logger.info("Construction de %s", c.merit_profile.display_stand.group_label)
     _, sheet = base_sheet()
+    back_z = back_panel_z(sheet)
+
+    def back_face(face: Face) -> bool:
+        return abs(face.center().Z - back_z) < u.TOLERANCE
+
     pieces = [
         flipped(
             flat_piece(
@@ -371,8 +384,10 @@ def flat_pieces(booklets: int | None = None) -> list[Piece]:
                 panels=[
                     Panel(lambda f: abs(f.center().Z) < u.TOLERANCE, [], wrap_cuts()),
                     Panel(is_foot_inner, foot_strokes(), [], foot_frame()),
+                    Panel(back_face, [back_arc()], []),
                 ],
             ),
+            text=len(foot_strokes()),
         ),
     ]
     logger.info("Construction de %s", c.booklet.cover.group_label)

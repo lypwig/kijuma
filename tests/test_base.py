@@ -11,6 +11,8 @@ from kijuma import config as c
 from kijuma import utils as u
 from kijuma.base import (
     Strip,
+    back_arc,
+    back_arc_engraving,
     base,
     fold_angles,
     foot_engraving,
@@ -1220,3 +1222,23 @@ def test_wedge_cut_has_rounded_top_corners(body: Solid) -> None:
             and hypot(e.arc_center.X - center[0], e.arc_center.Z - center[1]) < TOLERANCE
         ]
         assert arcs, f"congé introuvable en {center}"
+
+
+def test_back_arc_follows_the_outer_diameter_of_the_dials_on_top() -> None:
+    """L'arc du panneau arrière est le demi-cercle du haut, centré sur le rivet."""
+    arc = back_arc()
+    assert arc.length == pytest.approx(pi * u.dial_radius)
+    for vertex in arc.vertices():
+        assert hypot(vertex.X, vertex.Y) == pytest.approx(u.dial_radius)
+        assert vertex.Y > -u.TOLERANCE
+    assert pytest.approx(u.dial_radius) == arc.bounding_box().max.Y
+
+
+def test_back_arc_engraving_is_on_the_face_of_the_back_panel_facing_the_dials() -> None:
+    """La gravure de l'arc est sur la face du panneau arrière côté cadrans, centrée."""
+    engraving = back_arc_engraving()
+    assert engraving.label == c.assembly.engraving.label
+    face = u.base_back - c.materials.cardboard.thickness
+    for vertex in engraving.vertices():
+        assert pytest.approx(face) == vertex.Y
+        assert hypot(vertex.X, vertex.Z) == pytest.approx(u.dial_radius)

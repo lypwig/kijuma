@@ -688,11 +688,13 @@ def test_check_config_rejects_a_negative_number_of_copies(
 def test_foot_text_is_engraved_on_the_foot_pattern() -> None:
     """Le texte du pied est gravé sur son patron, en travers de lui, tout entier dedans."""
     piece = flat_pieces()[0]
-    assert piece.engravings
-    box = Compound(piece.engravings).bounding_box()
+    # Le texte vient en premier, avant l'arc du panneau arrière
+    words = piece.engravings[: len(foot_strokes())]
+    assert words
+    box = Compound(words).bounding_box()
     # Le pied est plié depuis le haut du patron, dans sa hauteur : le texte est en travers
     assert box.size.X > box.size.Y
-    for wire in piece.engravings:
+    for wire in words:
         for vertex in wire.vertices():
             assert piece.outline.is_inside(vertex.center(), tolerance=1e-3)
     text = Compound(foot_strokes()).bounding_box()
@@ -852,3 +854,17 @@ def test_wrap_slits_are_cut_lines_on_the_wrap() -> None:
         - (c.construction.fillet.large + c.merit_profile.proposal_slots.tail),
         abs=0.01,
     )
+
+
+def test_display_stand_pattern_has_the_back_arc_around_the_rivet() -> None:
+    """Le patron du présentoir grave l'arc du panneau arrière, centré sur le rivet."""
+    stand = flat_pieces(0)[0]
+    arcs = [
+        w
+        for w in stand.engravings
+        if w.length == pytest.approx(pi * u.dial_radius, abs=0.01)
+    ]
+    assert len(arcs) == 1
+    box = arcs[0].bounding_box()
+    assert pytest.approx(2 * u.dial_radius, abs=0.01) == box.size.X
+    assert pytest.approx(u.dial_radius, abs=0.01) == box.size.Y
