@@ -33,7 +33,7 @@ def window_face() -> Face:
     C'est un secteur d'anneau de largeur `merit_profile.dials.window_width`, concentrique
     au rivet, dont le bord extérieur est à `merit_profile.dials.window_margin` du bord du
     disque. Il s'étend sur `merit_profile.dials.window_angle`, centré à 270° : vers le
-    demi-cercle extérieur, sous le bord plat. Ses coins sont arrondis.
+    demi-cercle extérieur, sous le bord plat. Ses coins sont arrondis, en large.
     """
     outer = u.disc_radius - c.merit_profile.dials.window_margin
     inner = outer - c.merit_profile.dials.window_width
@@ -46,7 +46,7 @@ def window_face() -> Face:
         Edge.make_line(u.polar_point(inner, start), u.polar_point(outer, start)),
     ]
     face = Face(Wire(edges))
-    return face.fillet_2d(c.construction.fillet.light, face.vertices())
+    return face.fillet_2d(c.construction.fillet.large, face.vertices())
 
 
 def dial_sheet(tab_angle: float) -> tuple[Part, BuildSheet]:

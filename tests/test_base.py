@@ -289,6 +289,16 @@ def test_wrap_has_disc_and_rivet_hole(body: Solid) -> None:
     )
 
 
+def bottom_fillet_center() -> tuple[float, float]:
+    """Retourne le centre de l'arrondi du bas de la bande, sur le bord gauche."""
+    small = c.construction.fillet.large
+    left = (
+        c.merit_profile.display_stand.size / 2 - c.merit_profile.display_stand.wrap_length
+    )
+    # À `small` du bord gauche, vertical, et à `rayon + small` du rivet
+    return left - small, -sqrt((u.dial_radius + small) ** 2 - (left - small) ** 2)
+
+
 def corner_fillet_centers() -> list[tuple[float, float]]:
     """Retourne les centres des arrondis du coin haut droit du rabat et du haut de l'arc."""
     half = c.merit_profile.display_stand.size / 2
@@ -387,8 +397,8 @@ def inner_fillet_center() -> tuple[float, float]:
     return along * dx - (gap - small) * nx, along * dy - (gap - small) * ny
 
 
-def test_wrap_has_eight_rounded_corners(body: Solid) -> None:
-    """Le coin haut droit, l'arc, la bande, le tenon et le disque sont arrondis."""
+def test_wrap_has_nine_rounded_corners(body: Solid) -> None:
+    """Le coin haut droit, l'arc, la bande, le tenon, le bas et le disque sont arrondis."""
     centers = sorted((e.arc_center.X, e.arc_center.Z) for e in wrap_arcs(body))
     # Le coin rentrant est au bas de l'arc, au-dessus du tenon : son arrondi touche le
     # cercle en dehors, et le bord qui prolonge la charnière, côté vide
@@ -401,10 +411,35 @@ def test_wrap_has_eight_rounded_corners(body: Solid) -> None:
         u.polar_point(u.disc_radius + small, angle)
         for angle in (u.travel_margin + gap, 180 - u.travel_margin - gap)
     ]
-    expected = sorted([inner, *disc, *band_fillet_centers(), *corner_fillet_centers()])
+    expected = sorted(
+        [
+            inner,
+            *disc,
+            bottom_fillet_center(),
+            *band_fillet_centers(),
+            *corner_fillet_centers(),
+        ],
+    )
     assert len(centers) == len(expected)
     for center, target in zip(centers, expected, strict=True):
         assert center == pytest.approx(target, abs=TOLERANCE)
+
+
+def test_wrap_bottom_corner_on_the_left_edge_is_rounded(body: Solid) -> None:
+    """Le bas de la bande, où le cercle des cadrans rejoint le bord gauche, est arrondi."""
+    center = bottom_fillet_center()
+    arcs = [
+        e
+        for e in wrap_arcs(body)
+        if hypot(e.arc_center.X - center[0], e.arc_center.Z - center[1]) < TOLERANCE
+    ]
+    assert len(arcs) == 1
+    assert pytest.approx(c.construction.fillet.large, abs=TOLERANCE) == arcs[0].radius
+    # L'arc est tangent au bord gauche, vertical, et au cercle du diamètre des cadrans
+    left = center[0] + c.construction.fillet.large
+    ends = [(v.X, v.Z) for v in arcs[0].vertices()]
+    assert any(abs(x - left) < TOLERANCE and z == pytest.approx(center[1]) for x, z in ends)
+    assert any(hypot(x, z) == pytest.approx(u.dial_radius, abs=TOLERANCE) for x, z in ends)
 
 
 def test_wrap_left_edge_follows_the_dial_engraving_circle(body: Solid) -> None:

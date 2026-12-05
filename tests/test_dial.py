@@ -123,7 +123,7 @@ def test_dial_window_is_a_ring_sector_towards_the_outer_half(index: int) -> None
     assert pytest.approx(0, abs=TOLERANCE) == wall.center().X
     # La paroi extérieure couvre l'angle de la fenêtre, moins les arrondis des coins
     span = wall.area / (outer * u.dial_thickness)  # en radians
-    rounded = 2 * c.construction.fillet.light / outer
+    rounded = 2 * c.construction.fillet.large / outer
     assert span == pytest.approx(
         radians(c.merit_profile.dials.window_angle) - rounded,
         abs=0.02,

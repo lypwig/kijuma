@@ -580,6 +580,10 @@ def round_front(sheet: BuildSheet) -> None:
 
     # Le pied de la bande, où l'arc de la gravure rejoint la découpe oblique
     corners.append((u.tab_base_radius * dx, u.tab_base_radius * dy))
+
+    # Le bas de la bande, où le cercle du diamètre des cadrans rejoint le bord gauche
+    left = half - c.merit_profile.display_stand.wrap_length
+    corners.append((left, -sqrt(u.dial_radius**2 - left**2)))
     for corner in corners:
         fillet([front_vertex(sheet, corner)], c.construction.fillet.large)
 

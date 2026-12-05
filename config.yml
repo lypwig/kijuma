@@ -126,7 +126,7 @@ merit_profile:
   strip:
     right_width: 40  # largeur du tenon droit
     left_width: 25  # largeur du tenon gauche
-    left_offset: 10  # écart du tenon gauche à la découpe oblique, parallèlement à elle
+    left_offset: 7  # écart du tenon gauche à la découpe oblique, parallèlement à elle
     stop: 2.5  # largeur des butées des tenons, de part et d'autre du bec
     barb: 1  # élargissement du bec dans la fenêtre, puis rétrécissement derrière
     overhang: 1  # dépassement du bec derrière le panneau arrière
@@ -159,7 +159,7 @@ merit_profile:
 
   # Fentes verticales (permettant de maintenir la feuille de proposition)
   proposal_slots:
-    spacing: 110  # écart entre les fentes verticales
+    spacing: 120  # écart entre les fentes verticales
     height: 50  # hauteur du centre des fentes en partant du bas
     tail: 15  # longueur des prolongements horizontaux
 
@@ -179,8 +179,8 @@ merit_profile:
     tab_step: 15  # espace entre les onglets en périphérie du cadran
     tab_height: 5  # largeur des onglets des cadrans
     smiley_size: 5  # taille des smileys gravés sur les onglets
-    window_width: 10  # largeur de la fenêtre circulaire du disque central
-    window_angle: 140  # angle de la fenêtre, centrée vers le demi-cercle extérieur
+    window_width: 15  # largeur de la fenêtre circulaire du disque central
+    window_angle: 130  # angle de la fenêtre, centrée vers le demi-cercle extérieur
     window_margin: 5  # écart entre la fenêtre et le bord du disque central
 
 
