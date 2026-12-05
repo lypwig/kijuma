@@ -16,6 +16,7 @@ from kijuma.pdf import (
     edge_points,
     escape,
     number,
+    page_content,
     parse_dashes,
     stroke_style,
     write_pdf,
@@ -161,3 +162,15 @@ def test_write_pdf_and_main_option(
         **config,
     )
     assert not (tmp_path / "sans" / PDF_FILE).exists()
+
+
+def test_page_background_is_the_color_of_the_sheet() -> None:
+    """Le fond de la page est la couleur de la matière : rien sans couleur."""
+    plain = page_content(square_sheet("Feuille")).decode("cp1252")
+    assert " re f" not in plain
+    sheet = square_sheet("Feuille")
+    sheet.color = "f00"
+    content = page_content(sheet).decode("cp1252")
+    assert "1 0 0 rg\n0 0 60 40 re f" in content
+    # Le fond est dessiné avant les traits
+    assert content.index("re f") < content.index(" S")

@@ -913,3 +913,25 @@ def test_color_sheets_have_their_own_size(
     for sheet in export_paper(tmp_path / PAPER_FILE):
         expected = (700, 500) if sheet.name == "papier" else (650, 480)
         assert sheet.size == expected
+
+
+def test_sheets_have_the_color_of_their_material(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Le carton, le papier et chaque feuille de couleur ont celle de la vue 3D."""
+    monkeypatch.setattr(c.export.paper_sheet, "by_color", True)
+    colors = {s.name: s.color for s in export_paper(tmp_path / PAPER_FILE)}
+    expected = {
+        f"papier-{label.lower().replace(' ', '-')}": color
+        for label, color in zip(
+            c.merit_profile.dials.labels,
+            c.merit_profile.dials.colors,
+            strict=True,
+        )
+    }
+    assert colors == {**expected, "papier": c.materials.paper.color}
+    monkeypatch.setattr(c.export.paper_sheet, "by_color", False)
+    assert {s.color for s in export_paper(tmp_path / PAPER_FILE)} == {
+        c.materials.paper.color,
+    }

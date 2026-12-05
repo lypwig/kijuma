@@ -87,6 +87,16 @@ def page_content(sheet: Sheet) -> bytes:
     _, width = sheet.size
     size = c.export.pdf.label_size / POINTS_PER_MM  # en mm, comme le reste de la page
     commands = [f"{number(POINTS_PER_MM)} 0 0 {number(POINTS_PER_MM)} 0 0 cm", "1 J"]
+    if sheet.color:
+        # Le fond est la couleur de la matière, comme sur la vue 3D
+        red, green, blue = (
+            channel / 255 for channel in ImageColor.getrgb(hex_color(sheet.color))
+        )
+        length, height = sheet.size
+        commands += [
+            f"{number(red)} {number(green)} {number(blue)} rg",
+            f"0 0 {number(length)} {number(height)} re f",
+        ]
     for placement in sheet.placements:
         commands += piece_commands(placement.placed())
 

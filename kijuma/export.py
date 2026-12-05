@@ -589,14 +589,19 @@ def write_sheets(
     size: tuple[float, float],
     *,
     mirror: bool = False,
+    color: str = "",
 ) -> list[Sheet]:
-    """Écrit un SVG par feuille, numérotés si plusieurs, et retourne les feuilles."""
+    """
+    Écrit un SVG par feuille, numérotés si plusieurs, et retourne les feuilles.
+
+    `color` est celle de la matière des feuilles, que le PDF prend pour fond.
+    """
     paths = [sheet_path(path, i, len(sheets)) for i in range(len(sheets))]
     for sheet_file, placements in zip(paths, sheets, strict=True):
         logger.info("Écriture de %s", sheet_file)
         export_svg(placements, str(sheet_file), size, mirror=mirror)
     return [
-        Sheet(sheet_file.stem, size, placements)
+        Sheet(sheet_file.stem, size, placements, color)
         for sheet_file, placements in zip(paths, sheets, strict=True)
     ]
 
@@ -619,7 +624,13 @@ def export_cardboard(
         sheet=size,
         first_sheet=calibration_pieces(test_pieces),
     )
-    written = write_sheets(sheets, path, size, mirror=c.export.cardboard_sheet.mirror)
+    written = write_sheets(
+        sheets,
+        path,
+        size,
+        mirror=c.export.cardboard_sheet.mirror,
+        color=c.materials.cardboard.color,
+    )
     for placements in sheets:
         used = used_length(placements)
         area = sum(p.piece.outline.area for p in placements)
@@ -652,17 +663,20 @@ def export_paper(  # noqa: PLR0913, PLR0917
     pieces = paper_pieces(proposals, cards, booklets)
     tests = calibration_pieces(test_pieces)
     if not c.export.paper_sheet.by_color:
-        return write_sheets(nest(pieces, sheet=size, first_sheet=tests), path, size)
+        sheets = nest(pieces, sheet=size, first_sheet=tests)
+        return write_sheets(sheets, path, size, color=c.materials.paper.color)
     written: list[Sheet] = []
     names = [*c.merit_profile.dials.labels, ""]
-    for name in names:
+    for rank, name in enumerate(names):
         group = [p for p in pieces if p.color == name]
         if group:
             stem = f"{path.stem}-{name.lower().replace(' ', '-')}" if name else path.stem
             # Les platines de test sont sur la première feuille, la 1ère couleur
             fit = color_size if name else size
             sheets = nest(group, sheet=fit, first_sheet=tests if not written else ())
-            written += write_sheets(sheets, path.with_stem(stem), fit)
+            # La feuille d'une couleur est de cette couleur, les autres de papier
+            color = c.merit_profile.dials.colors[rank] if name else c.materials.paper.color
+            written += write_sheets(sheets, path.with_stem(stem), fit, color=color)
     return written
 
 

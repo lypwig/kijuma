@@ -109,6 +109,7 @@ class Sheet:
     name: str
     size: tuple[float, float]  # longueur et largeur
     placements: list[Placement]
+    color: str = ""  # couleur du papier ou du carton, comme dans la config, sinon vide
 
 
 def used_length(placements: Iterable[Placement]) -> float:
