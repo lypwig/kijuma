@@ -692,6 +692,12 @@ def export_cardboard(
     return written
 
 
+def color_size(rank: int) -> tuple[float, float]:
+    """Retourne la largeur et la hauteur de la feuille de la couleur de rang `rank`."""
+    sheet = c.export.color_sheets.sizes[rank]
+    return sheet["width"], sheet["height"]
+
+
 def export_paper(  # noqa: PLR0913, PLR0917
     path: Path,
     proposals: list[str] | None = None,
@@ -706,9 +712,9 @@ def export_paper(  # noqa: PLR0913, PLR0917
     Les platines de test sont sur la première feuille seulement. Avec
     `export.paper_sheet.by_color`, chaque couleur de cadran a ses feuilles, avec les pages
     du livret de cette couleur, dans un fichier à son nom, de la taille de
-    `export.color_sheet` : les autres pièces sont à part, sur `export.paper_sheet`.
+    `export.color_sheets.sizes` : les autres pièces sont à part, sur `export.paper_sheet`.
     """
-    color_size = size or sheet_size("color")
+    given = size is not None
     size = size or sheet_size("paper")
     pieces = paper_pieces(proposals, cards, booklets)
     tests = calibration_pieces(test_pieces)
@@ -722,7 +728,9 @@ def export_paper(  # noqa: PLR0913, PLR0917
         if group:
             stem = f"{path.stem}-{name.lower().replace(' ', '-')}" if name else path.stem
             # Les platines de test sont sur la première feuille, la 1ère couleur
-            fit = color_size if name else size
+            fit = size
+            if name and not given:
+                fit = color_size(rank)
             sheets = nest(group, sheet=fit, first_sheet=tests if not written else ())
             # La feuille d'une couleur est de cette couleur, les autres de papier
             color = c.merit_profile.dials.colors[rank] if name else c.materials.paper.color
@@ -734,8 +742,8 @@ def check_config() -> set[str]:
     """
     Vérifie la config et retourne ce qui est exporté : `cardboard`, `paper` et `pdf`.
 
-    Lève ValueError s'il n'y a ni carton ni papier exporté, ou si un nombre d'exemplaires
-    est négatif.
+    Lève ValueError s'il n'y a ni carton ni papier exporté, s'il n'y a pas une taille de
+    feuille de couleur par couleur, ou si un nombre d'exemplaires est négatif.
     """
     exported = {
         sheet
@@ -750,6 +758,12 @@ def check_config() -> set[str]:
         msg = (
             "il faut exporter au moins le carton (export.cardboard_sheet.enable) "
             "ou le papier (export.paper_sheet.enable)"
+        )
+        raise ValueError(msg)
+    if len(c.export.color_sheets.sizes) != len(c.merit_profile.dials.labels):
+        msg = (
+            "export.color_sheets.sizes doit avoir une taille par couleur "
+            "(merit_profile.dials.labels)"
         )
         raise ValueError(msg)
     for name, amount in vars(c.export.pieces_amount).items():

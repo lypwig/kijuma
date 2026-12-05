@@ -182,9 +182,8 @@ class _ExportPaperSheet:
     height: int
     by_color: bool
 
-class _ExportColorSheet:
-    width: int
-    height: int
+class _ExportColorSheets:
+    sizes: tuple[dict[str, int], ...]
 
 class _ExportPdf:
     enable: bool
@@ -274,7 +273,7 @@ class _Accessories:
 class _Export:
     cardboard_sheet: _ExportCardboardSheet
     paper_sheet: _ExportPaperSheet
-    color_sheet: _ExportColorSheet
+    color_sheets: _ExportColorSheets
     pdf: _ExportPdf
     nesting: _ExportNesting
     pieces_amount: _ExportPiecesAmount

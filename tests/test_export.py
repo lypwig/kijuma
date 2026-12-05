@@ -954,15 +954,29 @@ def test_color_sheets_have_their_own_size(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Les feuilles de couleur ont la taille de `color_sheet`, les autres du papier."""
+    """Chaque feuille de couleur a sa taille de `color_sheets.sizes`."""
+    labels = c.merit_profile.dials.labels
+    sizes = tuple({"width": 650 + 10 * i, "height": 480 + i} for i in range(len(labels)))
     monkeypatch.setattr(c.export.paper_sheet, "by_color", True)
-    monkeypatch.setattr(c.export.color_sheet, "width", 650)
-    monkeypatch.setattr(c.export.color_sheet, "height", 480)
+    monkeypatch.setattr(c.export.color_sheets, "sizes", sizes)
     monkeypatch.setattr(c.export.paper_sheet, "width", 700)
     monkeypatch.setattr(c.export.paper_sheet, "height", 500)
+    expected = {
+        f"papier-{label.lower().replace(' ', '-')}": (size["width"], size["height"])
+        for label, size in zip(labels, sizes, strict=True)
+    }
+    expected["papier"] = (700, 500)
     for sheet in export_paper(tmp_path / PAPER_FILE):
-        expected = (700, 500) if sheet.name == "papier" else (650, 480)
-        assert sheet.size == expected
+        assert sheet.size == expected[sheet.name]
+
+
+def test_check_config_wants_one_color_sheet_size_per_color(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Il faut une taille de feuille de couleur par couleur du profil."""
+    monkeypatch.setattr(c.export.color_sheets, "sizes", c.export.color_sheets.sizes[1:])
+    with pytest.raises(ValueError, match=r"color_sheets\.sizes"):
+        check_config()
 
 
 def test_sheets_have_the_color_of_their_material(

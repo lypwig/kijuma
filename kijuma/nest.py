@@ -367,7 +367,7 @@ def line_style(name: str) -> tuple[float, str, str]:
 
 
 def sheet_size(material: str) -> tuple[float, float]:
-    """Retourne la largeur et la hauteur de la feuille `cardboard`, `paper` ou `color`."""
+    """Retourne la largeur et la hauteur de la feuille `cardboard` ou `paper`."""
     sheet = getattr(c.export, f"{material}_sheet")
     return sheet.width, sheet.height
 

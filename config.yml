@@ -273,10 +273,15 @@ export:
     height: 500
     by_color: true  # une feuille par couleur (cadrans et feuillets)
 
-  # Feuille de papier de couleur, avec `paper_sheet.by_color`
-  color_sheet:
-    width: 297
-    height: 210
+  # Feuilles de papier de couleur, avec `paper_sheet.by_color`
+  color_sheets:
+    # Une taille par couleur, dans l'ordre de `merit_profile.dials.labels`
+    sizes:
+      - {width: 297, height: 210}  # Excellent
+      - {width: 297, height: 210}  # Bien
+      - {width: 297, height: 210}  # Passable
+      - {width: 297, height: 210}  # Mauvais
+      - {width: 297, height: 210}  # À rejeter
 
   # Document PDF de prévisualisation
   pdf:

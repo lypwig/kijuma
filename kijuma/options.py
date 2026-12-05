@@ -5,7 +5,6 @@ Le fichier a 3 niveaux : section, groupe puis valeur (`merit_profile:`, `display
 `size:` donne `merit_profile.display_stand.size`).
 """
 
-import re
 import sys
 from dataclasses import dataclass
 from functools import cache
@@ -23,7 +22,6 @@ OVERRIDES: dict[
 ] = {}  # valeurs du fichier donné, qui remplacent celles de CONFIG
 USER_CONFIG: Path | None = None  # fichier de config donné avec `--config`
 LEVELS = 3  # section, groupe, valeur
-ENTRY = re.compile(r"(\s*)([A-Za-z_]\w*):\s*(.*)$")  # `  nom: valeur  # commentaire`
 
 
 @dataclass
@@ -44,23 +42,6 @@ def options() -> list[Option]:
     return read_options(CONFIG.read_text(encoding="utf-8"), CONFIG.name)
 
 
-def split_comment(text: str) -> tuple[str, str]:
-    """Sépare une valeur écrite de son commentaire : `#` hors des guillemets."""
-    quote = ""
-    escaped = False
-    for i, char in enumerate(text):
-        if escaped:
-            escaped = False
-        elif quote:
-            escaped = char == "\\" and quote == '"'
-            quote = "" if char == quote else quote
-        elif char in "\"'":
-            quote = char
-        elif char == "#" and (i == 0 or text[i - 1].isspace()):
-            return text[:i].strip(), text[i + 1 :].strip()
-    return text.strip(), ""
-
-
 def to_tuple(value: object) -> object:
     """Retourne la valeur lue du YAML, avec ses listes en tuples."""
     if isinstance(value, list):
@@ -68,45 +49,60 @@ def to_tuple(value: object) -> object:
     return value
 
 
+def is_empty(node: yaml.Node) -> bool:
+    """Retourne si le noeud est vide : `merit_profile:` suivi seulement de commentaires."""
+    return isinstance(node, yaml.ScalarNode) and node.tag == "tag:yaml.org,2002:null"
+
+
 @cache
 def read_options(source: str, filename: str) -> list[Option]:
     """
     Retourne les valeurs du texte de la config, dans l'ordre.
 
-    Le texte a 3 niveaux, section, groupe puis valeur : la valeur `size` du groupe
-    `display_stand` de la section `merit_profile` s'appelle
-    `merit_profile.display_stand.size`. Lève ValueError, avec `filename` et la ligne, si le
-    texte est invalide ou si une valeur n'est pas au 3e niveau.
+    Le texte est du YAML à 3 niveaux, section, groupe puis valeur : la valeur `size` du
+    groupe `display_stand` de la section `merit_profile` s'appelle
+    `merit_profile.display_stand.size`. Une valeur peut être écrite sur plusieurs lignes.
+    Lève ValueError, avec `filename` et la ligne, si le texte est invalide ou si une
+    valeur n'est pas au 3e niveau.
     """
+    try:
+        root = yaml.compose(source, Loader=yaml.SafeLoader)
+    except yaml.YAMLError as error:
+        # Le début de la valeur non terminée, sinon l'endroit de l'erreur
+        mark = getattr(error, "context_mark", None) or getattr(error, "problem_mark", None)
+        where = f", ligne {mark.line + 1}" if mark else ""
+        msg = f"{filename}{where} : YAML invalide ({getattr(error, 'problem', error)})"
+        raise ValueError(msg) from None
+    loader = yaml.SafeLoader("")
     found: list[Option] = []
-    parents: list[tuple[int, str]] = []  # (indentation, nom) de la section, puis du groupe
-    for number, line in enumerate(source.splitlines(), 1):
-        if not (entry := ENTRY.fullmatch(line)):
-            continue
-        indent, key = len(entry.group(1)), entry.group(2)
-        text, _ = split_comment(entry.group(3))
-        while parents and parents[-1][0] >= indent:
-            parents.pop()
-        if not text:  # une section ou un groupe : `merit_profile:`
-            if len(parents) == LEVELS - 1:
-                msg = f"{filename}, ligne {number} : {key} est au {LEVELS + 1}e niveau"
+
+    def walk(node: yaml.Node | None, path: tuple[str, ...]) -> None:
+        """Ajoute les valeurs du noeud `node`, qui est au niveau `len(path) + 1`."""
+        if node is None or is_empty(node):
+            return
+        for key, value in node.value if isinstance(node, yaml.MappingNode) else ():
+            name = (*path, str(key.value))
+            line = f"{filename}, ligne {key.start_mark.line + 1}"
+            if len(path) == LEVELS - 1:
+                if isinstance(value, yaml.MappingNode) and not value.flow_style:
+                    msg = f"{line} : {key.value} est au {LEVELS + 1}e niveau"
+                    raise ValueError(msg)
+                found.append(
+                    Option(name, to_tuple(loader.construct_object(value, deep=True))),
+                )
+            elif isinstance(value, yaml.MappingNode) or is_empty(value):
+                walk(value, name)
+            else:
+                msg = (
+                    f"{line} : {'_'.join(name)} doit être sous une section "
+                    f"et un groupe ({LEVELS} niveaux)"
+                )
                 raise ValueError(msg)
-            parents.append((indent, key))
-            continue
-        path = (*(parent for _, parent in parents), key)
-        name = "_".join(path)
-        if len(parents) != LEVELS - 1:
-            msg = (
-                f"{filename}, ligne {number} : {name} doit être sous une section "
-                f"et un groupe ({LEVELS} niveaux)"
-            )
-            raise ValueError(msg)
-        try:
-            value = to_tuple(yaml.safe_load(text))
-        except yaml.YAMLError as error:
-            msg = f"{filename}, ligne {number} : valeur de {name} invalide ({error})"
-            raise ValueError(msg) from None
-        found.append(Option(path, value))
+
+    if root is not None and not isinstance(root, yaml.MappingNode):
+        msg = f"{filename} : la config doit être une suite de sections"
+        raise ValueError(msg)
+    walk(root, ())
     return found
 
 
@@ -199,6 +195,8 @@ def type_of(value: object) -> str:
     """Retourne le type, écrit pour le stub, d'une valeur de la config."""
     if isinstance(value, tuple):
         return f"tuple[{type_of(value[0]) if value else 'str'}, ...]"
+    if isinstance(value, dict):
+        return f"dict[str, {type_of(next(iter(value.values())))}]"
     return type(value).__name__
 
 

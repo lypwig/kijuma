@@ -35,6 +35,21 @@ def test_yaml_entries_are_named_after_their_section_and_group() -> None:
     ]
 
 
+def test_yaml_value_can_span_several_lines() -> None:
+    """Une liste de dictionnaires peut être écrite sur plusieurs lignes."""
+    found = read_options(
+        "s:\n  g:\n    a:  # tailles\n"
+        "      - {w: 1, h: 2}  # un\n"
+        "      - {w: 3, h: 4}\n"
+        "    b: 5\n",
+        "test.yml",
+    )
+    assert [(o.name, o.value) for o in found] == [
+        ("s_g_a", ({"w": 1, "h": 2}, {"w": 3, "h": 4})),
+        ("s_g_b", 5),
+    ]
+
+
 def test_invalid_yaml_value_is_reported_with_its_line() -> None:
     """Une valeur YAML invalide donne une erreur claire, avec son fichier et sa ligne."""
     with pytest.raises(ValueError, match=r"test\.yml, ligne 4"):
