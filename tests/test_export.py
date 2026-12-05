@@ -672,7 +672,7 @@ def test_export_booklets_set_the_number_of_copies(
 
 @pytest.mark.parametrize(
     "name",
-    ["merit_profiles", "booklets", "test_pieces"],
+    ["merit_profiles", "booklets", "test_boards"],
 )
 def test_check_config_rejects_a_negative_number_of_copies(
     monkeypatch: pytest.MonkeyPatch,
@@ -815,10 +815,10 @@ def test_export_test_pieces_set_the_number_of_copies(
     tmp_path: Path,
     export_to: Callable[..., None],
 ) -> None:
-    """Avec `export.pieces_amount.test_pieces`, chaque SVG a autant de platines de test."""
+    """Avec `export.pieces_amount.test_boards`, chaque SVG a autant de platines de test."""
     export_to(
         tmp_path,
-        export_pieces_amount_test_pieces=2,
+        export_pieces_amount_test_boards=2,
         export_pieces_amount_booklets=0,
         export_cardboard_sheet_width=1000,
         export_cardboard_sheet_height=700,
@@ -969,3 +969,13 @@ def test_zero_merit_profiles_exports_neither_stand_nor_dials() -> None:
     """Avec 0 profil, ni présentoir ni cadran n'est exporté."""
     assert not flat_pieces(0, profiles=0)
     assert not [p for p in paper_pieces(booklets=0, profiles=0) if p.color]
+
+
+def test_two_stands_two_covers_and_three_test_boards_fit_on_a_single_sheet() -> None:
+    """Les platines de test se rangent dans les trous : 650 x 500 suffit pour tout."""
+    sheets = nest(
+        flat_pieces(booklets=2, profiles=2),
+        sheet=(650, 500),
+        first_sheet=calibration_pieces(3),
+    )
+    assert len(sheets) == 1

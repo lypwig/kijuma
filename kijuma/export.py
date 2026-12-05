@@ -366,7 +366,7 @@ def merit_profiles_amount(amount: int | None) -> int:
 
 
 def calibration_pieces(amount: int | None = None) -> list[Piece]:
-    """Retourne `amount` platines de test, sinon `export.pieces_amount.test_pieces`."""
+    """Retourne `amount` platines de test, sinon `export.pieces_amount.test_boards`."""
     amount = c.export.pieces_amount.test_boards if amount is None else amount
     return copies(calibration_piece(), amount) if amount else []
 

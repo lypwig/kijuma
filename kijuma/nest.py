@@ -370,47 +370,64 @@ def nest(  # noqa: PLR0913, PLR0917
     grille de pixels : les patrons sont épaissis de `gap` pour garder cet écart avec leurs
     voisins. Ils ne sont que pivotés, jamais retournés, et ceux qui portent des
     gravures ne le sont que par quarts de tour. Les patrons de `first_sheet` sont rangés
-    d'abord, sur la première feuille, et nulle part ailleurs. Lève ValueError si un patron
-    ne tient pas même sur une feuille vide.
+    sur la première feuille, et nulle part ailleurs : dans les trous laissés par les autres
+    patrons, sinon avant eux. Lève ValueError si un patron ne tient pas même sur une
+    feuille vide.
     """
     resolution = EXPORT_RESOLUTION
     shape = ceil(sheet[1] / resolution), ceil(sheet[0] / resolution)
     reach, border = ceil(gap / resolution) + 1, ceil(margin / resolution)
-    grids: list[Grid] = []  # la grille occupée de chaque feuille
-    sheets: list[list[Placement]] = []
     logger.info("Rangement de %d pièces, rotations de %g°", len(pieces), step)
-
-    # Les patrons de la première feuille y sont réservés avant tous les autres
+    big = sorted(pieces, key=lambda p: -p.outline.area)
     reserved = {id(piece) for piece in first_sheet}
-    ordered = [*first_sheet, *sorted(pieces, key=lambda p: -p.outline.area)]
-    for piece in ordered:
-        # Les feuilles déjà ouvertes sont essayées d'abord, puis une feuille vide
-        opened = list(zip(grids, sheets, strict=True))
-        candidates = opened[:1] if id(piece) in reserved else opened
 
-        found = next(
-            (
-                (taken, placements, spot)
-                for taken, placements in candidates
-                if (spot := find_piece_spot(taken, piece, step, border))
-            ),
-            None,
-        )
-        if found:
-            taken, placements, spot = found
-        else:
-            if opened and id(piece) in reserved:
-                message = f"{piece.label} ne tient pas sur la première feuille"
-                raise ValueError(message)
-            taken, placements = np.zeros(shape, dtype=bool), []
-            spot = find_piece_spot(taken, piece, step, border)
-            if spot is None:
-                message = f"{piece.label} ne tient pas sur la feuille {sheet}"
-                raise ValueError(message)
-            grids.append(taken)
-            sheets.append(placements)
+    def pack(ordered: list[Piece]) -> list[list[Placement]]:
+        """Range les patrons dans cet ordre, ceux de `first_sheet` sur la 1ère feuille."""
+        grids: list[Grid] = []  # la grille occupée de chaque feuille
+        sheets: list[list[Placement]] = []
+        for piece in ordered:
+            # Les feuilles déjà ouvertes sont essayées d'abord, puis une feuille vide
+            opened = list(zip(grids, sheets, strict=True))
+            candidates = opened[:1] if id(piece) in reserved else opened
 
-        number = 1 + next(i for i, s in enumerate(sheets) if s is placements)
-        logger.info("Rangement de %s : %.0f°, feuille %d", piece.label, spot.angle, number)
-        placements.append(commit(taken, piece, spot, reach))
-    return sheets
+            found = next(
+                (
+                    (taken, placements, spot)
+                    for taken, placements in candidates
+                    if (spot := find_piece_spot(taken, piece, step, border))
+                ),
+                None,
+            )
+            if found:
+                taken, placements, spot = found
+            else:
+                if opened and id(piece) in reserved:
+                    message = f"{piece.label} ne tient pas sur la première feuille"
+                    raise ValueError(message)
+                taken, placements = np.zeros(shape, dtype=bool), []
+                spot = find_piece_spot(taken, piece, step, border)
+                if spot is None:
+                    message = f"{piece.label} ne tient pas sur la feuille {sheet}"
+                    raise ValueError(message)
+                grids.append(taken)
+                sheets.append(placements)
+
+            number = 1 + next(i for i, s in enumerate(sheets) if s is placements)
+            logger.info(
+                "Rangement de %s : %.0f°, feuille %d",
+                piece.label,
+                spot.angle,
+                number,
+            )
+            placements.append(commit(taken, piece, spot, reach))
+        return sheets
+
+    # Les patrons de la première feuille se rangent d'abord dans les trous laissés par les
+    # autres : les placer en premier gêne le rangement des grands. S'ils n'y tiennent pas,
+    # ils sont réservés avant tous les autres
+    if not first_sheet:
+        return pack(big)
+    try:
+        return pack([*big, *first_sheet])
+    except ValueError:
+        return pack([*first_sheet, *big])
