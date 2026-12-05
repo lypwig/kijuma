@@ -192,17 +192,22 @@ def leaf(
                 # Au-dessus et au-dessous de l'onglet, la page est coupée sur la profondeur
                 # des onglets, depuis son bord gauche, sans entamer le disque de rayon
                 # `rivet_inset` autour du rivet
-                for high, low in (
-                    (tabs_top, tabs_top - slot * pitch),
-                    (tabs_top - (slot + 1) * pitch, bottom),
+                for rank, (high, low) in enumerate(
+                    (
+                        (tabs_top, tabs_top - slot * pitch),
+                        (tabs_top - (slot + 1) * pitch, bottom),
+                    ),
                 ):
                     if high - low > EPSILON:
+                        # Au-dessus de l'onglet, la coupe monte jusqu'au niveau du rivet,
+                        # où l'arrondi du coin finit : le bord ne garde pas de ressaut
+                        top_cut = max(high, 0) if rank == 0 else high
                         # La coupe déborde à gauche, et en bas au pli
                         below = 1 if low == bottom else 0
                         # Elle laisse un arc de cercle autour du rivet, de `rivet_inset`
                         cut = Pos(left - 1, low - below) * Rectangle(
                             reach + 1,
-                            high - low + below,
+                            top_cut - low + below,
                             align=(Align.MIN, Align.MIN),
                             mode=Mode.PRIVATE,
                         )

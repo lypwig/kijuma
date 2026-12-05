@@ -1,7 +1,7 @@
 """Vérifie le livret : ses feuillets, son rivet et sa place sur l'axe du présentoir."""
 
 from itertools import combinations, pairwise
-from math import asin, pi, sqrt, tan
+from math import asin, hypot, pi, sqrt, tan
 
 import pytest
 from build123d import *
@@ -16,6 +16,7 @@ from kijuma.booklet import (
     center_x,
     center_z,
     fold_height,
+    leaf,
     leaf_height,
     mouth_radius,
     notch_radius,
@@ -113,12 +114,13 @@ def rivet_disc_area() -> float:
     """
     Retourne l'aire du disque du rivet qu'épargne la coupe au-dessus d'un onglet.
 
-    La coupe, sur la profondeur des onglets depuis le bord gauche, s'arrête sous le haut du
-    1er onglet. Elle n'entame pas le disque de rayon `rivet_inset` autour du rivet.
+    La coupe, sur la profondeur des onglets depuis le bord gauche, monte jusqu'au niveau du
+    rivet, où finit l'arrondi du coin. Elle n'entame pas le disque de rayon `rivet_inset`
+    autour du rivet.
     """
     inset = c.booklet.general.rivet_inset
     reach = c.booklet.tabs.height
-    cut = Pos(-inset, inset - c.booklet.tabs.position) * Rectangle(
+    cut = Pos(-inset, 0) * Rectangle(
         reach,
         2 * inset,
         align=(Align.MIN, Align.MAX),
@@ -170,6 +172,9 @@ def test_pages_are_squarish_with_rounded_corners(pages: list[Shape]) -> None:
         # Au-dessus de son onglet, la coupe épargne le disque du rivet, sauf pour la 1ère
         if slot:
             expected += rivet_disc_area()
+            # La coupe monte de la hauteur du haut de l'onglet à celle du rivet
+            rise = c.booklet.tabs.position - c.booklet.general.rivet_inset
+            expected -= rise * c.booklet.tabs.height
         assert volume(page) / box.size.Y == pytest.approx(expected, abs=1), f"page {slot}"
 
 
@@ -507,10 +512,9 @@ def test_top_left_corner_is_rounded_around_the_rivet(
             if e.geom_type == GeomType.CIRCLE
             and e.radius == pytest.approx(c.booklet.general.rivet_inset, abs=TOLERANCE)
         ]
-        # Un arc par face de feuillet. Au-dessus de son onglet, la coupe de la page épargne
-        # un arc de plus par face, de même rayon, autour du rivet
-        spared = 2 if part in pages[1:] else 0
-        assert len(arcs) == faces + spared
+        # Un arc par face de feuillet : au-dessus de son onglet, la coupe de la page épargne
+        # le disque du rivet, dont l'arc prolonge l'arrondi du coin sans ressaut
+        assert len(arcs) == faces
         for arc in arcs:
             assert pytest.approx(center.X, abs=TOLERANCE) == arc.arc_center.X
             assert pytest.approx(center.Z, abs=TOLERANCE) == arc.arc_center.Z
@@ -629,3 +633,28 @@ def test_unfolded_leaf_sticks_out_above_the_booklet(pages: list[Shape]) -> None:
             == box.size.Z
         )
         assert pytest.approx(leaf_height(), abs=TOLERANCE) == box.size.X
+
+
+def is_hole(edge: Edge) -> bool:
+    """Indique si l'arête est le bord du trou du rivet."""
+    return edge.geom_type == GeomType.CIRCLE and edge.radius == pytest.approx(
+        c.construction.rivets.diam / 2,
+        abs=TOLERANCE,
+    )
+
+
+def test_page_has_no_step_where_the_cut_meets_the_rivet_arc() -> None:
+    """Au-dessus de l'onglet, le bord de la page suit l'arc du rivet, sans excroissance."""
+    inset = c.booklet.general.rivet_inset
+    rivet_x, rivet_z = rivet_position()
+    rise = (
+        c.booklet.tabs.position - inset
+    )  # entre le niveau du rivet et le haut de la coupe
+    for slot in range(1, len(c.merit_profile.dials.labels)):
+        page = leaf(0, u.PAPER_THICKNESS, slot=slot)
+        for edge in (e for e in page.edges() if not is_hole(e)):
+            for i in range(11):
+                point = edge @ (i / 10)
+                if rivet_x > point.X and rivet_z - rise < point.Z < rivet_z:
+                    gap = hypot(point.X - rivet_x, point.Z - rivet_z)
+                    assert gap == pytest.approx(inset, abs=TOLERANCE)
