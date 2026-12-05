@@ -124,8 +124,8 @@ merit_profile:
 
   # Tenons (fixation traversant un panneau via une fenêtre)
   strip:
-    right_width: 20  # largeur du tenon droit
-    left_width: 20  # largeur du tenon gauche
+    right_width: 40  # largeur du tenon droit
+    left_width: 25  # largeur du tenon gauche
     left_offset: 10  # écart du tenon gauche à la découpe oblique, parallèlement à elle
     stop: 2.5  # largeur des butées des tenons, de part et d'autre du bec
     barb: 1  # élargissement du bec dans la fenêtre, puis rétrécissement derrière
@@ -173,9 +173,9 @@ merit_profile:
     group_label: "Cadrans"
     labels: ["Excellent", "Bien", "Passable", "Mauvais", "À rejeter"]  # labels
     colors: ["061", "8c4", "fe1", "f80", "d11"]  # couleurs
-    travel: 160  # angle de la course des cadrans
+    travel: 175  # angle de la course des cadrans
     diameter: 205  # diamètre extérieur
-    disc_diameter: 85  # diamètre du disque central
+    disc_diameter: 100  # diamètre du disque central
     tab_step: 15  # espace entre les onglets en périphérie du cadran
     tab_height: 5  # largeur des onglets des cadrans
     smiley_size: 5  # taille des smileys gravés sur les onglets
@@ -192,27 +192,27 @@ booklet:
 
   # Paramètres globaux
   general:
-    group_label: "Livret"  # label du groupe du livret
-    size: 52.5  # hauteur des couvertures et des pages (leur largeur en découle)
-    rivet_inset: 10  # distance du rivet au coin haut gauche
+    group_label: "Livret"
+    size: 75  # hauteur des couvertures et des pages (leur largeur en découle)
+    rivet_inset: 7.5  # distance du rivet au coin haut gauche
 
   # Couverture
   cover:
-    group_label: "Couverture"  # label du groupe de la
+    group_label: "Couverture"
     clearance: 0.25  # jeu entre la couverture et les feuillets, de chaque côté
-    notch_rib: 1.5  # carton laissé entre deux encoches, en mm
+    notch_rib: 2  # espace entre deux encoches
 
   # Feuillets
   pages:
-    group_label: "Feuillets"  # label du groupe des
+    group_label: "Feuillets"
+    smiley_size: 5  # taille des smileys
+    smiley_gap: 0  # écart entre le bord de l'onglet et son smiley
     animation_angle: 90  # course des feuillets du livret sur le rendu
-    smiley_size: 2.7  # taille des smileys
-    smiley_gap: 0.1  # écart entre le bord de l'onglet et son smiley
 
   # Onglets
   tabs:
-    height: 3
-    position: 15  # distance entre le haut du livret et le 1er onglet
+    height: 5.5
+    position: 11.5  # distance entre le haut du livret et le 1er onglet
 
 
 # ===================
@@ -228,7 +228,7 @@ accessories:
     digit_size: 3.5  # hauteur des chiffres
     digit_gap: 1.5  # distance entre le bout intérieur des traits et les chiffres
     digit_step_from: 21  # nombre de participants dès lequel un chiffre sur 2 est gravé
-    ear_length: 3  # avancée des excroissances de part et d'autre de la jauge
+    ear_length: 2.5  # avancée des excroissances de part et d'autre de la jauge
     bottom_depth: 5  # distance entre le centre du rivet et le bas de la jauge
     notch_width: 10  # largeur de l'encoche en bas de la jauge
 
@@ -278,7 +278,7 @@ export:
 
   # Rangement
   nesting:
-    margin: 5  # marge entre les pièces et le bord de la feuille
+    margin: 10  # marge entre les pièces et le bord de la feuille
     gap: 4  # écart minimal entre deux pièces
 
   # Nombre d'exemplaires des pièces
