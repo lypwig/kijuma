@@ -16,6 +16,7 @@ from kijuma.booklet import (
     center_x,
     center_z,
     fold_height,
+    leaf_height,
     mouth_radius,
     notch_radius,
     rivet_position,
@@ -181,7 +182,8 @@ def test_cover_is_two_flaps_joined_by_a_fold(cover: Shape) -> None:
     bends = pi / 2 * (reach**2 - c.construction.bend.radius**2)  # 2 quarts de tube
     fold = (bends + spine_width() * c.materials.cardboard.thickness) * booklet_width()
     expected = c.materials.cardboard.thickness * 2 * flap + fold
-    assert volume(cover) == pytest.approx(expected, abs=1)
+    # Les arrondis des encoches sont comptés par leur aire : écart de l'ordre de 1e-4
+    assert volume(cover) == pytest.approx(expected, rel=1e-3)
 
 
 def test_fold_is_at_the_bottom_of_the_booklet(cover: Shape) -> None:
@@ -586,8 +588,8 @@ def test_page_groups_are_placed_on_the_rivet_axis() -> None:
             assert pytest.approx(0, abs=TOLERANCE) == hole.arc_center.Z
 
 
-def test_unfolded_leaf_is_square_above_the_booklet(pages: list[Shape]) -> None:
-    """Déplié à 90°, un feuillet est carré dans la partie qui dépasse du haut du livret."""
+def test_unfolded_leaf_sticks_out_above_the_booklet(pages: list[Shape]) -> None:
+    """Déplié à 90°, un feuillet dépasse du haut du livret : large de sa hauteur."""
     x, z = rivet_position()
     axis = Axis((x, 0, z), (0, 1, 0))
     top = center_z() + c.booklet.general.height / 2
@@ -595,11 +597,12 @@ def test_unfolded_leaf_is_square_above_the_booklet(pages: list[Shape]) -> None:
         turned = page.rotate(axis, -c.booklet.pages.animation_angle)
         above = turned & Pos(0, 0, top + 50) * Box(1000, 1000, 100)
         box = above.bounding_box()
-        # La partie visible dépasse du haut du livret, aussi large que haute
+        # La partie visible est haute de la largeur du livret, moins deux retraits du
+        # rivet, et large de la hauteur du feuillet
         assert (
             pytest.approx(
                 booklet_width() - 2 * c.booklet.general.rivet_inset,
             )
             == box.size.Z
         )
-        assert pytest.approx(box.size.Z, abs=0.5) == box.size.X
+        assert pytest.approx(leaf_height(), abs=TOLERANCE) == box.size.X

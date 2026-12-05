@@ -1,11 +1,17 @@
 """Vérifie les outils de calcul du rangement des pièces."""
 
+from functools import partial
+
 import numpy as np
 import pytest
 from build123d import Face, Location
 
 from kijuma import config as c
-from kijuma.nest import Piece, Placement, Spectrum, convolve, end_line, fast_length, nest
+from kijuma.nest import Piece, Placement, Spectrum, convolve, end_line, fast_length
+from kijuma.nest import nest as nest_pieces
+
+MARGIN = 5  # marge fixe, pour que ces feuilles de 60 mm ne dépendent pas de la config
+nest = partial(nest_pieces, margin=MARGIN)
 
 
 def is_smooth(n: int) -> bool:

@@ -53,7 +53,7 @@ SHEET = (1000, 700)  # feuille assez grande pour tout ranger, quelle que soit la
 DIALS = len(
     c.merit_profile.dials.labels,
 )  # les patrons des cadrans sont les premiers du papier
-SMALL_SHEET = (250, 160)  # feuille où un cadran tient, mais pas tout le papier
+SMALL_SHEET = (260, 180)  # feuille où un cadran tient, mais pas tout le papier
 
 
 @pytest.fixture(scope="module")
@@ -499,8 +499,8 @@ def test_export_paper_size_overrides_the_sheet(
     }
     export_to(
         tmp_path,
-        export_paper_sheet_width=250,
-        export_paper_sheet_height=160,
+        export_paper_sheet_width=SMALL_SHEET[0],
+        export_paper_sheet_height=SMALL_SHEET[1],
         **config,
     )
     small = len(list(tmp_path.iterdir()))
@@ -509,7 +509,10 @@ def test_export_paper_size_overrides_the_sheet(
 
     # Chaque document SVG a la taille demandée
     first = ET.parse(min(tmp_path.glob("papier-*.svg"))).getroot()  # noqa: S314
-    assert (first.get("width"), first.get("height")) == ("250mm", "160mm")
+    assert (first.get("width"), first.get("height")) == (
+        f"{SMALL_SHEET[0]}mm",
+        f"{SMALL_SHEET[1]}mm",
+    )
 
 
 def test_cover_is_one_strip_with_two_folds() -> None:

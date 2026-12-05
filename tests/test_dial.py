@@ -43,9 +43,11 @@ def test_dial_has_only_the_rivet_hole_and_the_window(index: int) -> None:
         h.length == pytest.approx(pi * c.construction.rivets.diam, abs=TOLERANCE)
         for h in holes
     )
-    # Le bord plat est droit, d'un bout à l'autre du disque et de l'arc extérieur
+    # Le bord plat est droit, d'un bout à l'autre du disque et de l'arc extérieur, moins
+    # les deux arrondis de ses coins
     straight = [e for e in face.outer_wire().edges() if e.geom_type == GeomType.LINE]
-    assert any(e.length > u.disc_radius for e in straight)
+    reach = u.dial_radius - u.disc_radius - 2 * c.construction.fillet.large
+    assert any(e.length > reach - TOLERANCE for e in straight)
 
 
 def test_dial_corner_right_of_the_disc_is_rounded() -> None:
