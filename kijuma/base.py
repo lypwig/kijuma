@@ -45,14 +45,12 @@ def tab_line_end() -> tuple[float, float]:
     # Le bord prolonge le trait de gravure à gauche du dernier cadran, qui est radial : il
     # passe par le centre du cadran, et descend vers la gauche jusqu'au côté
     x, y = tab_line_start()
-    return -c.merit_profile.display_stand.size / 2, y * (
-        c.merit_profile.display_stand.size / 2
-    ) / -x
+    return -u.base_half, y * (u.base_half) / -x
 
 
 def wedge_hinge_z() -> float:
     """Retourne la hauteur du pli du cale-pied, dans le repère de la tôle."""
-    return -c.merit_profile.display_stand.size / 2 + c.merit_profile.wedge.inset
+    return -u.base_half + c.merit_profile.wedge.inset
 
 
 def foot_notch_center() -> float:
@@ -105,7 +103,7 @@ def foot_planes(bend: float) -> tuple[Plane, Plane]:
     `merit_profile.foot.strip` : il est donc tourné de `2 * bend`. Le 2e pliage est du même
     côté que le 1er, à une épaisseur et demie de rayon du bout de la bande.
     """
-    strip = bend_plane(c.merit_profile.display_stand.size / 2, bend)
+    strip = bend_plane(u.base_half, bend)
 
     # Le centre du pliage est du côté de la normale intérieure de la bande, à `reach`
     reach = c.construction.bend.radius + c.materials.cardboard.thickness / 2
@@ -204,7 +202,7 @@ def fold_foot(sheet: BuildSheet) -> None:
     Il est plié en 2 fois, du même angle : une bande plane de `merit_profile.foot.strip`
     les sépare.
     """
-    target = 0, c.merit_profile.display_stand.size / 2, back_panel_z(sheet)
+    target = 0, u.base_half, back_panel_z(sheet)
     edge = sheet.rims().filter_by(Axis.X).sort_by_distance(target)[0]
 
     # Le pli ne garde que la largeur du pied, centrée sur le rivet
@@ -326,7 +324,7 @@ def wrap_slot_vertical(side: int) -> Wire:
     """
     radius = c.construction.fillet.large
     x = side * c.merit_profile.proposal_slots.spacing / 2
-    middle = -c.merit_profile.display_stand.size / 2 + c.merit_profile.proposal_slots.height
+    middle = -u.base_half + c.merit_profile.proposal_slots.height
     reach = wrap_slot_height() / 2 - radius
     inward = -side
     edges = [Edge.make_line((x, middle - reach), (x, middle + reach))]
@@ -397,19 +395,6 @@ def wrap_arc_start() -> tuple[float, float]:
     return u.polar_point(u.tab_base_radius, 180 - u.travel_margin)
 
 
-def wrap_arc_end() -> tuple[float, float]:
-    """Retourne le bas de l'arc : le cercle de la gravure, sur la droite de la charnière."""
-    # L'arc descend le long du cercle, jusqu'au bord du rabat qui prolonge la charnière du
-    # tenon gauche : le bord revient vers le rivet, et rencontre le cercle à `reach` de lui
-    (x, y), (end_x, end_y) = wrap_tab_hinge()
-    length = hypot(x - end_x, y - end_y)
-    ux, uy = (x - end_x) / length, (y - end_y) / length
-    along = x * ux + y * uy
-    radius = u.tab_base_radius
-    reach = -along - sqrt(along**2 - (x * x + y * y) + radius**2)
-    return x + reach * ux, y + reach * uy
-
-
 def wrap_tab_direction() -> tuple[float, float]:
     """Retourne la direction unitaire du trait de gravure du dernier cadran, radial."""
     x, y = tab_line_start()
@@ -443,7 +428,7 @@ def wrap_tab_limits() -> tuple[float, float]:
     """Retourne où la droite de la charnière sort du cadran, et où elle rejoint le côté."""
     # Mesurés depuis le pied du rivet sur la droite, qui est à `gap` du rivet
     (dx, dy), (nx, ny), gap = wrap_tab_direction(), wrap_tab_out(), wrap_tab_gap()
-    half = c.merit_profile.display_stand.size / 2
+    half = u.base_half
     near = sqrt(u.dial_radius**2 - gap**2)
     far = min(
         (-half + gap * n) / d
@@ -473,14 +458,6 @@ def wrap_tab_edge() -> tuple[tuple[float, float], tuple[float, float]]:
     return (x1 + shift * nx, y1 + shift * ny), (x2 + shift * nx, y2 + shift * ny)
 
 
-def wrap_cut_edge() -> tuple[tuple[float, float], tuple[float, float]]:
-    """Retourne les bouts du tenon gauche, projetés sur la découpe oblique."""
-    shift = c.merit_profile.strip.left_offset
-    nx, ny = wrap_tab_out()
-    (x1, y1), (x2, y2) = wrap_tab_edge()
-    return (x1 + shift * nx, y1 + shift * ny), (x2 + shift * nx, y2 + shift * ny)
-
-
 def wrap_band_start() -> tuple[float, float]:
     """Retourne le bout de la bande recouverte : où la charnière sort du cadran."""
     return wrap_hinge_point(wrap_tab_limits()[0])
@@ -495,7 +472,7 @@ def front_cutter() -> Sketch:
     de la découpe est prolongé jusqu'au cercle de la gravure des cadrans, que le panneau
     longe ensuite vers le bas. Les formes débordent du carré, pour ne pas longer ses bords.
     """
-    half, over = c.merit_profile.display_stand.size / 2, 1
+    half, over = u.base_half, 1
     left = half - c.merit_profile.display_stand.wrap_length
     first, second = wrap_tab_hinge()
     radius = u.tab_base_radius
@@ -508,7 +485,11 @@ def front_cutter() -> Sketch:
     tip = left + c.construction.fillet.large + 1
     bottom, outer = -half - over, -half - over
     slope = (first[1] - second[1]) / (first[0] - second[0])
-    hinge = lambda x: first[1] + slope * (x - first[0])  # noqa: E731
+
+    def hinge(x: float) -> float:
+        """Retourne la hauteur de la droite de la charnière à l'abscisse `x`."""
+        return first[1] + slope * (x - first[0])
+
     with BuildSketch(mode=Mode.PRIVATE) as keep:
         # À gauche, le cercle de la gravure des cadrans : au-dessus de la droite de la
         # charnière, le rabat ne le dépasse pas. Au-dessus de la découpe en V, la matière
@@ -543,7 +524,7 @@ def front_cutter() -> Sketch:
 
     # Sous les bords de la découpe en V : le secteur de la course, sauf le disque central
     reach = 2 * c.merit_profile.display_stand.size
-    x, y = reach * cos(radians(u.travel_margin)), reach * sin(radians(u.travel_margin))
+    x, y = u.polar_point(reach, u.travel_margin)
     with BuildSketch(mode=Mode.PRIVATE) as cut:
         Polygon((0, 0), (x, y), (x, reach), (-x, reach), (-x, y), align=None)
         Circle(u.disc_radius, mode=Mode.SUBTRACT)
@@ -565,7 +546,7 @@ def front_vertex(sheet: BuildSheet, point: tuple[float, float]) -> Vertex:
 
 def round_front(sheet: BuildSheet) -> None:
     """Arrondit les coins du panneau avant : sa découpe, son bord droit et son disque."""
-    half = c.merit_profile.display_stand.size / 2
+    half = u.base_half
 
     # Le coin haut droit, et le haut de l'arc, où la découpe en V rejoint le cercle
     for corner in [(half, u.cut_height(half)), wrap_arc_start()]:
@@ -638,7 +619,8 @@ def strips() -> list[Strip]:
     angle = u.travel_margin
     drop = u.base_right_strip_drop
     x, y = u.polar_point(u.base_right_strip_pos, angle)
-    normal = -sin(radians(angle)), cos(radians(angle))
+    along = u.polar_point(1, angle)
+    normal = -along[1], along[0]
     center = x - drop * normal[0], y - drop * normal[1]
     return [Strip(center, angle, drop, c.merit_profile.strip.right_width)]
 
@@ -686,7 +668,7 @@ def shape_strip_head(
     # La base vient en butée sur la face avant du panneau arrière, le bec la traverse
     # Le plan du tenon : son axe x suit le tenon, à `angle` de l'axe x du
     # présentoir
-    cos_a, sin_a = cos(radians(angle)), sin(radians(angle))
+    cos_a, sin_a = u.polar_point(1, angle)
     mid = Plane(
         (*center, -(u.back_front + thickness / 2)),
         x_dir=(cos_a, sin_a, 0),
@@ -735,10 +717,7 @@ def cut_back_window(sheet: BuildSheet) -> None:
     # bord de la découpe en V, au côté du panneau. Son bord bas est la découpe oblique du
     # tenon gauche, radiale.
     reach = 2 * c.merit_profile.display_stand.size
-    level = (
-        u.cut_height(c.merit_profile.display_stand.size / 2)
-        - c.merit_profile.display_stand.window_margin
-    )
+    level = u.cut_height(u.base_half) - c.merit_profile.display_stand.window_margin
     x, y = tab_line_start()
     scale = reach / hypot(x, y)
     with BuildSketch(mode=Mode.PRIVATE) as window:
@@ -750,7 +729,7 @@ def cut_back_window(sheet: BuildSheet) -> None:
     # Congés des coins des bords haut et bas : au côté du panneau, et sur le cercle de la
     # gravure. Le bord bas est radial : il rejoint le cercle à `radius` du rivet dans sa
     # direction, et le côté gauche à `tab_line_end`.
-    half, radius = c.merit_profile.display_stand.size / 2, u.tab_base_radius
+    half, radius = u.base_half, u.tab_base_radius
     dx, dy = wrap_tab_direction()
     corners = [(-half, level), (-sqrt(radius**2 - level**2), level)]
     corners += [(radius * dx, radius * dy), tab_line_end()]
@@ -766,7 +745,7 @@ def top_arc_radius() -> float:
 
 def round_back_top(sheet: BuildSheet) -> None:
     """Arrondit les coins hauts du panneau arrière, sur un arc centré sur le rivet."""
-    half = c.merit_profile.display_stand.size / 2
+    half = u.base_half
 
     # Ce qui dépasse du cercle, dans la moitié haute du panneau, et au-delà de ses bords
     with BuildSketch(mode=Mode.PRIVATE) as corners:
@@ -830,7 +809,7 @@ def base_sheet() -> tuple[Part, BuildSheet]:
             cut_back_window(sheet)
 
             for center, angle, depth, width in strips():
-                along = cos(radians(angle)), sin(radians(angle))
+                along = u.polar_point(1, angle)
                 normal = -along[1], along[0]
 
                 # Le panneau avant est échancré pour abaisser la bande sous son bord,
@@ -932,7 +911,7 @@ def foot_strokes() -> list[Wire]:
     """
     size, spacing = c.merit_profile.foot_text.size, c.merit_profile.foot_text.spacing
     shift = Location(
-        (c.merit_profile.display_stand.size / 2 + c.merit_profile.foot_text.offset, 0, 0),
+        (u.base_half + c.merit_profile.foot_text.offset, 0, 0),
     )
     strokes = [
         stroke.rotate(Axis.Z, 90).moved(shift)
@@ -942,10 +921,7 @@ def foot_strokes() -> list[Wire]:
     # Il doit tenir dans la largeur du pied, sans passer sur le trou du rivet ni sur le pli
     box = Compound(strokes).bounding_box()
     hole = c.merit_profile.foot.hole_diam / 2
-    overlaps_hole = (
-        c.merit_profile.display_stand.size / 2 + hole > box.min.X
-        and c.merit_profile.display_stand.size / 2 - hole < box.max.X
-    )
+    overlaps_hole = u.base_half + hole > box.min.X and u.base_half - hole < box.max.X
     if (
         c.merit_profile.foot.width / 2 < box.max.Y
         or -c.merit_profile.foot.width / 2 > box.min.Y
@@ -977,7 +953,7 @@ def is_foot_inner(face: Face) -> bool:
     return (
         face.normal_at().dot(frame.z_dir) > u.FLAT_NORMAL
         and abs(cast("Vector", frame.to_local_coords(face.center())).Z) < u.TOLERANCE
-        and face.area > c.merit_profile.foot.width * c.merit_profile.display_stand.size / 2
+        and face.area > c.merit_profile.foot.width * u.base_half
     )
 
 

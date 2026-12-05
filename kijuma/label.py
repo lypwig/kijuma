@@ -52,7 +52,7 @@ def label_location() -> Location:
         (
             0,
             0,
-            -c.merit_profile.display_stand.size / 2 + c.merit_profile.proposal_slots.height,
+            -u.base_half + c.merit_profile.proposal_slots.height,
         ),
     )
 

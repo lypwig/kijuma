@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import NamedTuple, cast
 
 from build123d import *
-from build123d.topology.shape_core import Shape
+from build123d.topology import Shape
 from PIL import ImageColor
 
 from . import config as c
@@ -44,14 +44,13 @@ base_right_strip_pos = (
     c.merit_profile.dials.disc_diameter + c.merit_profile.dials.diameter
 ) / 4
 
+# Demi-côté du présentoir : de son axe, celui des cadrans, à chacun de ses bords
+base_half = c.merit_profile.display_stand.size / 2
+
 # Distance du bas du présentoir à l'axe des cadrans, l'épaisseur du pli comprise
-base_half_width = (
-    c.merit_profile.display_stand.size / 2
-    + c.materials.cardboard.thickness
-    + c.construction.bend.radius
-)
+base_half_width = base_half + c.materials.cardboard.thickness + c.construction.bend.radius
 # Bord droit du présentoir, à droite de l'axe des cadrans
-base_right = c.merit_profile.display_stand.size / 2
+base_right = base_half
 # Dos du présentoir : la face arrière du panneau arrière, les deux panneaux étant écartés
 # des cadrans (un carton chacun), et le panneau avant étant à y = 0
 base_back = (

@@ -11,7 +11,7 @@ from xml.etree import ElementTree as ET
 
 from build123d import *
 from build123d.sheet_utils import FaceMap, UnfoldedFace
-from build123d.topology.shape_core import Shape
+from build123d.topology import Shape
 
 from . import config as c
 from . import utils as u
@@ -119,11 +119,6 @@ class Panel(NamedTuple):
     frame: Plane | None = (
         None  # plan de la face du panneau, s'il n'est pas parallèle à la tôle
     )
-
-
-def centroid(points: list[tuple[float, float]]) -> tuple[float, float]:
-    """Retourne le centre de gravité des points."""
-    return sum(x for x, _ in points) / len(points), sum(y for _, y in points) / len(points)
 
 
 def panel_fit(

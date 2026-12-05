@@ -8,7 +8,7 @@ from math import ceil, hypot
 
 import numpy as np
 from build123d import *
-from build123d.topology.shape_core import Shape
+from build123d.topology import Shape
 
 from . import config as c
 from . import utils as u

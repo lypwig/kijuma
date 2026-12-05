@@ -28,10 +28,8 @@ from kijuma.base import (
     wedge_length,
     wedge_plane,
     wedge_tab_center,
-    wrap_arc_end,
     wrap_arc_slit,
     wrap_arc_start,
-    wrap_cut_edge,
     wrap_lines,
     wrap_slits,
     wrap_tab_direction,
@@ -51,6 +49,27 @@ FLAT_NORMAL = 0.99  # composante minimale de la normale d'une face orientée sel
 def body() -> Solid:
     """Retourne le corps du présentoir, construit une fois avec la configuration."""
     return max(base().solids(), key=lambda s: s.volume)
+
+
+def wrap_arc_end() -> tuple[float, float]:
+    """Retourne le bas de l'arc : le cercle de la gravure, sur la droite de la charnière."""
+    # L'arc descend le long du cercle, jusqu'au bord du rabat qui prolonge la charnière du
+    # tenon gauche : le bord revient vers le rivet, et rencontre le cercle à `reach` de lui
+    (x, y), (end_x, end_y) = wrap_tab_hinge()
+    length = hypot(x - end_x, y - end_y)
+    ux, uy = (x - end_x) / length, (y - end_y) / length
+    along = x * ux + y * uy
+    radius = u.tab_base_radius
+    reach = -along - sqrt(along**2 - (x * x + y * y) + radius**2)
+    return x + reach * ux, y + reach * uy
+
+
+def wrap_cut_edge() -> tuple[tuple[float, float], tuple[float, float]]:
+    """Retourne les bouts du tenon gauche, projetés sur la découpe oblique."""
+    shift = c.merit_profile.strip.left_offset
+    nx, ny = wrap_tab_out()
+    (x1, y1), (x2, y2) = wrap_tab_edge()
+    return (x1 + shift * nx, y1 + shift * ny), (x2 + shift * nx, y2 + shift * ny)
 
 
 def corner_loss(radius: float) -> float:

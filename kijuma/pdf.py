@@ -6,7 +6,7 @@ from math import ceil
 from pathlib import Path
 
 from build123d import Edge, GeomType
-from build123d.topology.shape_core import Shape
+from build123d.topology import Shape
 from PIL import ImageColor
 
 from . import config as c

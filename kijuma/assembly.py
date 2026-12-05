@@ -1,7 +1,7 @@
 """Crée l'assemblage : le profil de mérite (présentoir, cadrans) et le livret."""
 
 from build123d import *
-from build123d.topology.shape_core import Shape
+from build123d.topology import Shape
 
 from . import config as c
 from . import utils as u
@@ -19,14 +19,13 @@ def bend_about[S: Shape](shape: S, x: float, angle: float) -> S:
     return shape.rotate(Axis((x, 0, 0), (0, 1, 0)), -angle)
 
 
-def floor_test_board(right: float) -> Compound:
+def bent_test_board() -> Compound:
     """
-    Construit la platine de test posée au sol, jusqu'à l'abscisse `right`.
+    Construit la platine de test pliée, à l'origine de son repère.
 
     C'est la pièce de l'export, en carton, gravée sur sa face du dessus : un côté porte le
     zigzag, l'autre les chiffres. Sa tranche étroite, entre les 2 traits, repose à plat ;
-    chaque côté est relevé de `test_board.fold_angle` autour de son trait. Elle repose sur
-    le sol, au niveau du bas du présentoir, le long du plan avant.
+    chaque côté est relevé de `test_board.fold_angle` autour de son trait.
     """
     piece = calibration_piece()
     thickness, angle = c.materials.cardboard.thickness, c.accessories.test_board.fold_angle
@@ -70,7 +69,16 @@ def floor_test_board(right: float) -> Compound:
         u.painted(part, c.materials.cardboard.label, c.materials.cardboard.color)
         for part in (side, strip, digits)
     ]
-    group = Compound(label=piece.label, children=[*boards, lines])
+    return Compound(label=piece.label, children=[*boards, lines])
+
+
+def floor_test_board(right: float) -> Compound:
+    """
+    Construit la platine de test posée au sol, jusqu'à l'abscisse `right`.
+
+    Elle repose sur le sol, au niveau du bas du présentoir, le long du plan avant.
+    """
+    group = bent_test_board()
     box = group.bounding_box()
     group.locate(Location((right - box.max.X, -box.min.Y, -u.base_half_width - box.min.Z)))
     return group
