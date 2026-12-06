@@ -162,9 +162,9 @@ merit_profile:
     barb: 1 # élargissement du bec dans la fenêtre, puis rétrécissement derrière
     overhang: 1 # dépassement du bec derrière le panneau arrière
     notch_size: 0 # jeu horizontal entre les tenons et leur fenêtre, et dans la fente du fond
-    corner_window: 15 # largeur du tenon bas-droite
-    corner_play: 1 # jeu entre le tenon bas-droite et le diamètre extérieur des cadrans
-    corner_gap: 12 # écart entre le tenon bas-droite et la découpe oblique
+    corner_window: 15 # largeur des tenons du bas, à droite et à gauche
+    corner_play: 1 # jeu entre les tenons du bas et le diamètre extérieur des cadrans
+    corner_gap: 12 # écart entre les tenons du bas et la découpe oblique
 
   # Texte gravé sur la face extérieure du panneau arrière, en haut du présentoir
   back_text:

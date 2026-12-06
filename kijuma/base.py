@@ -14,6 +14,7 @@ from .foot import fold_foot
 from .front import front_cutter, round_front
 from .layout import back_panel_z, panel_gap
 from .strips import (
+    corner_strips,
     cut_back_window,
     fold_corner_strip,
     fold_strip,
@@ -76,7 +77,8 @@ def base_sheet() -> tuple[Part, BuildSheet]:
 
             for strip in strips():
                 fold_strip(sheet, strip)
-            fold_corner_strip(sheet)
+            for strip in corner_strips():
+                fold_corner_strip(sheet, strip)
 
             fold_tab(sheet)
             round_tips(sheet)

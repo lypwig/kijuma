@@ -72,11 +72,12 @@ def corner_strip() -> Strip:
     """
     Retourne le tenon du panneau arrière, en bas à droite : il traverse le panneau avant.
 
-    Il est tangentiel : sa fenêtre, dans le panneau avant, est sous la découpe oblique et
-    perpendiculaire au rayon qui passe par son centre, dirigé vers le rivet. Son bord proche
-    des cadrans est tangent au cercle des cadrans plus `strip.corner_play`, et son coin le
-    plus proche est à `strip.corner_gap` du coin entre l'arc et la découpe oblique. Le
-    panneau arrière est évidé là, loin du bord, sur `depth` : le tenon à plat y tient.
+    Son image à gauche est dans `corner_strips()`. Il est tangentiel : sa fenêtre, dans le
+    panneau avant, est sous la découpe oblique et perpendiculaire au rayon qui passe par
+    son centre, dirigé vers le rivet. Son bord proche des cadrans est tangent au cercle des
+    cadrans plus `strip.corner_play`, et son coin le plus proche est à `strip.corner_gap`
+    du coin entre l'arc et la découpe oblique. Le panneau arrière est évidé là, loin du
+    bord, sur `depth` : le tenon à plat y tient.
     """
     thickness, radius = c.materials.cardboard.thickness, c.construction.bend.radius
     play, gap = c.merit_profile.strip.corner_play, c.merit_profile.strip.corner_gap
@@ -117,14 +118,26 @@ def corner_strip() -> Strip:
     return Strip(center, angle, flat + 1, window + 2 * c.merit_profile.strip.stop)
 
 
-def fold_corner_strip(sheet: BuildSheet) -> None:
+def corner_strips() -> list[Strip]:
+    """Retourne les tenons du panneau arrière : celui en bas à droite, puis son image."""
+    right = corner_strip()
+    left = Strip(
+        (-right.center[0], right.center[1]),
+        -right.angle,
+        right.depth,
+        right.width,
+    )
+    return [right, left]
+
+
+def fold_corner_strip(sheet: BuildSheet, strip: Strip) -> None:
     """
-    Plie le tenon du panneau arrière vers l'avant, depuis une fenêtre comme celle du pied.
+    Plie un tenon du panneau arrière vers l'avant, depuis une fenêtre comme celle du pied.
 
     La fenêtre est évidée dans le panneau arrière, sans partir de son bord : son bord
     proche du rivet est le pli. Le bec traverse la fenêtre du panneau avant.
     """
-    center, angle, depth, width = corner_strip()
+    center, angle, depth, width = strip
     thickness, radius = c.materials.cardboard.thickness, c.construction.bend.radius
     z = back_panel_z(sheet)
     along = u.polar_point(1, angle)

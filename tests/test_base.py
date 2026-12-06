@@ -28,7 +28,7 @@ from kijuma.foot import (
     window_reach,
 )
 from kijuma.layout import tab_line_end, tab_line_start, top_arc_radius
-from kijuma.strips import Strip, corner_strip, strip_length, strips
+from kijuma.strips import Strip, corner_strip, corner_strips, strip_length, strips
 from kijuma.wedge import (
     wedge_angle,
     wedge_hinge_z,
@@ -1240,6 +1240,35 @@ def test_corner_strip_passes_through_the_front_panel_and_the_base_is_valid(
     """Le tenon arrière est plié vers l'avant : le présentoir reste un solide valide."""
     assert body.is_valid
     assert len(base().solids()) == 1
+
+
+def test_corner_strips_are_mirrored_and_both_cross_the_front_panel(body: Solid) -> None:
+    """Le tenon du bas à gauche est l'image de celui de droite, et traverse l'avant."""
+    right, left = corner_strips()
+    assert right == corner_strip()
+    assert left.center == pytest.approx((-right.center[0], right.center[1]))
+    assert left.angle == pytest.approx(-right.angle)
+    assert (left.depth, left.width) == (right.depth, right.width)
+
+    # Chaque bec traverse le panneau avant, par une fenêtre : de chaque côté, le panneau
+    # avant a un trou, symétrique de l'autre
+    front = [
+        f
+        for f in body.faces()
+        if f.geom_type == GeomType.PLANE
+        and pytest.approx(wrap_outer_y(), abs=TOLERANCE) == f.center().Y
+        and f.normal_at().Y < -FLAT_NORMAL
+    ]
+    assert len(front) == 1
+    holes = sorted(
+        (w.bounding_box().center().X, w.bounding_box().center().Z)
+        for w in front[0].inner_wires()
+        if -c.merit_profile.display_stand.width / 4 > w.bounding_box().center().Z
+        and abs(w.bounding_box().center().X) > c.merit_profile.display_stand.width / 4
+    )
+    assert len(holes) == 2  # noqa: PLR2004
+    assert holes[0][0] == pytest.approx(-holes[1][0], abs=TOLERANCE)
+    assert holes[0][1] == pytest.approx(holes[1][1], abs=TOLERANCE)
 
 
 def test_corner_strip_hole_holds_the_flat_tab() -> None:
