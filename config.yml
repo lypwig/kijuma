@@ -120,7 +120,6 @@ merit_profile:
     inset: 15 # position à partir du bas
     angle: 100 # angle du pli
     notch_position: 40 # distance du centre de l'encoche au pli du cale-pied, sur son axe
-    notch_margin: 3 # matière minimale entre l'encoche et le bord du cale-pied
 
   # Pied (fenêtre à rabat sur le panneau arrière, dont le tenon entre dans le cale-pied)
   # Sa longueur est celle qui amène son tenon dans l'encoche du cale-pied, de même que
@@ -133,7 +132,6 @@ merit_profile:
     y: 25 # écart du pied au rivet, vers le bas
     # Son orientation et l'angle de son pli sont déduits de sa position et de celle de
     # l'encoche : le tenon doit y tomber
-    edge_margin: 15 # matière entre le haut de la fenêtre du pied et le bord du carton
 
   # Texte gravé sur la face extérieure du panneau arrière, en haut du présentoir
   back_text:

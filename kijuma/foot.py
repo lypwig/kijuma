@@ -17,6 +17,8 @@ NEWTON_STEPS = 50
 NEWTON_TOLERANCE = 1e-7  # mm, sur la position du tenon
 DELTA = 1e-4  # pas des différences finies, en mm et en °
 MAX_STEP = 10.0  # plus grand pas de la recherche, en mm et en °
+EDGE_MARGIN = 15  # mm, matière entre le haut de la fenêtre du pied et le bord du carton
+NOTCH_MARGIN = 3  # mm, matière minimale entre l'encoche et le bord du cale-pied
 NOTCH_ROUND = 0.45  # part de la largeur de l'encoche que peut prendre le rayon de ses coins
 
 
@@ -168,16 +170,16 @@ def junction() -> Junction:
 
 
 def check_junction(junc: Junction) -> None:
-    """Vérifie que l'encoche est à `wedge.notch_margin` des bords du cale-pied."""
+    """Vérifie que l'encoche est à `NOTCH_MARGIN` des bords du cale-pied."""
     wedge = c.merit_profile.wedge
     direction = cos(radians(junc.angle)), sin(radians(junc.angle))
     half_x = abs(direction[0]) * junc.length / 2 + abs(direction[1]) * junc.thickness / 2
     half_y = abs(direction[1]) * junc.length / 2 + abs(direction[0]) * junc.thickness / 2
     point = junc.point
     inside = (
-        wedge.notch_margin <= point[0] - half_x
-        and point[0] + half_x <= wedge_length() - wedge.notch_margin
-        and abs(point[1]) + half_y <= wedge.width / 2 - wedge.notch_margin
+        point[0] - half_x >= NOTCH_MARGIN
+        and point[0] + half_x <= wedge_length() - NOTCH_MARGIN
+        and abs(point[1]) + half_y <= wedge.width / 2 - NOTCH_MARGIN
     )
     if junc.reach <= 0 or not inside:
         message = (
@@ -293,10 +295,10 @@ def window_limit() -> float:
     """
     Retourne la distance du rivet que le haut de la fenêtre du pied ne doit pas dépasser.
 
-    Elle est à `foot.edge_margin` avant le bord du carton, sinon il resterait trop peu de
+    Elle est à `EDGE_MARGIN` avant le bord du carton, sinon il resterait trop peu de
     matière, et au plus au bord des cadrans, sinon le trou se verrait depuis la face avant.
     """
-    return min(u.dial_radius, top_arc_radius() - c.merit_profile.foot.edge_margin)
+    return min(u.dial_radius, top_arc_radius() - EDGE_MARGIN)
 
 
 def check_window() -> None:

@@ -8,10 +8,12 @@ import pytest
 from build123d import *
 
 from kijuma import config as c
+from kijuma import foot as foot_module
 from kijuma import utils as u
 from kijuma.base import base
 from kijuma.dial import tab_start
 from kijuma.foot import (
+    EDGE_MARGIN,
     foot_axes,
     foot_length,
     foot_plane,
@@ -1066,7 +1068,7 @@ def test_foot_window_stays_within_the_dials() -> None:
     foot, radius = c.merit_profile.foot, c.construction.fillet.large
     x, y = foot_position()
     assert window_reach() <= u.dial_radius
-    assert window_reach() <= top_arc_radius() - foot.edge_margin
+    assert window_reach() <= top_arc_radius() - EDGE_MARGIN
     assert window_reach() <= window_limit()
 
     # Le point le plus loin du rivet, cherché sur les arcs des 2 coins du haut de la fenêtre
@@ -1109,7 +1111,7 @@ def test_foot_window_too_close_to_the_card_edge_is_refused(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Un arc de carton trop mince au-dessus de la fenêtre du pied est refusé."""
-    monkeypatch.setattr(c.merit_profile.foot, "edge_margin", 20)
+    monkeypatch.setattr(foot_module, "EDGE_MARGIN", 20)
     with pytest.raises(ValueError, match="bord"):
         base()
 

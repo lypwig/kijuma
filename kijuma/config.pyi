@@ -76,7 +76,6 @@ class _MeritProfileWedge:
     inset: int
     angle: int
     notch_position: int
-    notch_margin: int
 
 class _MeritProfileFoot:
     width: int
@@ -84,7 +83,6 @@ class _MeritProfileFoot:
     tab_depth: int
     x: int
     y: int
-    edge_margin: int
 
 class _MeritProfileBackText:
     size: int
