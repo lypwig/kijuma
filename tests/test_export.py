@@ -55,6 +55,7 @@ from kijuma.wrap import back_strokes
 
 EYES_AND_MOUTH = 3
 TOLERANCE = 1e-3  # mm
+ARC_TOLERANCE = 0.4  # mm, écart toléré entre l'arc gravé et le rayon de la base
 ROTATION_STEP = 90  # pas grossier, pour que le test reste rapide
 SHEET = (1000, 700)  # feuille assez grande pour tout ranger, quelle que soit la config
 # Les patrons des cadrans, puis du fond, sont les premiers du papier
@@ -690,9 +691,7 @@ def test_dial_pattern_has_its_engraving(rank: int) -> None:
         assert base < min(radii)
         assert max(radii) < u.dial_radius
     mean = sum(arc) / len(arc)
-    assert (
-        pytest.approx(base, abs=c.assembly.engraving.thickness) == mean
-    )  # l'arc est à sa base
+    assert pytest.approx(base, abs=ARC_TOLERANCE) == mean  # l'arc est à sa base
     # L'arc est une ligne seule, et non le contour d'un trait épais
     assert max(arc) - min(arc) < TOLERANCE
     assert sum(1 for e in piece.engravings[-1].edges()) == 1

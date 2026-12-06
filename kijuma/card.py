@@ -204,10 +204,10 @@ def long_tick_ends(angle: float) -> list[tuple[tuple[float, float], ...]]:
     # On retire de [inner, outer] chaque intervalle occupé par un chiffre, en descendant
     pieces, top = [], outer
     for low, high in sorted(spans, key=lambda s: -s[1]):
-        if high < top and top - max(high, inner) > c.assembly.engraving.thickness:
+        if high < top and top - max(high, inner) > 0:
             pieces.append((max(high, inner), top))
         top = min(top, low)
-    if top - inner > c.assembly.engraving.thickness:
+    if top - inner > 0:
         pieces.append((inner, top))
     return [tuple(u.polar_point(r, angle) for r in piece) for piece in pieces]
 

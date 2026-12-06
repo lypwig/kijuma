@@ -283,7 +283,7 @@ def test_one_digit_in_two_when_participants_are_many(
     assert len(groups) == shown
     # Les traits de deux chiffres voisins ne se touchent pas, même avec 40 participants
     for a, b in pairwise(groups):
-        assert Compound(a).distance_to(Compound(b)) > c.assembly.engraving.thickness
+        assert Compound(a).distance_to(Compound(b)) > 0
 
 
 @pytest.mark.parametrize("participants", range(3, 41))

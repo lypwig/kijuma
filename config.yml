@@ -43,7 +43,6 @@ assembly:
   engraving:
     label: "Gravure"
     color: "555"
-    thickness: 0.4
 
 # =================
 # === Matériaux ===

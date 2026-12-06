@@ -31,6 +31,7 @@ from kijuma.booklet import (
 )
 
 TOLERANCE = 0.01  # mm
+EYE_MIN_HEIGHT = 0.4  # mm, hauteur minimale de l'œil d'un smiley
 PAGE_FACES = ("avant", "arrière")  # un feuillet a deux faces, et un arc par face
 FLAT = 0.99  # composante minimale de la normale d'une face parallèle au plan XZ
 VOLUME_TOLERANCE = 0.05  # mm³, bruit de calcul d'un cylindre confondu avec son trou
@@ -617,7 +618,7 @@ def test_smiley_eyes_are_vertical_lines_and_symmetric(engraving: Shape) -> None:
         for eye in eyes:
             box = eye.bounding_box()
             assert pytest.approx(0, abs=TOLERANCE) == box.size.X
-            assert c.assembly.engraving.thickness < box.size.Z
+            assert EYE_MIN_HEIGHT < box.size.Z
         middle = (left.center().X + right.center().X) / 2
         assert middle == pytest.approx(Compound(wires).bounding_box().center().X, abs=0.01)
 

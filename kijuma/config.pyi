@@ -23,7 +23,6 @@ class _AssemblyCut:
 class _AssemblyEngraving:
     label: str
     color: str
-    thickness: float
 
 class _MaterialsCardboard:
     thickness: int
