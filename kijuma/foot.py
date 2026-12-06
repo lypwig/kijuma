@@ -1,6 +1,6 @@
 """Le pied du présentoir : un rabat du panneau arrière, qui entre dans le cale-pied."""
 
-from math import atan2, cos, degrees, hypot, radians, sin
+from math import atan2, cos, degrees, hypot, radians, sin, sqrt
 from typing import NamedTuple, cast
 
 from build123d import *
@@ -17,6 +17,7 @@ NEWTON_STEPS = 50
 NEWTON_TOLERANCE = 1e-7  # mm, sur la position du tenon
 DELTA = 1e-4  # pas des différences finies, en mm et en °
 MAX_STEP = 10.0  # plus grand pas de la recherche, en mm et en °
+NOTCH_ROUND = 0.45  # part de la largeur de l'encoche que peut prendre le rayon de ses coins
 
 
 class Junction(NamedTuple):
@@ -38,6 +39,7 @@ class Junction(NamedTuple):
     point: tuple[float, float]  # centre de l'encoche, dans le plan du cale-pied
     angle: float  # direction de la droite dans le plan du cale-pied, en °
     thickness: float  # largeur de l'encoche, perpendiculairement à la droite
+    length: float  # longueur de l'encoche, le long de la droite
 
 
 def foot_angle() -> float:
@@ -100,13 +102,14 @@ def junction_at(pose: Pose) -> Junction:
     if line.dot(foot.y_dir) < 0:
         line = -line
     thickness = c.materials.cardboard.thickness * (1 + cosine) / sine
-    thickness += 2 * c.merit_profile.wedge.notch_play
+    play = notch_play(thickness)
     return Junction(
         reach,
         (line.dot(foot.x_dir), line.dot(foot.y_dir)),
         (center.X, center.Y),
         degrees(atan2(line.dot(wedge.y_dir), line.dot(wedge.x_dir))),
-        thickness,
+        thickness + 2 * play,
+        c.merit_profile.foot.tab_width + 2 * play,
     )
 
 
@@ -158,8 +161,8 @@ def check_junction(junc: Junction) -> None:
     """Vérifie que l'encoche est à `wedge.notch_margin` des bords du cale-pied."""
     wedge = c.merit_profile.wedge
     direction = cos(radians(junc.angle)), sin(radians(junc.angle))
-    half_x = abs(direction[0]) * notch_length() / 2 + abs(direction[1]) * junc.thickness / 2
-    half_y = abs(direction[1]) * notch_length() / 2 + abs(direction[0]) * junc.thickness / 2
+    half_x = abs(direction[0]) * junc.length / 2 + abs(direction[1]) * junc.thickness / 2
+    half_y = abs(direction[1]) * junc.length / 2 + abs(direction[0]) * junc.thickness / 2
     point = junc.point
     inside = (
         wedge.notch_margin <= point[0] - half_x
@@ -177,7 +180,29 @@ def check_junction(junc: Junction) -> None:
 
 def notch_length() -> float:
     """Retourne la longueur de l'encoche : celle du tenon, avec le jeu de chaque côté."""
-    return c.merit_profile.foot.tab_width + 2 * c.merit_profile.wedge.notch_play
+    return junction().length
+
+
+def notch_round(thickness: float) -> float:
+    """Retourne le rayon des coins de l'encoche : les arrondis tiennent dans sa largeur."""
+    return min(c.construction.fillet.light, NOTCH_ROUND * thickness)
+
+
+def notch_play(base: float) -> float:
+    """
+    Retourne le jeu de chaque côté de l'encoche, entre elle et le tenon du pied.
+
+    `base` est la largeur de l'encoche sans jeu : celle du tenon traversant le cale-pied de
+    biais. Les coins du tenon sont vifs, ceux de l'encoche arrondis du rayon `r`, et le jeu
+    est le même sur la longueur et sur la largeur : le coin du tenon est dans l'arrondi dès
+    que `jeu >= r * (1 - 1/√2)`. `r` dépend de la largeur, donc du jeu : on prend le plus
+    petit des 2 cas, où `r` est `fillet.light` ou `NOTCH_ROUND` fois la largeur. On y ajoute
+    `strip.notch_size`.
+    """
+    corner = 1 - 1 / sqrt(2)
+    wide = corner * c.construction.fillet.light
+    narrow = NOTCH_ROUND * corner / (1 - 2 * NOTCH_ROUND * corner) * base
+    return min(wide, narrow) + c.merit_profile.strip.notch_size
 
 
 def foot_points() -> tuple[list[tuple[float, float]], list[tuple[float, float]]]:
@@ -336,7 +361,7 @@ def cut_notch(sheet: BuildSheet) -> None:
         with Locations(junc.point):
             Rectangle(notch_length(), junc.thickness, rotation=junc.angle)
         # L'encoche est étroite : les arrondis de ses petits côtés tiennent dans sa largeur
-        fillet(notch.vertices(), min(c.construction.fillet.light, 0.45 * junc.thickness))
+        fillet(notch.vertices(), notch_round(junc.thickness))
     u.sketch_on(sheet, u.to_sheet(wedge_plane()), notch.sketch, Mode.SUBTRACT)
 
 

@@ -19,6 +19,7 @@ from kijuma.foot import (
     foot_pose,
     junction,
     notch_length,
+    notch_round,
     window_height,
     window_limit,
     window_reach,
@@ -843,7 +844,7 @@ def test_top_follows_a_single_arc_around_the_rivet(body: Solid) -> None:
 def notch_area() -> float:
     """Retourne l'aire attendue de l'encoche du cale-pied : un rectangle arrondi."""
     thickness = junction().thickness
-    radius = min(c.construction.fillet.light, 0.45 * thickness)
+    radius = notch_round(thickness)
     return notch_length() * thickness - 4 * corner_loss(radius)
 
 
@@ -1244,3 +1245,21 @@ def test_corner_strip_hole_holds_the_flat_tab() -> None:
     radius = c.construction.bend.radius
     flat = strip_length() + pi / 2 * (radius + c.materials.cardboard.thickness / 2)
     assert corner_strip().depth > flat
+
+
+def test_notch_play_clears_the_square_corners_of_the_tab(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Le jeu de l'encoche laisse passer les coins vifs du tenon dans ses coins arrondis."""
+    corner = 1 - 1 / sqrt(2)
+    monkeypatch.setattr(c.merit_profile.strip, "notch_size", 0)
+    junc = junction()
+    play = (junc.length - c.merit_profile.foot.tab_width) / 2
+    # Le même jeu sur la longueur et sur la largeur, juste assez pour ne pas toucher
+    assert play == pytest.approx(corner * notch_round(junc.thickness))
+
+    # `strip.notch_size` s'y ajoute, des deux côtés
+    monkeypatch.setattr(c.merit_profile.strip, "notch_size", 0.3)
+    wider = junction()
+    assert (wider.length - junc.length) / 2 == pytest.approx(0.3)
+    assert (wider.thickness - junc.thickness) / 2 == pytest.approx(0.3)

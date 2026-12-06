@@ -76,7 +76,6 @@ class _MeritProfileWedge:
     height: int
     inset: int
     angle: int
-    notch_play: float
     notch_position: int
     notch_margin: int
 

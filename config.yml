@@ -109,7 +109,7 @@ merit_profile:
     stop: 2.5 # largeur des butées des tenons, de part et d'autre du bec
     barb: 1 # élargissement du bec dans la fenêtre, puis rétrécissement derrière
     overhang: 1 # dépassement du bec derrière le panneau arrière
-    notch_size: 0 # jeu horizontal entre le tenon et le fenêtre
+    notch_size: 0 # jeu horizontal entre les tenons et leur fenêtre
     corner_window: 15 # largeur de la fenêtre du tenon arrière de droite
     corner_play: 1 # jeu entre cette fenêtre et le diamètre extérieur des cadrans
     corner_gap: 15 # écart de cette fenêtre au coin entre l'arc et la découpe oblique
@@ -120,7 +120,6 @@ merit_profile:
     height: 50
     inset: 15 # position à partir du bas
     angle: 100 # angle du pli
-    notch_play: 0.2 # jeu entre le tenon du pied et l'encoche
     notch_position: 40 # distance du centre de l'encoche au pli du cale-pied, sur son axe
     notch_margin: 3 # matière minimale entre l'encoche et le bord du cale-pied
 
