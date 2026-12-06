@@ -5,10 +5,7 @@ description = "Kit de jugement majoritaire"
 readme = "README.md"
 requires-python = ">=3.12"
 
-dependencies = [
-    "build123d",
-    "pyyaml",
-]
+dependencies = ["build123d", "pyyaml"]
 
 [project.scripts]
 kijuma = "kijuma.cli:main"
@@ -26,6 +23,7 @@ dev = [
     "cadquery-ocp",
     "ocp-viewer",
     "poethepoet",
+    "prettier",
     "pytest",
     "pytest-xdist",
     "ruff",
@@ -46,8 +44,8 @@ select = ["ALL"]
 ignore = ["CPY001", "D203", "D212", "F403", "F405", "S101", "T201"]
 
 [tool.pytest.ini_options]
-# Un processus par cœur, avec tous les tests d'un fichier dans le même : les fixtures
-# coûteuses (assemblage, dépliage) ne sont construites qu'une fois par fichier
+# Un processus par coeur, avec tous les tests d'un fichier dans le même
+# les fixtures coûteuses (assemblage, dépliage) ne sont construites qu'une fois par fichier
 addopts = "-n auto --dist loadfile"
 
 [tool.basedpyright]
@@ -68,5 +66,6 @@ sequence = [
     { cmd = "basedpyright" },
 ]
 
-[tool.poe.tasks]
-stub = { cmd = "python -m kijuma.options", help = "régénère kijuma/config.pyi d'après config.yml" }
+[tool.poe.tasks.stub]
+cmd = "python -m kijuma.options"
+help = "régénère kijuma/config.pyi d'après config.yml"

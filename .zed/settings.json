@@ -6,16 +6,28 @@
       "remove_trailing_whitespace_on_save": false
     },
     "Python": {
+      "format_on_save": "on",
       "language_servers": [
         "ruff",
         "basedpyright",
         "ty",
       ],
-      "format_on_save": "on",
       "formatter": {
         "language_server": {
           "name": "ruff"
         }
+      }
+    },
+    "TOML": {
+      "format_on_save": "on",
+    },
+    "YAML": {
+      "format_on_save": "on",
+      "indent_guides": {
+        "enabled": true,
+        "active_line_width": 5,
+        "coloring": "indent_aware",
+        "background_coloring": "indent_aware"
       }
     }
   }
