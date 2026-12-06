@@ -1,4 +1,4 @@
-"""Crée l'assemblage : le profil de mérite (présentoir, cadrans) et le livret."""
+"""Crée l'assemblage : le profil de mérite, le livret et les accessoires."""
 
 from build123d import *
 from build123d.topology import Shape
@@ -165,14 +165,47 @@ def merit_profile() -> Compound:
             dials_group,
             card(first_count),
             proposal(first),
-            *floor,
         ],
     )
 
 
+def accessories() -> Compound:
+    """
+    Construit les accessoires posés à plat au sol, à gauche du présentoir.
+
+    La 1ère jauge et la 1ère proposition sont sur le rabat, avec le profil de mérite : les
+    autres sont ici, d'abord les jauges, puis les propositions, plus loin, puis la platine
+    de test. Chaque famille est un groupe, la platine en est un à elle seule.
+    """
+    _, *other_counts = card_counts()
+    _, *others = proposal_texts()
+    right = -u.base_right
+    groups = []
+    if other_counts:
+        right -= c.viewer.positions.x_gap
+        cards = [floor_card(count, rank, right) for rank, count in enumerate(other_counts)]
+        groups.append(
+            Compound(label=c.accessories.dipsticks.floor_group_label, children=cards),
+        )
+        right -= card_width()
+    right -= c.viewer.positions.x_gap
+    if others:
+        sheets = [floor_proposal(text, rank, right) for rank, text in enumerate(others)]
+        groups.append(
+            Compound(
+                label=c.accessories.proposal_sheets.floor_group_label,
+                children=sheets,
+            ),
+        )
+        # La platine de test est à gauche des libellés
+        right -= c.accessories.proposal_sheets.width + c.viewer.positions.x_gap
+    groups.append(floor_test_board(right))
+    return Compound(label=c.accessories.general.group_label, children=groups)
+
+
 def assembly() -> Compound:
-    """Construit l'assemblage, qui contient le profil de mérite et le livret."""
+    """Construit l'assemblage : le profil de mérite, le livret et les accessoires."""
     return Compound(
         label=c.assembly.general.group_label,
-        children=[merit_profile(), booklet()],
+        children=[merit_profile(), booklet(), accessories()],
     )

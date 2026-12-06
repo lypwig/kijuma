@@ -204,9 +204,14 @@ booklet:
 # ===================
 
 accessories:
+  # Paramètres globaux
+  general:
+    group_label: "Accessoires" # groupe des accessoires posés au sol
+
   # Jauges
   dipsticks:
     group_label: "Jauge"
+    floor_group_label: "Jauges" # groupe des jauges au sol
     tick_length: 1.5 # longueur des petits traits
     digit_size: 3.5 # hauteur des chiffres
     digit_gap: 1.5 # distance entre le bout intérieur des traits et les chiffres
@@ -218,6 +223,7 @@ accessories:
   # Feuilles de proposition
   proposal_sheets:
     group_label: "Proposition"
+    floor_group_label: "Propositions" # groupe des propositions au sol
     width: 150
     height: 52.5
     text_size: 12

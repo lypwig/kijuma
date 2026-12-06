@@ -443,13 +443,14 @@ def test_base_edges_match_the_derived_values() -> None:
     assert max(f.center().Y for f in panel) == pytest.approx(u.base_back, abs=TOLERANCE)
 
 
-def test_assembly_groups_the_merit_profile_and_the_booklet_side_by_side() -> None:
-    """Le profil de mérite et le livret sont deux groupes au même niveau."""
+def test_assembly_groups_the_merit_profile_the_booklet_and_the_accessories() -> None:
+    """Le profil de mérite, le livret et les accessoires sont des groupes de même niveau."""
     root = assembly()
     assert root.label == c.assembly.general.group_label
     assert [p.label for p in root.children] == [
         c.merit_profile.general.group_label,
         c.booklet.general.group_label,
+        c.accessories.general.group_label,
     ]
     profile = next(
         p for p in root.children if p.label == c.merit_profile.general.group_label

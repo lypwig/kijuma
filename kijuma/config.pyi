@@ -140,8 +140,12 @@ class _BookletTabs:
     height: float
     position: float
 
+class _AccessoriesGeneral:
+    group_label: str
+
 class _AccessoriesDipsticks:
     group_label: str
+    floor_group_label: str
     tick_length: float
     digit_size: float
     digit_gap: float
@@ -152,6 +156,7 @@ class _AccessoriesDipsticks:
 
 class _AccessoriesProposalSheets:
     group_label: str
+    floor_group_label: str
     width: int
     height: float
     text_size: int
@@ -262,6 +267,7 @@ class _Booklet:
     tabs: _BookletTabs
 
 class _Accessories:
+    general: _AccessoriesGeneral
     dipsticks: _AccessoriesDipsticks
     proposal_sheets: _AccessoriesProposalSheets
     test_board: _AccessoriesTestBoard

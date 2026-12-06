@@ -10,7 +10,7 @@ from build123d.topology import Shape
 from kijuma import config as c
 from kijuma import utils as u
 from kijuma.animation import dial_angles
-from kijuma.assembly import merit_profile
+from kijuma.assembly import accessories, merit_profile
 from kijuma.base import base
 from kijuma.booklet import booklet
 from kijuma.rivet import rivet
@@ -148,7 +148,11 @@ def leaf_labels(shape: Shape) -> list[str]:
 
 def test_every_engraving_is_labelled_the_same() -> None:
     """Toutes les gravures, du dos au livret, portent le même nom."""
-    labels = [*leaf_labels(merit_profile()), *leaf_labels(booklet())]
+    labels = [
+        *leaf_labels(merit_profile()),
+        *leaf_labels(accessories()),
+        *leaf_labels(booklet()),
+    ]
     # Les cadrans et les pages du livret, le dos (texte du pied et arc), la jauge, le
     # libellé et la platine
     assert (
@@ -158,18 +162,48 @@ def test_every_engraving_is_labelled_the_same() -> None:
     assert not {"Graduations", "Smileys", "Texte"} & set(labels)
 
 
+def floor_groups() -> dict[str, Shape]:
+    """Retourne les groupes du sol, par nom : jauges, propositions et platine."""
+    return {p.label: p for p in accessories().children}
+
+
+def test_floor_accessories_are_grouped_by_kind(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Les accessoires du sol forment un groupe : jauges, propositions et platine."""
+    monkeypatch.setattr(c.viewer.ballot, "participants", (5, 8, 9))
+    monkeypatch.setattr(c.viewer.ballot, "propositions", ("A", "B"))
+    assert accessories().label == c.accessories.general.group_label
+    assert list(floor_groups()) == [
+        c.accessories.dipsticks.floor_group_label,
+        c.accessories.proposal_sheets.floor_group_label,
+        c.accessories.test_board.group_label,
+    ]
+    # Seules la jauge et la proposition du rabat restent avec le profil de mérite
+    labels = [p.label for p in merit_profile().children]
+    assert c.accessories.dipsticks.group_label in labels
+    assert c.accessories.proposal_sheets.group_label in labels
+    assert c.accessories.test_board.group_label not in labels
+    assert len(labels) == len({*labels})
+    assert not {p.label for p in accessories().children} & set(labels)
+
+
+def test_empty_floor_groups_are_left_out(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Sans autre jauge ni proposition, seule la platine reste au sol."""
+    monkeypatch.setattr(c.viewer.ballot, "participants", (5,))
+    monkeypatch.setattr(c.viewer.ballot, "propositions", ("A",))
+    assert list(floor_groups()) == [c.accessories.test_board.group_label]
+
+
 def test_other_proposals_are_on_the_floor_left_of_the_display(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """La 1ère proposition est sur le rabat, les autres sont posées au sol, une chacune."""
     monkeypatch.setattr(c.viewer.ballot, "propositions", ("A", "B", "C"))
-    labels = [p.label for p in merit_profile().children]
     prefix = c.accessories.proposal_sheets.group_label
-    assert labels.count(prefix) == 1  # celui du rabat
-    assert [lbl for lbl in labels if lbl.startswith(f"{prefix} ")] == [
-        f"{prefix} B",
-        f"{prefix} C",
-    ]
+    assert [p.label for p in merit_profile().children].count(prefix) == 1  # celui du rabat
+    sheets = floor_groups()[c.accessories.proposal_sheets.floor_group_label]
+    assert [p.label for p in sheets.children] == [f"{prefix} B", f"{prefix} C"]
 
 
 def test_other_cards_are_between_the_display_and_the_proposals(
@@ -178,19 +212,21 @@ def test_other_cards_are_between_the_display_and_the_proposals(
     """La 1ère jauge est sur le rabat, les autres au sol, avant les libellés."""
     monkeypatch.setattr(c.viewer.ballot, "participants", (5, 8, 9))
     monkeypatch.setattr(c.viewer.ballot, "propositions", ("A", "B"))
-    children = {p.label: p for p in merit_profile().children}
-    assert c.accessories.dipsticks.group_label in children  # celle du rabat
-    cards = [children[f"{c.accessories.dipsticks.group_label} {count}"] for count in (8, 9)]
-    proposal = children[f"{c.accessories.proposal_sheets.group_label} B"]
+    groups = floor_groups()
+    cards = {p.label: p for p in groups[c.accessories.dipsticks.floor_group_label].children}
+    assert list(cards) == [f"{c.accessories.dipsticks.group_label} {n}" for n in (8, 9)]
+    sheets = groups[c.accessories.proposal_sheets.floor_group_label]
+    proposal = sheets.children[0]
     display = base().bounding_box()
-    for floor_card in cards:
+    for floor_card in cards.values():
         box = floor_card.bounding_box()
         assert display.min.X - c.viewer.positions.x_gap == pytest.approx(
             box.max.X,
             abs=1,
         )
         assert box.min.X > proposal.bounding_box().max.X
-    gap = cards[0].bounding_box().min.X - proposal.bounding_box().max.X
+    first = next(iter(cards.values()))
+    gap = first.bounding_box().min.X - proposal.bounding_box().max.X
     assert gap == pytest.approx(c.viewer.positions.x_gap)
 
 
@@ -199,9 +235,9 @@ def test_test_board_is_folded_on_the_floor_left_of_the_proposals(
 ) -> None:
     """La platine de test est au sol, pliée à chaque pli, à `x_gap` des libellés."""
     monkeypatch.setattr(c.viewer.ballot, "propositions", ("A", "B"))
-    children = {p.label: p for p in merit_profile().children}
-    board = children[c.accessories.test_board.group_label]
-    proposal = children[f"{c.accessories.proposal_sheets.group_label} B"]
+    groups = floor_groups()
+    board = groups[c.accessories.test_board.group_label]
+    proposal = groups[c.accessories.proposal_sheets.floor_group_label].children[0]
     box = board.bounding_box()
     # Elle repose sur le sol, comme les libellés, le long du plan avant
     assert pytest.approx(-u.base_half_width) == box.min.Z
@@ -240,8 +276,8 @@ def test_test_board_follows_the_cards_when_there_are_no_other_proposals(
     """Sans libellé au sol, la platine est à `x_gap` de la dernière jauge au sol."""
     monkeypatch.setattr(c.viewer.ballot, "participants", (5, 8))
     monkeypatch.setattr(c.viewer.ballot, "propositions", ("A",))
-    children = {p.label: p for p in merit_profile().children}
-    card = children[f"{c.accessories.dipsticks.group_label} 8"]
-    board = children[c.accessories.test_board.group_label]
+    groups = floor_groups()
+    card = groups[c.accessories.dipsticks.floor_group_label].children[0]
+    board = groups[c.accessories.test_board.group_label]
     gap = card.bounding_box().min.X - board.bounding_box().max.X
     assert gap == pytest.approx(c.viewer.positions.x_gap)
