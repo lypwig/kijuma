@@ -18,8 +18,8 @@ def default_contents() -> Generator[None]:
         patch.setattr(c.accessories.dipsticks, "participants", ())
         patch.setattr(c.export.paper_sheet, "by_color", False)
         patch.setattr(c.export.paper_sheet, "double_sided", False)
-        for name in ("merit_profiles", "booklets", "test_boards"):
-            patch.setattr(c.export.pieces_amount, name, 1)
+        for group in (c.merit_profile.general, c.booklet.general, c.accessories.test_board):
+            patch.setattr(group, "amount", 1)
         yield
 
 

@@ -144,13 +144,13 @@ def repeated(piece: Piece, amount: int) -> list[Piece]:
 
 
 def merit_profiles_amount(amount: int | None) -> int:
-    """Retourne `amount` profils de mérite, sinon `export.pieces_amount.merit_profiles`."""
-    return c.export.pieces_amount.merit_profiles if amount is None else amount
+    """Retourne `amount` profils de mérite, sinon `merit_profile.general.amount`."""
+    return c.merit_profile.general.amount if amount is None else amount
 
 
 def calibration_pieces(amount: int | None = None) -> list[Piece]:
-    """Retourne `amount` platines de test, sinon `export.pieces_amount.test_boards`."""
-    amount = c.export.pieces_amount.test_boards if amount is None else amount
+    """Retourne `amount` platines de test, sinon `accessories.test_board.amount`."""
+    amount = c.accessories.test_board.amount if amount is None else amount
     return copies(calibration_piece(), amount) if amount else []
 
 
@@ -159,10 +159,10 @@ def flat_pieces(booklets: int | None = None, profiles: int | None = None) -> lis
     Retourne les patrons du présentoir et des couvertures du livret, en carton.
 
     Il y a une couverture par exemplaire du livret : `booklets`, sinon
-    `export.pieces_amount.booklets`. Il y a un présentoir par profil de mérite : `profiles`,
-    sinon `export.pieces_amount.merit_profiles`.
+    `booklet.general.amount`. Il y a un présentoir par profil de mérite : `profiles`,
+    sinon `merit_profile.general.amount`.
     """
-    amount = c.export.pieces_amount.booklets if booklets is None else booklets
+    amount = c.booklet.general.amount if booklets is None else booklets
     logger.info("Construction de %s", c.merit_profile.display_stand.group_label)
     _, sheet = base_sheet()
     back_z = back_panel_z(sheet)
@@ -262,14 +262,14 @@ def paper_pieces(
     Retourne les patrons des cadrans, cadrans de fond, libellés, jauges et pages du livret.
 
     Il y a les cadrans et le cadran de fond de `profiles` profils de mérite, ou de
-    `export.pieces_amount.merit_profiles`.
+    `merit_profile.general.amount`.
 
     Il y a un libellé par proposition : sans `proposals`, ceux de
     `accessories.proposal_sheets.propositions`. Sans `cards`, il n'y a qu'une jauge, avec
     `PARTICIPANTS_AMOUNT` participants. Il y a les pages de `booklets` exemplaires du
-    livret, ou de `export.pieces_amount.booklets`.
+    livret, ou de `booklet.general.amount`.
     """
-    amount = c.export.pieces_amount.booklets if booklets is None else booklets
+    amount = c.booklet.general.amount if booklets is None else booklets
     texts = proposals or proposal_texts()
     pieces = dial_pieces(profiles)
     pieces += backdrop_pieces(profiles)

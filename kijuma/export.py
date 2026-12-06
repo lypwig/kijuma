@@ -231,9 +231,14 @@ def check_config() -> set[str]:
             "(merit_profile.dials.labels)"
         )
         raise ValueError(msg)
-    for name, amount in vars(c.export.pieces_amount).items():
+    amounts = {
+        "merit_profile.general.amount": c.merit_profile.general.amount,
+        "booklet.general.amount": c.booklet.general.amount,
+        "accessories.test_board.amount": c.accessories.test_board.amount,
+    }
+    for name, amount in amounts.items():
         if amount < 0:
-            msg = f"export.pieces_amount.{name} ne peut pas être négatif"
+            msg = f"{name} ne peut pas être négatif"
             raise ValueError(msg)
     return exported
 

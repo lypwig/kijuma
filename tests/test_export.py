@@ -736,8 +736,8 @@ def test_booklets_amount_gives_one_cover_and_one_set_of_pages_per_copy() -> None
 
 
 def test_booklets_amount_defaults_to_the_config() -> None:
-    """Sans nombre donné, le livret est exporté `export.pieces_amount.booklets` fois."""
-    with patch.object(c.export.pieces_amount, "booklets", 2):
+    """Sans nombre donné, le livret est exporté `booklet.general.amount` fois."""
+    with patch.object(c.booklet.general, "amount", 2):
         covers = labelled(flat_pieces(), c.booklet.cover.group_label)
     assert len(covers) == 2  # noqa: PLR2004
 
@@ -760,7 +760,7 @@ def test_export_booklets_set_the_number_of_copies(
         tmp_path,
         export_cardboard_sheet_enable=False,
         export_pdf_enable=False,
-        export_pieces_amount_booklets=2,
+        booklet_general_amount=2,
     )
     root = ET.parse(tmp_path / PAPER_FILE).getroot()  # noqa: S314
     layers = svg_layers(root)
@@ -770,15 +770,18 @@ def test_export_booklets_set_the_number_of_copies(
 
 
 @pytest.mark.parametrize(
-    "name",
-    ["merit_profiles", "booklets", "test_boards"],
+    "path",
+    ["merit_profile.general", "booklet.general", "accessories.test_board"],
 )
 def test_check_config_rejects_a_negative_number_of_copies(
     monkeypatch: pytest.MonkeyPatch,
-    name: str,
+    path: str,
 ) -> None:
     """Un nombre d'exemplaires négatif est refusé."""
-    monkeypatch.setattr(c.export.pieces_amount, name, -1)
+    group = c
+    for name in path.split("."):
+        group = getattr(group, name)
+    monkeypatch.setattr(group, "amount", -1)
     with pytest.raises(ValueError, match="négatif"):
         check_config()
 
@@ -907,7 +910,7 @@ def test_calibration_smileys_are_all_the_moods_between_the_folds() -> None:
 
 def test_calibration_pieces_follow_their_amount() -> None:
     """Il y a `test_pieces` platines, ou le nombre demandé, numérotées."""
-    assert len(calibration_pieces()) == c.export.pieces_amount.test_boards
+    assert len(calibration_pieces()) == c.accessories.test_board.amount
     labels = [p.label for p in calibration_pieces(3)]
     assert len(set(labels)) == 3  # noqa: PLR2004
     assert not calibration_pieces(0)
@@ -934,11 +937,11 @@ def test_export_test_pieces_set_the_number_of_copies(
     tmp_path: Path,
     export_to: Callable[..., None],
 ) -> None:
-    """Avec `export.pieces_amount.test_boards`, chaque SVG a autant de platines de test."""
+    """Avec `accessories.test_board.amount`, chaque SVG a autant de platines de test."""
     export_to(
         tmp_path,
-        export_pieces_amount_test_boards=2,
-        export_pieces_amount_booklets=0,
+        accessories_test_board_amount=2,
+        booklet_general_amount=0,
         export_cardboard_sheet_width=1000,
         export_cardboard_sheet_height=700,
     )
@@ -1083,8 +1086,8 @@ def test_merit_profiles_amount_repeats_the_stand_and_the_dials() -> None:
 
 
 def test_merit_profiles_amount_defaults_to_the_config() -> None:
-    """Sans nombre donné, il y a `export.pieces_amount.merit_profiles` profils de mérite."""
-    with patch.object(c.export.pieces_amount, "merit_profiles", 2):
+    """Sans nombre donné, il y a `merit_profile.general.amount` profils de mérite."""
+    with patch.object(c.merit_profile.general, "amount", 2):
         stands = [
             p
             for p in flat_pieces(0)

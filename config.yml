@@ -92,6 +92,7 @@ merit_profile:
   # Paramètres globaux
   general:
     group_label: "Profil de mérite"
+    amount: 2 # nombre de profils de mérite exportés (présentoir et cadrans)
     rivet_length: 5 # espace entre les 2 têtes du rivet
 
   # Présentoir (pièce principale du profil de mérite)
@@ -186,6 +187,7 @@ booklet:
   # Paramètres globaux
   general:
     group_label: "Livret"
+    amount: 2 # nombre de livrets exportés
     width: 90
     height: 75
     rivet_inset: 7.5 # distance du rivet au coin haut gauche
@@ -242,6 +244,7 @@ accessories:
   # Platines de test
   test_board:
     group_label: "Platine de test"
+    amount: 3 # nombre de platines de test (toujours exportées sur la 1ère feuille)
     width: 50
     height: 30
     margin: 2 # marge entre les gravures et le bord
@@ -290,12 +293,6 @@ export:
   nesting:
     margin: 10 # marge entre les pièces et le bord de la feuille
     gap: 4 # écart minimal entre deux pièces
-
-  # Nombre d'exemplaires des pièces
-  pieces_amount:
-    merit_profiles: 2 # profils de mérite (présentoir et cadrans)
-    booklets: 2 # livrets
-    test_boards: 3 # platines de test (toujours exportées sur la 1ère feuille)
 
   # Trait de découpe
   cut_line:

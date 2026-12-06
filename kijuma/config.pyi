@@ -51,6 +51,7 @@ class _ConstructionRivets:
 
 class _MeritProfileGeneral:
     group_label: str
+    amount: int
     rivet_length: int
 
 class _MeritProfileDisplayStand:
@@ -125,6 +126,7 @@ class _MeritProfileBackdrop:
 
 class _BookletGeneral:
     group_label: str
+    amount: int
     width: int
     height: int
     rivet_inset: float
@@ -169,6 +171,7 @@ class _AccessoriesProposalSheets:
 
 class _AccessoriesTestBoard:
     group_label: str
+    amount: int
     width: int
     height: int
     margin: int
@@ -201,11 +204,6 @@ class _ExportPdf:
 class _ExportNesting:
     margin: int
     gap: int
-
-class _ExportPiecesAmount:
-    merit_profiles: int
-    booklets: int
-    test_boards: int
 
 class _ExportCutLine:
     thickness: float
@@ -284,7 +282,6 @@ class _Export:
     color_sheets: _ExportColorSheets
     pdf: _ExportPdf
     nesting: _ExportNesting
-    pieces_amount: _ExportPiecesAmount
     cut_line: _ExportCutLine
     valley_line: _ExportValleyLine
     mountain_line: _ExportMountainLine
