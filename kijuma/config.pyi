@@ -53,7 +53,7 @@ class _ConstructionRivets:
     diam: int
     head_diam: int
     head_thickness: int
-    length: float
+    length: int
 
 class _MeritProfileGeneral:
     group_label: str
@@ -128,7 +128,6 @@ class _BookletGeneral:
 
 class _BookletCover:
     group_label: str
-    clearance: float
     notch_rib: int
 
 class _BookletPages:

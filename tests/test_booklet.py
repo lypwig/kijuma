@@ -12,6 +12,7 @@ from kijuma import utils as u
 from kijuma.assembly import assembly
 from kijuma.base import base
 from kijuma.booklet import (
+    back_gap,
     booklet,
     center_x,
     center_z,
@@ -335,30 +336,37 @@ def test_pages_have_tabs_spread_over_the_left_edge(
             assert not inside(page, x, y, tab_z(rank) + tab_pitch() / 2 + 1)
 
 
-def test_pages_are_stacked_inside_the_cover_with_a_clearance(
+def test_pages_fill_the_cover(
     cover: Shape,
     pages: list[Shape],
 ) -> None:
-    """Les pages se touchent, avec un jeu de chaque côté de la couverture."""
+    """Les pages se touchent et touchent les deux côtés de la couverture, sans jeu."""
     boxes = [p.bounding_box() for p in pages]
     for behind, front in pairwise(boxes):
         assert pytest.approx(behind.min.Y, abs=TOLERANCE) == front.max.Y
     outer = cover.bounding_box()
     assert pytest.approx(u.base_back, abs=TOLERANCE) == outer.max.Y  # dos du présentoir
-    edge = c.materials.cardboard.thickness + c.booklet.cover.clearance
-    assert pytest.approx(outer.max.Y - edge, abs=TOLERANCE) == boxes[0].max.Y
-    assert pytest.approx(outer.min.Y + edge, abs=TOLERANCE) == boxes[-1].min.Y
+    thickness = c.materials.cardboard.thickness
+    assert pytest.approx(outer.max.Y - thickness, abs=TOLERANCE) == boxes[0].max.Y
+    assert pytest.approx(outer.min.Y + thickness, abs=TOLERANCE) == boxes[-1].min.Y
     assert pytest.approx(stack_thickness(), abs=TOLERANCE) == outer.size.Y
 
 
-def test_pages_are_apart_from_the_cover_by_the_clearance(
-    cover: Shape,
-    pages: list[Shape],
-) -> None:
-    """Les pages extrêmes sont à `clearance` de la couverture, sans la toucher."""
-    for page in (pages[0], pages[-1]):
-        gap = cover.distance_to(page)
-        assert gap == pytest.approx(c.booklet.cover.clearance, abs=TOLERANCE)
+def test_rivet_length_leaves_a_gap_behind_the_cover(cover: Shape, pin: Shape) -> None:
+    """La tête arrière du rivet est à `back_gap` du dos de la couverture."""
+    head = c.construction.rivets.head_thickness
+    assert pin.bounding_box().max.Y - head == pytest.approx(
+        cover.bounding_box().max.Y + back_gap(),
+        abs=TOLERANCE,
+    )
+    assert back_gap() == pytest.approx(c.construction.rivets.length - stack_thickness())
+
+
+def test_too_short_rivet_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Un rivet plus court que la couverture et les pages est refusé."""
+    monkeypatch.setattr(c.construction.rivets, "length", 1)
+    with pytest.raises(ValueError, match=r"rivets\.length"):
+        back_gap()
 
 
 def test_booklet_is_beside_the_base_and_aligned_with_it(cover: Shape) -> None:
@@ -387,11 +395,10 @@ def test_rivet_is_in_the_top_left_corner(pin: Shape) -> None:
     assert rivet_position() == pytest.approx((center.X, center.Z), abs=TOLERANCE)
 
 
-def test_rivet_heads_rest_against_the_cover(cover: Shape, pin: Shape) -> None:
-    """Chaque tête du rivet est contre la face extérieure d'un côté de la couverture."""
+def test_rivet_front_head_rests_against_the_cover(cover: Shape, pin: Shape) -> None:
+    """La tête avant du rivet est contre la face extérieure de la couverture avant."""
     head = c.construction.rivets.head_thickness
     box, stack = pin.bounding_box(), cover.bounding_box()
-    assert box.max.Y - head == pytest.approx(stack.max.Y, abs=TOLERANCE)
     assert box.min.Y + head == pytest.approx(stack.min.Y, abs=TOLERANCE)
 
 

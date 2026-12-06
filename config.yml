@@ -89,7 +89,7 @@ construction:
     diam: 5 # diamètre de la tige des rivets, et des trous qui la reçoivent
     head_diam: 8 # diamètre de la tête des rivets
     head_thickness: 1 # épaisseur de la tête des rivets
-    length: 3.7 # espace entre les 2 têtes des rivets
+    length: 4 # espace entre les 2 têtes des rivets
 
 # ========================
 # === Profil de mérite ===
@@ -121,7 +121,7 @@ merit_profile:
   # Pied (rabat servant à maintenir le profile de mérite debout)
   foot:
     width: 50
-    strip: 5 # écart entre les 2 plis
+    strip: 1 # écart entre les 2 plis
     hole_diam: 10 # diamètre du trou pour le rivet
     notch_width: 20 # largeur de l'encoche
     notch_height: 5 # épaisseur de l'encoche
@@ -185,7 +185,6 @@ booklet:
   # Couverture
   cover:
     group_label: "Couverture"
-    clearance: 0.25 # jeu entre la couverture et les feuillets, de chaque côté
     notch_rib: 2 # espace entre deux encoches
 
   # Feuillets

@@ -14,8 +14,8 @@ EPSILON = 1e-3  # mm, pour reconnaître un sommet de l'esquisse
 
 
 def stack_thickness() -> float:
-    """Retourne l'épaisseur du livret fermé : la couverture, les pages et leurs jeux."""
-    return 2 * c.materials.cardboard.thickness + inner_gap()
+    """Retourne l'épaisseur du livret fermé : la couverture et les pages, sans jeu."""
+    return 2 * c.materials.cardboard.thickness + pages_thickness()
 
 
 def center_x() -> float:
@@ -42,8 +42,25 @@ def pages_thickness() -> float:
 
 
 def inner_gap() -> float:
-    """Retourne l'écart entre les deux côtés de la couverture : les pages et leurs jeux."""
-    return pages_thickness() + 2 * c.booklet.cover.clearance
+    """Retourne l'écart entre les deux côtés de la couverture : celui des pages."""
+    return pages_thickness()
+
+
+def back_gap() -> float:
+    """
+    Retourne le jeu entre la tête arrière du rivet et le dos de la couverture.
+
+    C'est ce qui reste de la longueur du rivet une fois la couverture et les pages posées.
+    Lève ValueError si le rivet est trop court pour les contenir.
+    """
+    gap = c.construction.rivets.length - stack_thickness()
+    if gap < 0:
+        msg = (
+            f"construction.rivets.length ({c.construction.rivets.length}) est trop court : "
+            f"la couverture et les pages font {stack_thickness():.3g}"
+        )
+        raise ValueError(msg)
+    return gap
 
 
 def fold_height() -> float:
@@ -376,10 +393,12 @@ def booklet() -> Compound:
     présentoir, et son bord gauche à `viewer.positions.x_gap` du bord droit du
     présentoir. Sa couverture, pliée en bas et dont les deux côtés sont encochés à gauche
     devant chaque onglet, enferme les pages, une par cadran et du même nom. Le rivet est
-    dans le coin haut gauche, tête avant contre la couverture avant.
+    dans le coin haut gauche, tête avant contre la couverture avant. Les pages remplissent
+    la couverture : le jeu que laisse la longueur du rivet est entre sa tête arrière et le
+    dos de la couverture.
     """
     # Le plan XZ a sa normale vers -Y : l'avant est à une profondeur positive
-    depth = -u.base_back + c.materials.cardboard.thickness + c.booklet.cover.clearance
+    depth = -u.base_back + c.materials.cardboard.thickness
     x, z = rivet_position()
 
     # Chaque page est un groupe avec son smiley, gravé sur son onglet. Son origine est sur
@@ -402,10 +421,10 @@ def booklet() -> Compound:
         group.locate(pivot)
         pages.append(group)
         depth += u.PAPER_THICKNESS
-    depth += c.booklet.cover.clearance + c.materials.cardboard.thickness
+    depth += c.materials.cardboard.thickness
 
-    # La tête arrière est derrière la couverture arrière, la tête avant devant l'autre
-    pin = rivet(stack_thickness())
+    # La tête avant est devant la couverture avant, la tête arrière à `back_gap` derrière
+    pin = rivet(c.construction.rivets.length)
     pin.locate(Location((x, -depth, z), (90, 0, 0)))
     pages_group = Compound(label=c.booklet.pages.group_label, children=pages)
     cover_group = Compound(label=c.booklet.cover.group_label, children=[cover()])
