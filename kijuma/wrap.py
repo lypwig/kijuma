@@ -266,68 +266,6 @@ def wrap_arc_start() -> tuple[float, float]:
 
 
 def wrap_tab_direction() -> tuple[float, float]:
-    """Retourne la direction unitaire du trait de gravure du dernier cadran, radial."""
+    """Retourne la direction unitaire du bord oblique : le trait du dernier cadran."""
     x, y = tab_line_start()
     return x / hypot(x, y), y / hypot(x, y)
-
-
-def wrap_tab_out() -> tuple[float, float]:
-    """Retourne la direction unitaire, perpendiculaire à la découpe, vers le vide."""
-    dx, dy = wrap_tab_direction()
-    return dy, -dx
-
-
-def wrap_tab_gap() -> float:
-    """Retourne l'écart de la charnière du tenon gauche à la découpe oblique."""
-    # Le tenon est déplacé parallèlement à la découpe, dans la matière : son bord est à
-    # `left_offset` d'elle, et la charnière, derrière, de l'arrondi du pli et de l'épaisseur
-    return (
-        c.merit_profile.strip.left_offset
-        + c.construction.bend.radius
-        + c.materials.cardboard.thickness
-    )
-
-
-def wrap_hinge_point(along: float) -> tuple[float, float]:
-    """Retourne le point de la droite de la charnière à `along` du pied du rivet."""
-    (dx, dy), (nx, ny), gap = wrap_tab_direction(), wrap_tab_out(), wrap_tab_gap()
-    return along * dx - gap * nx, along * dy - gap * ny
-
-
-def wrap_tab_limits() -> tuple[float, float]:
-    """Retourne où la droite de la charnière sort du cadran, et où elle rejoint le côté."""
-    # Mesurés depuis le pied du rivet sur la droite, qui est à `gap` du rivet
-    (dx, dy), (nx, ny), gap = wrap_tab_direction(), wrap_tab_out(), wrap_tab_gap()
-    half = u.base_half
-    near = sqrt(u.dial_radius**2 - gap**2)
-    far = min(
-        (-half + gap * n) / d
-        for d, n in ((dx, nx), (dy, ny))
-        if d < -1e-9  # noqa: PLR2004
-    )
-    return near, far
-
-
-def wrap_tab_hinge() -> tuple[tuple[float, float], tuple[float, float]]:
-    """Retourne les bouts de la charnière du tenon gauche."""
-    # La place disponible va du bord du cadran au côté du présentoir : le tenon est centré
-    # dans cet espace, sans toucher le cadran
-    near, far = wrap_tab_limits()
-    width = c.merit_profile.strip.left_width
-    start = near + max(0, far - near - width) / 2
-    return wrap_hinge_point(start), wrap_hinge_point(start + width)
-
-
-def wrap_tab_edge() -> tuple[tuple[float, float], tuple[float, float]]:
-    """Retourne les bouts du tenon gauche, sur son bord radial."""
-    # La charnière est de `rayon + épaisseur` en retrait du bord radial, l'arrondi du pli
-    # et le mur du tenon étant au-delà de la charnière, côté vide
-    shift = c.construction.bend.radius + c.materials.cardboard.thickness
-    nx, ny = wrap_tab_out()
-    (x1, y1), (x2, y2) = wrap_tab_hinge()
-    return (x1 + shift * nx, y1 + shift * ny), (x2 + shift * nx, y2 + shift * ny)
-
-
-def wrap_band_start() -> tuple[float, float]:
-    """Retourne le bout de la bande recouverte : où la charnière sort du cadran."""
-    return wrap_hinge_point(wrap_tab_limits()[0])

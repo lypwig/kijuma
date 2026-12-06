@@ -18,7 +18,6 @@ from .strips import (
     cut_back_window,
     fold_corner_strip,
     fold_strip,
-    fold_tab,
     round_back_top,
     round_tips,
     strips,
@@ -80,7 +79,6 @@ def base_sheet() -> tuple[Part, BuildSheet]:
             for strip in corner_strips():
                 fold_corner_strip(sheet, strip)
 
-            fold_tab(sheet)
             round_tips(sheet)
             fold_wedge(sheet)
             fold_foot(sheet)

@@ -5,16 +5,7 @@ from build123d import *
 from . import config as c
 from . import utils as u
 from .layout import tab_line_end
-from .wrap import (
-    wrap_arc_start,
-    wrap_band_start,
-    wrap_hinge_point,
-    wrap_tab_direction,
-    wrap_tab_gap,
-    wrap_tab_hinge,
-    wrap_tab_limits,
-    wrap_tab_out,
-)
+from .wrap import wrap_arc_start, wrap_tab_direction
 
 
 def front_cutter() -> Sketch:
@@ -22,55 +13,32 @@ def front_cutter() -> Sketch:
     Construit l'esquisse à retirer du carré du panneau avant, pour en faire le rabat.
 
     Le panneau garde la matière sous les bords de la découpe en V, avec le disque central,
-    et la pointe prolongée à gauche jusqu'à la charnière du tenon gauche. À gauche, le bord
-    de la découpe est prolongé jusqu'au cercle de la gravure des cadrans, que le panneau
-    longe ensuite vers le bas. Les formes débordent du carré, pour ne pas longer ses bords.
+    et la pointe prolongée à gauche jusqu'à la découpe oblique. À gauche, le bord de la
+    découpe est prolongé jusqu'au cercle de la gravure des cadrans, que le panneau longe
+    ensuite vers le bas, jusqu'à la découpe oblique. Les formes débordent du carré, pour
+    ne pas longer ses bords.
     """
     half, over = u.base_half, 1
-    first, second = wrap_tab_hinge()
     radius = u.tab_base_radius
 
-    # Sous la droite de la charnière, le panneau est prolongé jusqu'à la pointe, assez dans
-    # le panneau pour combler l'arrondi du coin rentrant. Cette droite prolonge la
-    # charnière de part et d'autre du tenon : de l'arc au tenon, et du tenon au côté du
-    # présentoir. Sous le tenon, le bord est celui du panneau arrière : le panneau descend
-    # jusqu'au côté, qu'il déborde pour ne pas le longer.
+    # Sous la droite oblique, qui passe par le rivet, le panneau descend jusqu'au côté,
+    # qu'il déborde pour ne pas le longer
     bottom, outer, end = -half - over, -half - over, half + over
-    slope = (first[1] - second[1]) / (first[0] - second[0])
-
-    def hinge(x: float) -> float:
-        """Retourne la hauteur de la droite de la charnière à l'abscisse `x`."""
-        return first[1] + slope * (x - first[0])
+    dx, dy = wrap_tab_direction()
+    slope = dy / dx
 
     with BuildSketch(mode=Mode.PRIVATE) as keep:
-        # À gauche, le cercle de la gravure des cadrans : au-dessus de la droite de la
-        # charnière, le rabat ne le dépasse pas. Au-dessus de la découpe en V, la matière
-        # est retirée plus loin.
+        # À gauche, le cercle de la gravure des cadrans : au-dessus de la droite oblique,
+        # le rabat ne le dépasse pas. Au-dessus de la découpe en V, la matière est retirée
+        # plus loin.
         Circle(radius)
         Polygon(
-            (end, hinge(end)),
-            (outer, hinge(outer)),
+            (end, slope * end),
+            (outer, slope * outer),
             (outer, bottom),
             (end, bottom),
             align=None,
         )
-
-        # Entre le tenon et l'arc, le panneau monte jusqu'à la découpe oblique : la bande
-        # qui sépare la charnière de la découpe recouvre le cadran. Son bout suit le
-        # diamètre extérieur des cadrans, où elle s'arrête.
-        nx, ny = wrap_tab_out()
-        gap = wrap_tab_gap()
-        sx, sy = wrap_hinge_point(wrap_tab_limits()[0] + 1)
-        with BuildSketch(mode=Mode.PRIVATE) as band:
-            Polygon(
-                (sx, sy),
-                (sx + gap * nx, sy + gap * ny),
-                (0, 0),
-                (-gap * nx, -gap * ny),
-                align=None,
-            )
-            Circle(u.dial_radius, mode=Mode.INTERSECT)
-        insert(band.sketch_local)
 
     # Sous les bords de la découpe en V : le secteur de la course, sauf le disque central
     reach = 2 * c.merit_profile.display_stand.width
@@ -82,7 +50,6 @@ def front_cutter() -> Sketch:
     # À droite, sous le bord de la découpe en V : tout ce qui dépasse du cercle du diamètre
     # des cadrans, au-dessus de la découpe oblique, symétrique de celle de gauche. Le
     # panneau y cache les onglets des cadrans, accessibles à gauche.
-    dx, dy = wrap_tab_direction()
     with BuildSketch(mode=Mode.PRIVATE) as right:
         Polygon((0, 0), (-reach * dx, reach * dy), (reach, reach), (0, reach), align=None)
         Circle(u.dial_radius, mode=Mode.SUBTRACT)
@@ -104,27 +71,16 @@ def front_vertex(sheet: BuildSheet, point: tuple[float, float]) -> Vertex:
 
 
 def round_front(sheet: BuildSheet) -> None:
-    """Arrondit les coins du panneau avant : sa découpe, son bord droit et son disque."""
+    """Arrondit les coins du panneau avant : sa découpe, ses côtés et son disque."""
     half = u.base_half
 
-    # Le haut de l'arc, de chaque côté, où la découpe en V rejoint le cercle, et le pied de
-    # celui de droite, où il rejoint la découpe oblique, qui prolonge le côté
+    # Le haut de l'arc, de chaque côté, où la découpe en V rejoint le cercle, et son pied,
+    # où il rejoint la découpe oblique, qui prolonge le côté
     dx, dy = wrap_tab_direction()
     radius = u.dial_radius
     right = [u.polar_point(radius, u.travel_margin), (-radius * dx, radius * dy)]
-    for corner in [wrap_arc_start(), *right, (half, tab_line_end()[1])]:
-        fillet([front_vertex(sheet, corner)], c.construction.fillet.large)
-
-    # Les coins de la bande qui recouvre le cadran : en haut, où son bord suit le cercle
-    # du diamètre des cadrans, et en bas, où elle rejoint la charnière du tenon gauche.
-    # Le bord de la charnière rejoint aussi le côté du présentoir, sous le tenon.
-    dx, dy = wrap_tab_direction()
-    corners = [wrap_band_start(), (u.dial_radius * dx, u.dial_radius * dy)]
-    corners.append(wrap_hinge_point(wrap_tab_limits()[1]))
-
-    # Le pied de la bande, où l'arc de la gravure rejoint la découpe oblique
-    corners.append((u.tab_base_radius * dx, u.tab_base_radius * dy))
-    for corner in corners:
+    left = [(u.tab_base_radius * dx, u.tab_base_radius * dy), (-half, tab_line_end()[1])]
+    for corner in [wrap_arc_start(), *right, (half, tab_line_end()[1]), *left]:
         fillet([front_vertex(sheet, corner)], c.construction.fillet.large)
 
     # Mini arrondis des coins rentrants, de part et d'autre du disque, où il rejoint les

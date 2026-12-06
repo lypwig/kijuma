@@ -156,8 +156,6 @@ merit_profile:
   # Tenons (fixation traversant un panneau via une fenêtre)
   strip:
     right_width: 35 # largeur du tenon droit
-    left_width: 25 # largeur du tenon gauche
-    left_offset: 7 # écart du tenon gauche à la découpe oblique, parallèlement à elle
     stop: 2.5 # largeur des butées des tenons, de part et d'autre du bec
     barb: 1 # élargissement du bec dans la fenêtre, puis rétrécissement derrière
     overhang: 1 # dépassement du bec derrière le panneau arrière

@@ -14,35 +14,9 @@ from .layout import (
     tab_line_start,
     top_arc_radius,
 )
-from .wrap import wrap_tab_direction, wrap_tab_hinge
+from .wrap import wrap_tab_direction
 
 TIP_REACH = 0.05  # écart maximal à la hauteur du bout des tenons pour en être un coin
-
-
-def fold_tab(sheet: BuildSheet) -> None:
-    """Plie le tenon gauche vers l'arrière, depuis la charnière radiale du panneau avant."""
-    thickness, radius = c.materials.cardboard.thickness, c.construction.bend.radius
-    first, second = wrap_tab_hinge()
-
-    # La charnière est le bord libre radial : son bec traverse le panneau arrière, comme
-    # celui des autres tenons
-    middle = (first[0] + second[0]) / 2, (first[1] + second[1]) / 2
-    edge = sheet.rims().sort_by_distance((*middle, 0))[0]
-    flange(
-        edge,
-        strip_length(),
-        -90,
-        gaps=strip_fit(edge, middle, c.merit_profile.strip.left_width),
-    )
-
-    # Le mur du tenon est à `rayon + demi-épaisseur` de la charnière, côté vide
-    dx, dy = second[0] - first[0], second[1] - first[1]
-    norm = hypot(dx, dy)
-    reach = radius + thickness / 2
-    wall = middle[0] + reach * dy / norm, middle[1] - reach * dx / norm
-    angle = degrees(atan2(dy, dx))
-    shape_strip_head(sheet, wall, angle, c.merit_profile.strip.left_width)
-    cut_strip_window(sheet, wall, angle, c.merit_profile.strip.left_width)
 
 
 class Strip(NamedTuple):

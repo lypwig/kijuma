@@ -11,7 +11,6 @@ from kijuma import config as c
 from kijuma import foot as foot_module
 from kijuma import utils as u
 from kijuma.base import base
-from kijuma.dial import tab_start
 from kijuma.foot import (
     EDGE_MARGIN,
     foot_axes,
@@ -47,11 +46,6 @@ from kijuma.wrap import (
     wrap_lines,
     wrap_slits,
     wrap_tab_direction,
-    wrap_tab_edge,
-    wrap_tab_gap,
-    wrap_tab_hinge,
-    wrap_tab_limits,
-    wrap_tab_out,
 )
 
 TOLERANCE = 0.01  # mm ou degrés
@@ -64,25 +58,17 @@ def body() -> Solid:
     return max(base().solids(), key=lambda s: s.volume)
 
 
+def wrap_tab_out() -> tuple[float, float]:
+    """Retourne la direction unitaire, perpendiculaire à la découpe, vers le vide."""
+    dx, dy = wrap_tab_direction()
+    return dy, -dx
+
+
 def wrap_arc_end() -> tuple[float, float]:
-    """Retourne le bas de l'arc : le cercle de la gravure, sur la droite de la charnière."""
-    # L'arc descend le long du cercle, jusqu'au bord du rabat qui prolonge la charnière du
-    # tenon gauche : le bord revient vers le rivet, et rencontre le cercle à `reach` de lui
-    (x, y), (end_x, end_y) = wrap_tab_hinge()
-    length = hypot(x - end_x, y - end_y)
-    ux, uy = (x - end_x) / length, (y - end_y) / length
-    along = x * ux + y * uy
-    radius = u.tab_base_radius
-    reach = -along - sqrt(along**2 - (x * x + y * y) + radius**2)
-    return x + reach * ux, y + reach * uy
-
-
-def wrap_cut_edge() -> tuple[tuple[float, float], tuple[float, float]]:
-    """Retourne les bouts du tenon gauche, projetés sur la découpe oblique."""
-    shift = c.merit_profile.strip.left_offset
-    nx, ny = wrap_tab_out()
-    (x1, y1), (x2, y2) = wrap_tab_edge()
-    return (x1 + shift * nx, y1 + shift * ny), (x2 + shift * nx, y2 + shift * ny)
+    """Retourne le bas de l'arc : le cercle de la gravure, sur la découpe oblique."""
+    # L'arc descend le long du cercle, jusqu'à la découpe oblique, qui passe par le rivet
+    dx, dy = wrap_tab_direction()
+    return u.tab_base_radius * dx, u.tab_base_radius * dy
 
 
 def corner_loss(radius: float) -> float:
@@ -105,6 +91,19 @@ def leg_face(body: Solid, plane: Plane, minimum: float) -> Face:
     ]
     assert len(faces) == 1, "face extérieure introuvable"
     return cast("Face", plane.to_local_coords(faces[0]))
+
+
+def has_material(body: Solid, point: tuple[float, float, float]) -> bool:
+    """
+    Dit s'il y a de la matière au point (x, y, z), en comptant les faces avant lui.
+
+    Un rayon tiré vers l'arrière, depuis l'avant du présentoir, traverse le carton par
+    paires de faces : il est dans la matière si le nombre de faces déjà traversées est
+    impair. C'est plus fiable que `is_inside` près des arrondis de la tôle.
+    """
+    x, y, z = point
+    hits = body.find_intersection_points(Axis((x, -10, z), (0, 1, 0)))
+    return sum(1 for hit, _ in hits if y > hit.Y) % 2 == 1
 
 
 def wrap_outer_y() -> float:
@@ -203,26 +202,21 @@ def corner_fillet_centers() -> list[tuple[float, float]]:
     return [left, (-right[0], right[1]), foot, side]
 
 
-def band_fillet_centers() -> list[tuple[float, float]]:
-    """Retourne les centres des congés de la bande, du côté sous le tenon et du pied."""
+def oblique_fillet_centers() -> list[tuple[float, float]]:
+    """Retourne les centres des congés de la découpe oblique gauche : pied et côté."""
     dx, dy = wrap_tab_direction()
     nx, ny = wrap_tab_out()
-    r, gap, radius = c.construction.fillet.large, wrap_tab_gap(), u.dial_radius
-    # En haut, le coin est entre la découpe oblique, qui passe par le rivet, et le cercle
-    # du diamètre des cadrans : le centre est à `r` de la découpe, côté matière, et à
-    # `rayon - r` du rivet
-    along = sqrt((radius - r) ** 2 - r**2)
-    top = along * dx - r * nx, along * dy - r * ny
-    # Sous le tenon, le coin est entre la charnière et le côté gauche du présentoir : le
-    # centre est à `r` de l'un et de l'autre, côté matière
-    x = -c.merit_profile.display_stand.width / 2 + r
-    side = x, (-gap - r - x * nx) / ny
-    # Au pied de la bande, le coin rentrant est entre l'arc de la gravure et la découpe
+    r = c.construction.fillet.large
+    # Au pied de l'arc de la gravure, le coin rentrant est entre l'arc et la découpe
     # oblique : le centre est dans le vide, à `r` de la découpe et à `rayon + r` du rivet
     base = u.tab_base_radius
     along = sqrt((base + r) ** 2 - r**2)
     foot = along * dx + r * nx, along * dy + r * ny
-    return [top, side, foot]
+    # Au côté gauche, le coin est entre la découpe oblique et le côté : le centre est à `r`
+    # de l'un et de l'autre, côté matière
+    x = -c.merit_profile.display_stand.width / 2 + r
+    side = x, (-r - x * nx) / ny
+    return [foot, side]
 
 
 def strip_arcs(body: Solid) -> list[Edge]:
@@ -268,8 +262,8 @@ def by_place(point: tuple[float, float]) -> tuple[float, float]:
     return round(point[0], 1), round(point[1], 1)
 
 
-def test_wrap_has_ten_rounded_corners(body: Solid) -> None:
-    """Les 2 arcs, leurs pieds, la bande, son bas, le tenon et le disque sont arrondis."""
+def test_wrap_has_eight_rounded_corners(body: Solid) -> None:
+    """Les 2 arcs, leurs pieds, les côtés bas et le disque sont arrondis."""
     centers = sorted(
         ((e.arc_center.X, e.arc_center.Z) for e in wrap_arcs(body)),
         key=by_place,
@@ -283,24 +277,12 @@ def test_wrap_has_ten_rounded_corners(body: Solid) -> None:
         for angle in (u.travel_margin + gap, 180 - u.travel_margin - gap)
     ]
     expected = sorted(
-        [*disc, *band_fillet_centers(), *corner_fillet_centers()],
+        [*disc, *oblique_fillet_centers(), *corner_fillet_centers()],
         key=by_place,
     )
-    # Il reste l'arrondi du bas de la bande : son centre est à `rayon + r` du rivet
-    rest = [
-        center
-        for center in centers
-        if all(
-            hypot(center[0] - target[0], center[1] - target[1]) > TOLERANCE
-            for target in expected
-        )
-    ]
-    assert len(centers) == len(expected) + 1
-    assert len(rest) == 1
-    assert hypot(*rest[0]) == pytest.approx(
-        u.dial_radius + c.construction.fillet.large,
-        abs=TOLERANCE,
-    )
+    assert len(centers) == len(expected)
+    for center, target in zip(centers, expected, strict=True):
+        assert hypot(center[0] - target[0], center[1] - target[1]) < TOLERANCE
 
 
 def test_wrap_left_edge_follows_the_dial_engraving_circle(body: Solid) -> None:
@@ -310,10 +292,9 @@ def test_wrap_left_edge_follows_the_dial_engraving_circle(body: Solid) -> None:
     assert hypot(x1, z1) == pytest.approx(radius)
     assert hypot(x2, z2) == pytest.approx(radius)
     assert z1 == pytest.approx(u.cut_height(x1))  # sur le bord de la découpe en V
-    # Il rejoint la droite de la charnière du tenon, qu'il prolonge vers le rivet
-    (hx1, hz1), (hx2, hz2) = wrap_tab_hinge()
-    cross = (x2 - hx1) * (hz2 - hz1) - (z2 - hz1) * (hx2 - hx1)
-    assert cross / hypot(hx2 - hx1, hz2 - hz1) == pytest.approx(0, abs=TOLERANCE)
+    # Il rejoint la découpe oblique, qui passe par le rivet
+    dx, dy = wrap_tab_direction()
+    assert x2 * dy - z2 * dx == pytest.approx(0, abs=TOLERANCE)
 
     # L'arc est centré sur le rivet, comme la gravure : le rabat ne s'en écarte jamais
     arcs = [
@@ -463,65 +444,6 @@ def test_wrap_horizontal_slits_are_a_single_open_line() -> None:
         assert len(slit.edges()) == 5  # noqa: PLR2004 - 2 traits, 2 congés, 1 arc
 
 
-def test_tab_hinge_extends_the_last_dial_engraving_line(body: Solid) -> None:
-    """Le tenon gauche prolonge le trait de gravure à gauche du dernier cadran, radial."""
-    (x1, z1), (x2, z2) = wrap_tab_hinge()
-    edges = [
-        e
-        for e in body.edges()
-        if e.geom_type == GeomType.LINE
-        and pytest.approx(wrap_outer_y(), abs=TOLERANCE) == e.center().Y
-        and hypot(e.center().X - (x1 + x2) / 2, e.center().Z - (z1 + z2) / 2) < TOLERANCE
-    ]
-    assert edges, "charnière du tenon introuvable"
-    assert edges[0].length == pytest.approx(c.merit_profile.strip.left_width, abs=TOLERANCE)
-    direction = edges[0].position_at(1) - edges[0].position_at(0)
-    angle = abs(degrees(atan2(direction.Z, direction.X))) % 180
-    # Le trait de gravure du dernier cadran, au repos, est à la fin de la zone des onglets
-    assert angle == pytest.approx(
-        (tab_start(len(c.materials.colored_paper.labels)) - u.travel_margin) % 180,
-        abs=0.01,
-    )
-    # La charnière est en retrait du trait, qui passe par le rivet : du déplacement du
-    # tenon, du pli et de l'épaisseur
-    gap = abs(x1 * z2 - x2 * z1) / hypot(x2 - x1, z2 - z1)
-    assert gap == pytest.approx(
-        c.merit_profile.strip.left_offset
-        + c.construction.bend.radius
-        + c.materials.cardboard.thickness,
-        abs=TOLERANCE,
-    )
-
-
-def test_tab_is_centered_between_the_last_dial_and_the_side() -> None:
-    """Le tenon est centré entre le bord du cadran et le côté gauche, sur sa charnière."""
-    near, far = wrap_tab_hinge()
-    dx, dy = wrap_tab_direction()
-    start, end = near[0] * dx + near[1] * dy, far[0] * dx + far[1] * dy
-    exit_dial, side = wrap_tab_limits()
-    assert start - exit_dial > 0  # ce qui reste entre le cadran et le tenon
-    assert start - exit_dial == pytest.approx(side - end, abs=TOLERANCE)
-    assert end - start == pytest.approx(c.merit_profile.strip.left_width, abs=TOLERANCE)
-    # Le tenon est sur une parallèle au trait de gravure, qu'il ne touche pas : le cadran
-    # et le côté gauche sont à la même distance de ses bouts
-    assert hypot(*near) > u.dial_radius
-    assert far[0] > -c.merit_profile.display_stand.width / 2
-
-
-def test_tab_is_moved_from_the_cut_parallel_to_it() -> None:
-    """Le tenon est à `left_offset` de la découpe oblique, sur une parallèle à elle."""
-    (cx1, cy1), (cx2, cy2) = wrap_cut_edge()
-    (x1, y1), (x2, y2) = wrap_tab_edge()
-    length = hypot(cx2 - cx1, cy2 - cy1)
-    for x, y in ((x1, y1), (x2, y2)):
-        across = ((x - cx1) * (cy2 - cy1) - (y - cy1) * (cx2 - cx1)) / length
-        assert abs(across) == pytest.approx(c.merit_profile.strip.left_offset)
-    assert (x2 - x1) * (cy2 - cy1) - (y2 - y1) * (cx2 - cx1) == pytest.approx(0, abs=1e-6)
-    # Il s'éloigne de la découpe vers la matière, c'est-à-dire à l'opposé du vide
-    nx, ny = wrap_tab_out()
-    assert (x1 - cx1) * nx + (y1 - cy1) * ny < 0
-
-
 def test_back_panel_is_cut_on_the_left_along_the_engraving_arc(body: Solid) -> None:
     """Le panneau arrière est découpé à gauche, du cercle de la gravure jusqu'au côté."""
     half = c.merit_profile.display_stand.width / 2
@@ -533,23 +455,25 @@ def test_back_panel_is_cut_on_the_left_along_the_engraving_arc(body: Solid) -> N
     bottom = x / hypot(x, z), z / hypot(x, z)
     mean = top[0] + bottom[0], top[1] + bottom[1]
     scale = (u.tab_base_radius + half) / 2 / hypot(*mean)
-    assert not body.is_inside(Vector(mean[0] * scale, middle, mean[1] * scale))
+    assert not has_material(body, (mean[0] * scale, middle, mean[1] * scale))
     # En deçà du cercle de la gravure, comme au-dessus de la découpe, il y a de la matière
     inner = (u.tab_base_radius - 2) / hypot(*mean)
-    assert body.is_inside(Vector(mean[0] * inner, middle, mean[1] * inner))
-    assert body.is_inside(Vector(-half + 5, middle, 15))
+    assert has_material(body, (mean[0] * inner, middle, mean[1] * inner))
+    assert has_material(body, (-half + 5, middle, 15))
     # Le bord haut est horizontal, à `window_margin` sous la découpe en V au côté du
     # panneau : de la matière juste au-dessus, rien dessous
     level = u.cut_height(half) - c.merit_profile.display_stand.window_margin
     edge = -(u.tab_base_radius + half) / 2
-    assert body.is_inside(Vector(edge, middle, level + 1))
-    assert not body.is_inside(Vector(edge, middle, level - 1))
-    # Sous le tenon, le panneau arrière est plein
-    assert body.is_inside(Vector(-half + 5, middle, -half + 5))
+    assert has_material(body, (edge, middle, level + 1))
+    assert not has_material(body, (edge, middle, level - 1))
+    # Sous la découpe oblique, le panneau arrière est plein
+    assert has_material(body, (-half + 5, middle, -half + 5))
 
 
-def test_wrap_edge_goes_down_vertically_from_the_tab_to_the_bottom(body: Solid) -> None:
-    """Sous le tenon, le bord du rabat est celui du panneau arrière, jusqu'au pli du bas."""
+def test_wrap_edge_goes_down_vertically_from_the_oblique_cut_to_the_bottom(
+    body: Solid,
+) -> None:
+    """Sous la découpe oblique, le bord du rabat descend jusqu'au pli du bas."""
     x = -c.merit_profile.display_stand.width / 2
     verticals = [
         e
@@ -576,32 +500,6 @@ def test_base_has_a_single_strip() -> None:
     across = -along[1], along[0]
     assert x * along[0] + z * along[1] == pytest.approx(u.base_right_strip_pos)
     assert x * across[0] + z * across[1] == pytest.approx(-u.base_right_strip_drop)
-
-
-def test_wrap_tab_follows_the_cut_and_reaches_the_back_panel(body: Solid) -> None:
-    """Le tenon gauche longe le bord radial du rabat et traverse le panneau arrière."""
-    (x1, z1), (x2, z2) = wrap_tab_hinge()
-    assert hypot(x2 - x1, z2 - z1) == pytest.approx(c.merit_profile.strip.left_width)
-    middle = Vector((x1 + x2) / 2, 0, (z1 + z2) / 2)
-    # Faces planes parallèles au bord radial (normale dans le plan XZ) qui bordent la
-    # charnière, côté vide
-    angle = radians(tab_start(len(c.materials.colored_paper.labels)) - u.travel_margin)
-    walls = [
-        f
-        for f in body.faces()
-        if f.geom_type == GeomType.PLANE
-        and abs(f.normal_at().Y) < TOLERANCE
-        and abs(abs(f.normal_at().X) - abs(sin(angle))) < TOLERANCE
-        and abs(abs(f.normal_at().Z) - abs(cos(angle))) < TOLERANCE
-        and hypot(f.center().X - middle.X, f.center().Z - middle.Z)
-        < c.merit_profile.strip.left_width
-    ]
-    assert walls, "mur du tenon introuvable"
-    # Le mur va du rabat jusqu'au bout du bec, qui dépasse derrière le panneau arrière, à
-    # un jeu symbolique près. Il est dans le plan du bord du rabat, de part et d'autre.
-    tip = u.base_back + c.merit_profile.strip.overhang - u.min_gap
-    assert max(f.bounding_box().max.Y for f in walls) == pytest.approx(tip, abs=TOLERANCE)
-    assert min(f.bounding_box().min.Y for f in walls) == pytest.approx(0, abs=TOLERANCE)
 
 
 def strip_width_at(body: Solid, strip: Strip, depth: float) -> float:
@@ -926,29 +824,6 @@ def test_back_panel_cut_has_rounded_top_corners(body: Solid) -> None:
             and hypot(e.arc_center.X - center[0], e.arc_center.Z - center[1]) < TOLERANCE
         ]
         assert arcs, f"congé introuvable en {center}"
-
-
-def test_front_panel_covers_the_band_beside_the_tab(body: Solid) -> None:
-    """Entre le tenon et l'arc, le panneau avant monte jusqu'à la découpe oblique."""
-    dx, dy = wrap_tab_direction()
-    nx, ny = wrap_tab_out()
-    middle = wrap_outer_y() + c.materials.cardboard.thickness / 2
-    gap = wrap_tab_gap()
-    exit_dial, _ = wrap_tab_limits()
-
-    def inside(along: float, across: float) -> bool:
-        """Dit s'il y a de la matière à `along` du rivet, `across` de la charnière."""
-        x = along * dx - (gap - across) * nx
-        z = along * dy - (gap - across) * ny
-        return body.is_inside(Vector(x, middle, z))
-
-    # Juste avant la sortie du cadran, entre la charnière et la découpe : de la matière
-    assert inside(exit_dial - 2, gap / 2)
-    # Juste après, le profil suit le cercle des cadrans : il n'y en a plus
-    assert not inside(exit_dial + 2, gap / 2)
-    # Devant le tenon, entre la charnière et la découpe, il n'y en a pas non plus
-    near, far = wrap_tab_hinge()
-    assert not inside(((near[0] + far[0]) * dx + (near[1] + far[1]) * dy) / 2, gap - 1)
 
 
 def test_back_panel_cut_has_rounded_lower_corners(body: Solid) -> None:

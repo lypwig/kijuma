@@ -16,7 +16,7 @@ def back_panel_z(sheet: BuildSheet) -> float:
 
 
 def tab_line_start() -> tuple[float, float]:
-    """Retourne le haut du bord du tenon gauche : le bout de l'arc des onglets."""
+    """Retourne le haut du bord oblique gauche : le bout de l'arc des onglets."""
     # L'arrondi du coin intérieur du bout de la zone des onglets est un cercle tangent à
     # l'arc de la base des onglets et au bord radial du bout, son centre est à (rayon de la
     # base + arrondi) du centre du cadran. Il quitte le bord radial à la distance `radius`.
@@ -29,7 +29,7 @@ def tab_line_start() -> tuple[float, float]:
 
 
 def tab_line_end() -> tuple[float, float]:
-    """Retourne le point où le bord du tenon gauche rejoint le côté gauche du présentoir."""
+    """Retourne le point où le bord oblique rejoint le côté gauche du présentoir."""
     # Le bord prolonge le trait de gravure à gauche du dernier cadran, qui est radial : il
     # passe par le centre du cadran, et descend vers la gauche jusqu'au côté
     x, y = tab_line_start()
