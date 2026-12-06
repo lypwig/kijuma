@@ -85,12 +85,13 @@ def front_cutter() -> Sketch:
         Polygon((0, 0), (x, y), (x, reach), (-x, reach), (-x, y), align=None)
         Circle(u.disc_radius, mode=Mode.SUBTRACT)
 
-    # À droite, sous le bord de la découpe en V : tout ce qui dépasse du cercle de la
-    # gravure, au-dessus de la découpe oblique, symétrique de celle de gauche
+    # À droite, sous le bord de la découpe en V : tout ce qui dépasse du cercle du diamètre
+    # des cadrans, au-dessus de la découpe oblique, symétrique de celle de gauche. Le
+    # panneau y cache les onglets des cadrans, accessibles à gauche.
     dx, dy = wrap_tab_direction()
     with BuildSketch(mode=Mode.PRIVATE) as right:
         Polygon((0, 0), (-reach * dx, reach * dy), (reach, reach), (0, reach), align=None)
-        Circle(u.tab_base_radius, mode=Mode.SUBTRACT)
+        Circle(u.dial_radius, mode=Mode.SUBTRACT)
 
     with BuildSketch() as sketch:
         Rectangle(
@@ -115,7 +116,7 @@ def round_front(sheet: BuildSheet) -> None:
     # Le haut de l'arc, de chaque côté, où la découpe en V rejoint le cercle, et le pied de
     # celui de droite, où il rejoint la découpe oblique, qui prolonge le côté
     dx, dy = wrap_tab_direction()
-    radius = u.tab_base_radius
+    radius = u.dial_radius
     right = [u.polar_point(radius, u.travel_margin), (-radius * dx, radius * dy)]
     for corner in [wrap_arc_start(), *right, (half, tab_line_end()[1])]:
         fillet([front_vertex(sheet, corner)], c.construction.fillet.large)

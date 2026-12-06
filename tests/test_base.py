@@ -187,26 +187,29 @@ def corner_fillet_centers() -> list[tuple[float, float]]:
     # Le haut de l'arc : le bord de la découpe, qui part du rivet, rejoint le cercle à angle
     # droit. Le centre est à `r` sous le bord, et à `rayon - r` du rivet : ses abscisses le
     # long du bord et en dessous de lui forment un triangle rectangle.
-    radius = u.tab_base_radius
-    near = sqrt(
-        (radius - c.construction.fillet.large) ** 2 - c.construction.fillet.large**2,
-    )
+    large = c.construction.fillet.large
     angle = radians(u.travel_margin)
-    arc = (
-        -near * cos(angle) - c.construction.fillet.large * sin(angle),
-        near * sin(angle) - c.construction.fillet.large * cos(angle),
-    )
 
-    # Le côté droit est symétrique du gauche : le haut de l'arc, son pied sur la découpe
-    # oblique, et la rencontre de celle-ci avec le côté du présentoir
+    def top(radius: float) -> tuple[float, float]:
+        near = sqrt((radius - large) ** 2 - large**2)
+        return (
+            -near * cos(angle) - large * sin(angle),
+            near * sin(angle) - large * cos(angle),
+        )
+
+    # À gauche, le cercle est celui de la gravure, qui laisse les onglets accessibles. À
+    # droite, c'est le diamètre des cadrans, que le panneau cache : le côté droit a le haut
+    # de l'arc, son pied sur la découpe oblique, et la rencontre de celle-ci avec le côté
+    radius = u.dial_radius
+    left, right = top(u.tab_base_radius), top(radius)
     dx, dy = wrap_tab_direction()
     nx, ny = wrap_tab_out()
-    r, half = c.construction.fillet.large, c.merit_profile.display_stand.size / 2
+    r, half = large, c.merit_profile.display_stand.size / 2
     along = sqrt((radius + r) ** 2 - r**2)
     foot = -(along * dx + r * nx), along * dy + r * ny
     reach = (half - r - r * nx) / -dx
     side = half - r, reach * dy - r * ny
-    return [arc, (-arc[0], arc[1]), foot, side]
+    return [left, (-right[0], right[1]), foot, side]
 
 
 def band_fillet_centers() -> list[tuple[float, float]]:
@@ -1261,6 +1264,10 @@ def test_silhouette_is_symmetric_at_the_bottom_sides(body: Solid, plane: str) ->
     # gauche du panneau arrière, que l'arrondi écarte d'au plus 2 `fillet.large`
     right = ends[1].bounding_box()
     assert half - 2 * c.construction.fillet.large < right.max.X <= half + TOLERANCE
-    assert pytest.approx(
-        tab_line_end()[1], abs=2 * c.construction.fillet.large,
-    ) == right.min.Z
+    assert (
+        pytest.approx(
+            tab_line_end()[1],
+            abs=2 * c.construction.fillet.large,
+        )
+        == right.min.Z
+    )

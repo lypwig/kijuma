@@ -153,7 +153,7 @@ def back_window_level() -> float:
 
 
 def cut_back_window(sheet: BuildSheet) -> None:
-    """Découpe les deux côtés du panneau arrière, le long de l'arc de la gravure."""
+    """Découpe les deux côtés du panneau arrière, le long d'un arc centré sur le rivet."""
     # Chaque découpe est ouverte sur le côté : elle va du cercle de la gravure au bord du
     # panneau. Son bord haut est horizontal : il laisse `window_margin` de matière sous le
     # bord de la découpe en V, au côté du panneau. Son bord bas est la découpe oblique,
@@ -163,9 +163,13 @@ def cut_back_window(sheet: BuildSheet) -> None:
     x, y = tab_line_start()
     scale = reach / hypot(x, y)
     z = back_panel_z(sheet)
-    half, radius = u.base_half, u.tab_base_radius
+    half, large = u.base_half, c.construction.fillet.large
     dx, dy = wrap_tab_direction()
-    for side in (-1, 1):
+
+    # À gauche, le cercle est celui de la gravure : les onglets des cadrans restent
+    # accessibles. À droite, c'est le diamètre des cadrans : le panneau les cache.
+    radii = {-1: u.tab_base_radius, 1: u.dial_radius}
+    for side, radius in radii.items():
         with BuildSketch(mode=Mode.PRIVATE) as window:
             Polygon(
                 (0, 0),
@@ -177,15 +181,22 @@ def cut_back_window(sheet: BuildSheet) -> None:
             Circle(radius, mode=Mode.SUBTRACT)
         u.sketch_on(sheet, Plane((0, 0, z)), window.sketch, Mode.SUBTRACT)
 
-    # Congés des coins des bords haut et bas : au côté du panneau, et sur le cercle de la
-    # gravure. Le bord bas est radial : il rejoint le cercle à `radius` du rivet dans sa
-    # direction, et le côté à `tab_line_end`.
-    for side in (-1, 1):
-        corners = [(side * half, level), (side * sqrt(radius**2 - level**2), level)]
-        corners += [(-side * radius * dx, radius * dy), (side * half, tab_line_end()[1])]
-        for x, y in corners:
+    # Congés des coins des bords haut et bas : au côté du panneau, et sur le cercle. Le
+    # bord bas est radial : il rejoint le cercle à `radius` du rivet dans sa direction, et
+    # le côté à `tab_line_end`. Les 2 coins du haut se partagent l'écart du cercle au côté,
+    # s'il est petit.
+    for side, radius in radii.items():
+        step = half - sqrt(radius**2 - level**2)
+        top = min(large, step / 2 - u.min_gap)
+        corners = [
+            ((side * half, level), top),
+            ((side * sqrt(radius**2 - level**2), level), top),
+            ((-side * radius * dx, radius * dy), large),
+            ((side * half, tab_line_end()[1]), large),
+        ]
+        for (x, y), size in corners:
             vertex = sheet.vertices().sort_by_distance((x, y, z))[0]
-            fillet([vertex], c.construction.fillet.large)
+            fillet([vertex], size)
 
 
 def top_arc_radius() -> float:
