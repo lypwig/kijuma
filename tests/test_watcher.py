@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from kijuma import options
-from kijuma.watcher import config_files, is_watched, run_module
+from kijuma.watcher import config_files, config_stamp, is_watched, run_module
 
 
 def test_run_module_reloads_modules_imported_with_from_import(
@@ -82,3 +82,19 @@ def test_reload_config_file_rereads_the_given_file(
         assert "Config invalide" in capsys.readouterr().out
     finally:
         options.use_config_file(None)
+
+
+def test_config_stamp_changes_when_the_file_is_replaced(tmp_path: Path) -> None:
+    """Un fichier remplacé par un autre (comme `git apply`) change son état."""
+    file = tmp_path / "config.yml"
+    file.write_text("a: 1\n")
+    before = config_stamp((file,))
+    assert config_stamp((file,)) == before
+
+    new = tmp_path / "config.yml.new"
+    new.write_text("a: 1\n")
+    new.replace(file)
+    assert config_stamp((file,)) != before
+
+    file.unlink()
+    assert config_stamp((file,)) == (None,)

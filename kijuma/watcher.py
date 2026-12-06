@@ -55,6 +55,25 @@ def is_watched(files: tuple[Path, ...]) -> Callable[[object, str], bool]:
     return lambda change, path: is_source(change, path) or Path(path).resolve() in resolved
 
 
+def config_stamp(files: tuple[Path, ...]) -> tuple[tuple[int, int, int] | None, ...]:
+    """
+    Retourne l'état de chaque fichier : inode, date de modification et taille.
+
+    `git apply` et la plupart des éditeurs remplacent un fichier au lieu de l'écrire : le
+    suivi par fichier reste sur l'ancien, qui n'existe plus, et ne voit plus rien. Comparer
+    cet état à chaque tour de `watch` rattrape ces changements.
+    """
+    stamps = []
+    for file in files:
+        try:
+            stat = file.stat()
+        except OSError:
+            stamps.append(None)
+        else:
+            stamps.append((stat.st_ino, stat.st_mtime_ns, stat.st_size))
+    return tuple(stamps)
+
+
 def watch_module(
     module: str,
     refresh: threading.Event | None = None,
@@ -73,6 +92,7 @@ def watch_module(
 
     files = config_files()
     protected = set(sys.modules)
+    stamp = config_stamp(files)
     run_module(module, protected)
     # Sans modification, `watch` rend la main régulièrement : de quoi voir `refresh`. Les
     # modifications sont regroupées jusqu'à un moment de silence : un `git apply` ou un
@@ -86,7 +106,9 @@ def watch_module(
         rust_timeout=REFRESH_STEP,
         yield_on_timeout=True,
     ):
-        if changes or (refresh and refresh.is_set()):
+        replaced = config_stamp(files) != stamp
+        stamp = config_stamp(files)
+        if changes or replaced or (refresh and refresh.is_set()):
             if refresh:
                 refresh.clear()
             # Le fichier de `--config` a pu changer : ses valeurs sont relues d'abord
