@@ -1,16 +1,6 @@
 # Contribution au développement
 
-## Analyse statique
-
-La commande [poe](https://poethepoet.natn.io) check lance [ruff](https://docs.astral.sh/ruff/), [ty](https://docs.astral.sh/ty/) et [basedpyright](https://docs.basedpyright.com) :
-
-    uv run poe check
-
-## Execution des tests
-
-Les tests [Pytest](https://docs.pytest.org/) permettent de vérifier la non-intersection des pièces, la non superposition du développé, etc :
-
-    uv run pytest
+L'IDE recommandé est [Zed](https://zed.dev/) car des tâches et configurations spécifiques au projet sont fournies sur le dépôt (dans `.zed`).
 
 ## Tâches Zed
 
@@ -23,6 +13,18 @@ Par commodité, les tâches Zed suivantes sont fournies dans `.zed/tasks.json` :
 - `test` (alt-t) : lance Pytest.
 
 Le fichier `.zed/keymap.json` permet d'affecter des raccourcis clavier pour ces tâches, il doit être appliqué manuellement (Options / Keymap / Open Keymap / Edit in JSON).
+
+## Analyse statique
+
+La commande [poe](https://poethepoet.natn.io) check lance [ruff](https://docs.astral.sh/ruff/), [ty](https://docs.astral.sh/ty/) et [basedpyright](https://docs.basedpyright.com) :
+
+    uv run poe check
+
+## Execution des tests
+
+Les tests [Pytest](https://docs.pytest.org/) permettent de vérifier la non-intersection des pièces, la non superposition du développé, etc :
+
+    uv run pytest
 
 ## Stubs
 

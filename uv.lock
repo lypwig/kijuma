@@ -663,7 +663,7 @@ dev = [
     { name = "cadquery-ocp" },
     { name = "ocp-viewer" },
     { name = "poethepoet" },
-    { name = "prettier", specifier = ">=0.0.7" },
+    { name = "prettier" },
     { name = "pytest" },
     { name = "pytest-xdist" },
     { name = "ruff" },

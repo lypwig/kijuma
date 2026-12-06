@@ -1,6 +1,17 @@
 // Configuration de Zed : https://zed.dev/docs/configuring-zed
 {
   "wrap_guides": [92],
+  "terminal": {
+    "shell": {
+      "with_arguments": {
+        "program": "nix-shell",
+        "args": [
+          "--command",
+          "[ -f .venv/bin/activate ] && . .venv/bin/activate; exec \"${SHELL:-bash}\""
+        ]
+      }
+    }
+  },
   "languages": {
     "Diff": {
       "remove_trailing_whitespace_on_save": false
