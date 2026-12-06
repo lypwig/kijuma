@@ -91,9 +91,9 @@ class _MeritProfileFoot:
     y: int
     edge_margin: int
 
-class _MeritProfileWedgeText:
+class _MeritProfileBackText:
     size: int
-    offset: int
+    height: int
     template: str
     date_format: str
     spacing: int
@@ -114,7 +114,7 @@ class _MeritProfileDials:
     travel: int
     diameter: int
     disc_diameter: int
-    cut_angle: float
+    cut_angle: int
     tab_height: int
     smiley_size: int
     window_width: int
@@ -263,7 +263,7 @@ class _MeritProfile:
     strip: _MeritProfileStrip
     wedge: _MeritProfileWedge
     foot: _MeritProfileFoot
-    wedge_text: _MeritProfileWedgeText
+    back_text: _MeritProfileBackText
     proposal_slots: _MeritProfileProposalSlots
     dipstick_slots: _MeritProfileDipstickSlots
     dials: _MeritProfileDials

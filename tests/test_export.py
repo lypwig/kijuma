@@ -27,7 +27,8 @@ from kijuma.export import (
     export_paper,
     sheet_path,
 )
-from kijuma.flat import flat_piece, flat_placement, flipped
+from kijuma.flat import flat_piece, flat_placement, inverted
+from kijuma.layout import top_arc_radius
 from kijuma.nest import (
     EXPORT_RESOLUTION,
     Piece,
@@ -50,7 +51,7 @@ from kijuma.pieces import (
 )
 from kijuma.smiley import mood, smiley_lines
 from kijuma.svg import export_svg, group_ids
-from kijuma.wedge import wedge_strokes
+from kijuma.wrap import back_strokes
 
 EYES_AND_MOUTH = 3
 TOLERANCE = 1e-3  # mm
@@ -782,65 +783,63 @@ def test_check_config_rejects_a_negative_number_of_copies(
         check_config()
 
 
-def test_wedge_text_is_engraved_on_the_wedge_pattern() -> None:
-    """Le texte du cale-pied est gravé sur son patron, tout entier dedans, non déformé."""
+def test_back_text_is_engraved_on_the_back_panel_of_the_pattern() -> None:
+    """Le texte est gravé en haut du panneau arrière du patron, centré, et lisible."""
     piece = flat_pieces()[0]
-    # Le texte vient en premier, avant l'arc du panneau arrière
-    words = piece.engravings[: len(wedge_strokes())]
-    assert words
-    box = Compound(words).bounding_box()
-    for wire in words:
+    # Le patron n'a que le texte : l'arc du panneau arrière n'est plus gravé
+    assert len(piece.engravings) == len(back_strokes())
+    box = Compound(piece.engravings).bounding_box()
+    for wire in piece.engravings:
         for vertex in wire.vertices():
             assert piece.outline.is_inside(vertex.center(), tolerance=1e-3)
-    # Le patron est une copie du texte, tournée ou non : mêmes dimensions
-    text = Compound(wedge_strokes()).bounding_box()
-    assert sorted([text.size.X, text.size.Y]) == pytest.approx(
-        sorted([box.size.X, box.size.Y]),
-        abs=1e-3,
-    )
-    # Il est dans le cale-pied : entre les 2 lignes de pli, dans sa largeur
-    assert c.merit_profile.wedge.width > box.size.X
-    assert c.merit_profile.wedge.height > box.size.Y
+    # C'est une copie du texte, non retournée : mêmes dimensions
+    text = Compound(back_strokes()).bounding_box()
+    assert pytest.approx((text.size.X, text.size.Y), abs=1e-3) == (box.size.X, box.size.Y)
+    # Il est centré sur l'axe du présentoir, à `back_text.height` au-dessus du rivet, dont
+    # l'arc du haut est à `top_arc_radius` du dessus du patron
+    outline = piece.outline.bounding_box()
+    assert pytest.approx(outline.center().X, abs=1e-3) == box.center().X
+    top = outline.max.Y - top_arc_radius()
+    assert pytest.approx(top + c.merit_profile.back_text.height, abs=1e-3) == box.center().Y
+    # Lu de l'extérieur, le texte va de gauche à droite sur le patron, comme à l'origine
+    for wire, stroke in zip(piece.engravings, back_strokes(), strict=True):
+        shift = wire.bounding_box().center().X - outline.center().X
+        assert shift == pytest.approx(stroke.bounding_box().center().X, abs=1e-3)
 
 
-def test_flipped_piece_is_mirrored_left_to_right_but_its_text_is_not() -> None:
-    """Le patron retourné est le miroir de l'original, ses gravures gardent leur sens."""
-    # Un patron asymétrique : un L, avec un pli et un texte (un trait en travers) à gauche
-    outline = Polygon((0, 0), (10, 0), (10, 4), (4, 4), (4, 20), (0, 20), align=None)
+def test_inverted_piece_swaps_valley_and_mountain_folds() -> None:
+    """Le patron de la tôle retournée échange les plis vallée et montagne."""
+    outline = Polygon((0, 0), (10, 0), (10, 20), (0, 20), align=None)
+    valley = Edge.make_line((0, 5, 0), (10, 5, 0))
+    mountain = Edge.make_line((0, 15, 0), (10, 15, 0))
     piece = Piece(
-        "L",
+        "plaque",
         Face(outline.wire()),
         [outline.wire()],
-        [Edge.make_line((0, 10, 0), (4, 10, 0))],
-        [Wire.make_polygon([(1, 12, 0), (2, 12, 0), (2, 15, 0)])],
+        [valley],
+        mountain_folds=[mountain],
     )
-    flat = flipped(piece)
-    # Le L est retourné : sa barre est à gauche, son pied à droite
-    assert pytest.approx(10) == flat.outline.bounding_box().size.X
-    assert pytest.approx(10 - piece.outline.center().X) == flat.outline.center().X
-    assert flat.outline.normal_at().Z > 0
-    assert flat.outline.area == pytest.approx(piece.outline.area)
-    assert pytest.approx(10 - 2) == flat.folds[0].center().X
-    # Le texte, à gauche, passe à droite, sans être retourné : même forme, même sens
-    before, after = piece.engravings[0], flat.engravings[0]
-    assert pytest.approx(before.bounding_box().size.X) == after.bounding_box().size.X
-    assert (
-        pytest.approx(10 - before.bounding_box().center().X)
-        == after.bounding_box().center().X
-    )
-    start = after.vertices().sort_by(Axis.X)[0].center()
-    assert pytest.approx(12) == start.Y
+    turned = inverted(piece)
+    assert turned.folds == [mountain]
+    assert turned.mountain_folds == [valley]
+    assert turned.outline.area == pytest.approx(piece.outline.area)
+    assert turned.cuts == piece.cuts
 
 
-def test_display_stand_pattern_folds_the_other_way() -> None:
-    """Le patron du présentoir est retourné : son texte reste lisible, au même endroit."""
+def test_display_stand_pattern_has_the_outer_faces_up() -> None:
+    """Le patron du présentoir est celui du carton retourné : plis montagne et texte."""
     stand = flat_pieces(0)[0]
     # Le patron est à plat, à l'endroit, et son texte reste dedans
     assert stand.outline.normal_at().Z > 0
     for wire in stand.engravings:
         for vertex in wire.vertices():
             assert stand.outline.is_inside(vertex.center(), tolerance=1e-3)
-    # Le patron retourné reste calé sur l'origine : ses découpes sont toutes dans son cadre
+    # Les plis de la paroi entre les panneaux, sur toute la largeur, sont des plis montagne
+    assert any(
+        f.length > c.merit_profile.display_stand.size / 2 for f in stand.mountain_folds
+    )
+    assert all(f.length < c.merit_profile.display_stand.size / 2 for f in stand.folds)
+    # Le patron reste calé sur l'origine : ses découpes sont toutes dans son cadre
     box = stand.outline.bounding_box()
     cut = Compound(stand.cuts).bounding_box()
     assert pytest.approx(0, abs=1e-3) == box.min.X
@@ -975,18 +974,14 @@ def test_wrap_slits_are_cut_lines_on_the_wrap() -> None:
     )
 
 
-def test_display_stand_pattern_has_the_back_arc_around_the_rivet() -> None:
-    """Le patron du présentoir grave l'arc du panneau arrière, centré sur le rivet."""
+def test_display_stand_pattern_has_no_arc_engraved_on_the_back_panel() -> None:
+    """Le patron du présentoir ne grave plus l'arc du diamètre des cadrans."""
     stand = flat_pieces(0)[0]
-    arcs = [
+    assert not [
         w
         for w in stand.engravings
         if w.length == pytest.approx(pi * u.dial_radius, abs=0.01)
     ]
-    assert len(arcs) == 1
-    box = arcs[0].bounding_box()
-    assert pytest.approx(2 * u.dial_radius, abs=0.01) == box.size.X
-    assert pytest.approx(u.dial_radius, abs=0.01) == box.size.Y
 
 
 def test_paper_pieces_of_a_dial_share_its_color() -> None:

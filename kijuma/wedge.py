@@ -1,16 +1,12 @@
-"""Le cale-pied du présentoir : sa découpe, son pli et le texte gravé dessus."""
+"""Le cale-pied du présentoir : sa découpe et son pli."""
 
-import re
-from datetime import date, datetime
 from math import cos, degrees, radians, sin
-from typing import cast
 
 from build123d import *
 
 from . import config as c
 from . import utils as u
 from .layout import back_panel_z, pick_vertex
-from .text import text_strokes
 
 
 def wedge_angle() -> float:
@@ -113,106 +109,3 @@ def fold_wedge(sheet: BuildSheet) -> None:
         length_from=LengthFrom.TANGENT,
     )
     trim_wedge(sheet)
-
-
-def wedge_text(today: date | None = None) -> str:
-    """
-    Retourne le texte du cale-pied, d'après le gabarit `merit_profile.wedge_text.template`.
-
-    Dans le gabarit, `{{variable}}` est remplacé par la valeur du projet : `title` (le nom
-    en capitales), `name`, `version`, `date`, `description`, `homepage` ou `url` (la
-    page du projet, sans son protocole). Une autre variable est une erreur.
-    """
-    day = (today or datetime.now().astimezone().date()).strftime(
-        c.merit_profile.wedge_text.date_format,
-    )
-    info = u.project_info()
-    values = {
-        "title": info.name.capitalize(),
-        "name": info.name,
-        "version": info.version,
-        "date": day,
-        "description": info.description,
-        "homepage": info.homepage,
-        "url": info.homepage.split("://")[-1].rstrip("/"),
-    }
-
-    def value(match: re.Match[str]) -> str:
-        key = match[1]
-        if key not in values:
-            known = ", ".join(sorted(values))
-            message = f"Variable inconnue '{key}' dans le gabarit (connues : {known})"
-            raise ValueError(message)
-        return values[key]
-
-    return re.sub(r"\{\{\s*(\w+)\s*\}\}", value, c.merit_profile.wedge_text.template)
-
-
-def wedge_strokes() -> list[Wire]:
-    """
-    Retourne les traits du texte du cale-pied, dans le repère de son plan moyen.
-
-    Le texte est perpendiculaire au cale-pied : il est lu en travers de sa largeur, de
-    gauche à droite, cale-pied pendant, et ses lignes se suivent vers le bout. Il est
-    centré sur l'axe du cale-pied, et son milieu est à `merit_profile.wedge_text.offset`
-    du pli.
-    """
-    size, spacing = c.merit_profile.wedge_text.size, c.merit_profile.wedge_text.spacing
-    shift = Location((c.merit_profile.wedge_text.offset, 0, 0))
-    strokes = [
-        stroke.rotate(Axis.Z, 90).moved(shift)
-        for stroke in text_strokes(wedge_text(), size, spacing)
-    ]
-
-    # Il doit tenir dans la largeur du cale-pied, et dans sa longueur, avant son tenon
-    box = Compound(strokes).bounding_box()
-    if (
-        c.merit_profile.wedge.width / 2 < box.max.Y
-        or -c.merit_profile.wedge.width / 2 > box.min.Y
-    ):
-        message = f"Le texte du cale-pied est trop large : {box.size.Y:.1f} mm pour lui"
-        raise ValueError(message)
-    if c.merit_profile.wedge.height < box.max.X or box.min.X < 0:
-        message = "Le texte du cale-pied est trop long : il dépasse du pli ou sur le tenon"
-        raise ValueError(message)
-    return strokes
-
-
-def wedge_inner_plane() -> Plane:
-    """Retourne la face intérieure du cale-pied : x le long de lui, z vers le dos."""
-    mid = wedge_plane()
-    # La face intérieure est celle qui regarde le panneau arrière : à `z_dir`, côté pli
-    shift = mid.z_dir * (c.materials.cardboard.thickness / 2)
-    return Plane(mid.origin + shift, x_dir=mid.x_dir, z_dir=mid.z_dir)
-
-
-def wedge_outer_plane() -> Plane:
-    """Retourne la face extérieure du cale-pied : x le long de lui, z vers dehors."""
-    mid = wedge_plane()
-    shift = mid.z_dir * (c.materials.cardboard.thickness / 2)
-    return Plane(mid.origin - shift, x_dir=mid.x_dir, z_dir=-mid.z_dir)
-
-
-def wedge_frame() -> Plane:
-    """Retourne le plan de la face intérieure du cale-pied, dans le repère de la tôle."""
-    return u.to_sheet(wedge_inner_plane())
-
-
-def is_wedge_inner(face: Face) -> bool:
-    """Reconnaît la face intérieure du cale-pied dans la tôle repliée."""
-    frame = wedge_frame()
-    return (
-        face.normal_at().dot(frame.z_dir) > u.FLAT_NORMAL
-        and abs(cast("Vector", frame.to_local_coords(face.center())).Z) < u.TOLERANCE
-        and face.area > c.merit_profile.wedge.width * c.merit_profile.wedge.height / 2
-    )
-
-
-def wedge_engraving() -> Compound:
-    """
-    Construit la gravure du texte sur la face extérieure du cale-pied, lisible de ce côté.
-
-    Le plan extérieur a son axe z vers l'extérieur : les traits y sont lus dans le sens
-    normal depuis ce côté, comme ceux de l'export le sont depuis la face intérieure.
-    """
-    return u.engrave(wedge_strokes(), wedge_outer_plane())

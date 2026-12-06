@@ -7,8 +7,7 @@ from build123d import *
 
 from . import config as c
 from . import utils as u
-from .layout import back_panel_z, pick_vertex
-from .strips import top_arc_radius
+from .layout import back_panel_z, pick_vertex, top_arc_radius
 from .wedge import bend_plane, wedge_length, wedge_plane
 
 PARALLEL = 1e-3  # sinus minimal de l'angle entre le pied et le cale-pied, qui se croisent

@@ -2,6 +2,7 @@
 
 import logging
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from math import atan2, cos, degrees, hypot, pi, sin
 from typing import NamedTuple, cast
 
@@ -219,28 +220,12 @@ def flat_piece(
     )
 
 
-def flipped(piece: Piece, text: int = 0) -> Piece:
+def inverted(piece: Piece) -> Piece:
     """
-    Retourne le patron en miroir, de gauche à droite : la tôle se plie dans l'autre sens.
+    Retourne le patron de la tôle retournée : ses plis vallée sont des plis montagne.
 
-    Les `text` premières gravures sont du texte : il garde son sens de lecture, gravé de la
-    face qu'on voit alors, et seul son emplacement suit le patron. Les autres sont des
-    traits, retournés avec lui.
+    Les faces du dessus et du dessous sont échangées : un pli qui fermait la feuille vers le
+    dessus l'ouvre alors vers le dessous. Les tracés ne changent pas : ils sont donnés pour
+    la face qu'on voit après avoir retourné la tôle.
     """
-    width = piece.outline.bounding_box().size.X
-    axis = Plane.YZ.offset(width / 2)
-    outline = piece.outline.mirror(axis)
-    # Le miroir retourne la face : on la remet à l'endroit
-    outline = outline if outline.normal_at().Z > 0 else -outline
-    words, lines = piece.engravings[:text], piece.engravings[text:]
-    marks = Compound(words).bounding_box() if words else None
-    # Le bloc de texte n'est pas retourné, il est seulement placé à l'opposé
-    carry = Location((width - 2 * marks.center().X, 0, 0)) if marks else Location()
-    return Piece(
-        piece.label,
-        outline,
-        [wire.mirror(axis) for wire in piece.cuts],
-        [fold.mirror(axis) for fold in piece.folds],
-        [mark.moved(carry) for mark in words] + [line.mirror(axis) for line in lines],
-        mountain_folds=[fold.mirror(axis) for fold in piece.mountain_folds],
-    )
+    return replace(piece, folds=piece.mountain_folds, mountain_folds=piece.folds)

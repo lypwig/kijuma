@@ -1,13 +1,15 @@
-"""Le rabat du présentoir : ses fentes, son arc de gravure et la charnière de ses tenons."""
+"""Le rabat du présentoir : ses fentes, son texte du dos et la charnière de ses tenons."""
 
+import re
+from datetime import date, datetime
 from math import hypot, sqrt
 
 from build123d import *
 
 from . import config as c
 from . import utils as u
-from .layout import tab_line_start
-from .wedge import wedge_engraving
+from .layout import tab_line_start, top_arc_radius
+from .text import text_strokes
 
 
 def wrap_slot_arc() -> Edge:
@@ -99,27 +101,84 @@ def wrap_lines() -> Compound:
     return u.painted(Compound(wires), c.assembly.cut.label, c.assembly.cut.color)
 
 
-def back_arc() -> Wire:
-    """Retourne l'arc gravé sur le panneau arrière : le diamètre extérieur des cadrans."""
-    # Le demi-cercle du haut, centré sur le rivet, dans le repère de la tôle
-    return Wire([Edge.make_circle(u.dial_radius, start_angle=0, end_angle=180)])
+def back_text(today: date | None = None) -> str:
+    """
+    Retourne le texte du dos, d'après le gabarit `merit_profile.back_text.template`.
+
+    Dans le gabarit, `{{variable}}` est remplacé par la valeur du projet : `title` (le nom
+    en capitales), `name`, `version`, `date`, `description`, `homepage` ou `url` (la
+    page du projet, sans son protocole). Une autre variable est une erreur.
+    """
+    day = (today or datetime.now().astimezone().date()).strftime(
+        c.merit_profile.back_text.date_format,
+    )
+    info = u.project_info()
+    values = {
+        "title": info.name.capitalize(),
+        "name": info.name,
+        "version": info.version,
+        "date": day,
+        "description": info.description,
+        "homepage": info.homepage,
+        "url": info.homepage.split("://")[-1].rstrip("/"),
+    }
+
+    def value(match: re.Match[str]) -> str:
+        key = match[1]
+        if key not in values:
+            known = ", ".join(sorted(values))
+            message = f"Variable inconnue '{key}' dans le gabarit (connues : {known})"
+            raise ValueError(message)
+        return values[key]
+
+    return re.sub(r"\{\{\s*(\w+)\s*\}\}", value, c.merit_profile.back_text.template)
 
 
-def back_arc_engraving() -> Compound:
-    """Construit la gravure de l'arc sur la face du panneau arrière, côté cadrans."""
-    face = u.base_back - c.materials.cardboard.thickness
-    return u.engrave([back_arc()], Plane.XZ.offset(-face))
+def back_strokes() -> list[Wire]:
+    """
+    Retourne les traits du texte du dos, tel qu'on le lit de l'extérieur, derrière.
+
+    Le texte est horizontal, centré sur l'axe du présentoir, et son milieu est à
+    `merit_profile.back_text.height` au-dessus de l'axe des cadrans. Il est donné dans le
+    repère de la face arrière : x vers la droite et y vers le haut, vus de derrière.
+    """
+    size, spacing = c.merit_profile.back_text.size, c.merit_profile.back_text.spacing
+    shift = Location((0, c.merit_profile.back_text.height, 0))
+    strokes = [stroke.moved(shift) for stroke in text_strokes(back_text(), size, spacing)]
+
+    # Il doit tenir dans le panneau arrière, sous l'arc du haut
+    limit = top_arc_radius() - c.construction.fillet.large
+    if any(hypot(v.X, v.Y) > limit for stroke in strokes for v in stroke.vertices()):
+        message = (
+            "Le texte du dos est trop grand : il dépasse du haut du panneau arrière, "
+            "réduisez `merit_profile.back_text.height` ou sa taille"
+        )
+        raise ValueError(message)
+    return strokes
+
+
+def back_outer_plane() -> Plane:
+    """Retourne la face extérieure du panneau arrière : x et y comme vus de derrière."""
+    return Plane(
+        (0, u.base_back, 0),
+        x_dir=(-1, 0, 0),
+        z_dir=(0, 1, 0),
+    )
+
+
+def back_sheet_strokes() -> list[Wire]:
+    """
+    Retourne les traits du texte du dos, dans le repère de la tôle.
+
+    Le texte est lu de l'extérieur, et la tôle est dessinée vue de devant : il y est donc
+    retourné de gauche à droite.
+    """
+    return [stroke.mirror(Plane.YZ) for stroke in back_strokes()]
 
 
 def stand_engraving() -> Compound:
-    """Construit la gravure du présentoir : le texte du cale-pied et l'arc du dos."""
-    # Elles sont sur la même face de la tôle dépliée, celle de l'export : un seul objet
-    strokes = [*wedge_engraving().wires(), *back_arc_engraving().wires()]
-    return u.painted(
-        Compound(strokes),
-        c.assembly.engraving.label,
-        c.assembly.engraving.color,
-    )
+    """Construit la gravure du présentoir : le texte, sur la face extérieure du dos."""
+    return u.engrave(back_strokes(), back_outer_plane())
 
 
 def wrap_arc_start() -> tuple[float, float]:

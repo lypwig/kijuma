@@ -7,7 +7,13 @@ from build123d import *
 
 from . import config as c
 from . import utils as u
-from .layout import back_panel_z, panel_gap, tab_line_end, tab_line_start
+from .layout import (
+    back_panel_z,
+    panel_gap,
+    tab_line_end,
+    tab_line_start,
+    top_arc_radius,
+)
 from .wrap import wrap_tab_direction, wrap_tab_hinge
 
 TIP_REACH = 0.05  # écart maximal à la hauteur du bout des tenons pour en être un coin
@@ -197,11 +203,6 @@ def cut_back_window(sheet: BuildSheet) -> None:
         for (x, y), size in corners:
             vertex = sheet.vertices().sort_by_distance((x, y, z))[0]
             fillet([vertex], size)
-
-
-def top_arc_radius() -> float:
-    """Retourne le rayon de l'arc de cercle du haut du présentoir, centré sur le rivet."""
-    return u.dial_radius + c.merit_profile.display_stand.top_arc_margin
 
 
 def top_extension() -> float:

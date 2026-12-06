@@ -18,7 +18,7 @@ from .card import (
     participants,
 )
 from .dial import dial_angle, dial_sheet, engraving_marks
-from .flat import Panel, flat_piece, flipped
+from .flat import Panel, flat_piece, inverted
 from .label import label_engraving, label_outline, proposal_texts
 from .layout import back_panel_z
 from .nest import (
@@ -26,8 +26,7 @@ from .nest import (
 )
 from .smiley import mood, smiley_lines
 from .text import text_strokes
-from .wedge import is_wedge_inner, wedge_frame, wedge_strokes
-from .wrap import back_arc, wrap_cuts
+from .wrap import back_sheet_strokes, wrap_cuts
 
 logger = logging.getLogger(__name__)
 
@@ -171,17 +170,17 @@ def flat_pieces(booklets: int | None = None, profiles: int | None = None) -> lis
     def back_face(face: Face) -> bool:
         return abs(face.center().Z - back_z) < u.TOLERANCE
 
-    stand = flipped(
+    # Le carton est retourné : ses faces extérieures sont au-dessus pendant la découpe, et
+    # on y grave le texte. Ses plis vallée sont donc vus de l'autre côté.
+    stand = inverted(
         flat_piece(
             c.merit_profile.display_stand.group_label,
             sheet,
             panels=[
                 Panel(lambda f: abs(f.center().Z) < u.TOLERANCE, [], wrap_cuts()),
-                Panel(is_wedge_inner, wedge_strokes(), [], wedge_frame()),
-                Panel(back_face, [back_arc()], []),
+                Panel(back_face, back_sheet_strokes(), []),
             ],
         ),
-        text=len(wedge_strokes()),
     )
     pieces = repeated(stand, merit_profiles_amount(profiles))
     logger.info("Construction de %s", c.booklet.cover.group_label)

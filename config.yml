@@ -141,10 +141,10 @@ merit_profile:
     # l'encoche : le tenon doit y tomber
     edge_margin: 15 # matière entre le haut de la fenêtre du pied et le bord du carton
 
-  # Texte gravé sur le cale-pied
-  wedge_text:
-    size: 2
-    offset: 15 # position du milieu du texte, depuis le pli du cale-pied
+  # Texte gravé sur la face extérieure du panneau arrière, en haut du présentoir
+  back_text:
+    size: 3
+    height: 85 # hauteur du milieu du texte, au-dessus de l'axe des cadrans
     template: "{{description}}\n{{title}} v{{version}}\n{{url}}\n{{date}}"
     date_format: "%d/%m/%Y"
     spacing: 5 # écart entre deux lignes

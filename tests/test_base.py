@@ -23,23 +23,19 @@ from kijuma.foot import (
     window_limit,
     window_reach,
 )
-from kijuma.layout import tab_line_end, tab_line_start
-from kijuma.strips import Strip, strips, top_arc_radius
+from kijuma.layout import tab_line_end, tab_line_start, top_arc_radius
+from kijuma.strips import Strip, strips
 from kijuma.wedge import (
     wedge_angle,
-    wedge_engraving,
-    wedge_frame,
     wedge_hinge_z,
-    wedge_inner_plane,
     wedge_length,
-    wedge_outer_plane,
     wedge_plane,
-    wedge_strokes,
-    wedge_text,
 )
 from kijuma.wrap import (
-    back_arc,
-    back_arc_engraving,
+    back_outer_plane,
+    back_sheet_strokes,
+    back_strokes,
+    back_text,
     stand_engraving,
     wrap_arc_slit,
     wrap_arc_start,
@@ -701,118 +697,96 @@ def test_strip_head_widens_in_the_window_then_narrows_behind_the_panel(body: Sol
     assert strip_width_at(body, strip, tip) < window - 0.05
 
 
-def test_wedge_text_gathers_the_project_values_and_the_date() -> None:
-    """Le texte du cale-pied suit le gabarit : description, nom, version, date, adresse."""
+def test_back_text_gathers_the_project_values_and_the_date() -> None:
+    """Le texte du dos suit le gabarit : description, nom, version, date, adresse."""
     version = u.project_info().version
     expected = f"Kit de jugement majoritaire\nKijuma v{version}\n"
     assert (
-        wedge_text(date(2026, 12, 1)) == expected + "codeberg.org/lipwig/kijuma\n01/12/2026"
+        back_text(date(2026, 12, 1)) == expected + "codeberg.org/lipwig/kijuma\n01/12/2026"
     )
 
 
-def test_wedge_text_follows_the_template(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_back_text_follows_the_template(monkeypatch: pytest.MonkeyPatch) -> None:
     """Le gabarit de config donne le texte : variables entre accolades, espaces tolérés."""
     info = u.project_info()
     template = "{{title}} / {{ name }} / {{homepage}} / {{title}}"
-    monkeypatch.setattr(c.merit_profile.wedge_text, "template", template)
-    assert wedge_text() == f"Kijuma / {info.name} / {info.homepage} / Kijuma"
+    monkeypatch.setattr(c.merit_profile.back_text, "template", template)
+    assert back_text() == f"Kijuma / {info.name} / {info.homepage} / Kijuma"
     # Sans variable, le texte est celui du gabarit
-    monkeypatch.setattr(c.merit_profile.wedge_text, "template", "Rien à remplacer")
-    assert wedge_text() == "Rien à remplacer"
+    monkeypatch.setattr(c.merit_profile.back_text, "template", "Rien à remplacer")
+    assert back_text() == "Rien à remplacer"
 
 
-def test_wedge_text_can_have_several_lines(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Un retour à la ligne du gabarit grave 2 lignes, centrées sur le cale-pied."""
-    one = Compound(wedge_strokes()).bounding_box()
+def test_back_text_can_have_several_lines(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Un retour à la ligne du gabarit grave 2 lignes, centrées sur l'axe du présentoir."""
+    one = Compound(back_strokes()).bounding_box()
     monkeypatch.setattr(
-        c.merit_profile.wedge_text,
+        c.merit_profile.back_text,
         "template",
         "{{title}} v{{version}}\n{{url}}",
     )
-    box = Compound(wedge_strokes()).bounding_box()
-    # Les lignes se suivent le long du cale-pied : 2 lignes sont moins hautes que 3
-    assert box.size.X + c.merit_profile.wedge_text.spacing / 2 < one.size.X
-    # Elles restent centrées sur l'axe du cale-pied, avant son tenon
-    assert pytest.approx(0, abs=TOLERANCE) == box.center().Y
-    assert box.min.X > 0
-    assert c.merit_profile.wedge.height > box.max.X
-    assert c.merit_profile.wedge.width / 2 > box.max.Y
+    box = Compound(back_strokes()).bounding_box()
+    # Les lignes se suivent vers le bas : 2 lignes sont moins hautes que 4
+    assert box.size.Y + c.merit_profile.back_text.spacing < one.size.Y
+    # Elles restent centrées sur l'axe, à `back_text.height` au-dessus de l'axe des cadrans
+    assert pytest.approx(0, abs=TOLERANCE) == box.center().X
+    assert pytest.approx(c.merit_profile.back_text.height, abs=TOLERANCE) == box.center().Y
 
 
-def test_wedge_text_must_fit_the_wedge(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Un texte trop large, ou qui passe sur le tenon, est refusé."""
-    monkeypatch.setattr(
-        c.merit_profile.wedge_text,
-        "template",
-        "x" * 60,
-    )  # plus large que le cale-pied
-    with pytest.raises(ValueError, match="trop large"):
-        wedge_strokes()
+def test_back_text_must_fit_under_the_top_arc(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Un texte qui dépasse de l'arc du haut du panneau arrière est refusé."""
+    monkeypatch.setattr(c.merit_profile.back_text, "template", "x" * 200)  # trop large
+    with pytest.raises(ValueError, match="trop grand"):
+        back_strokes()
     monkeypatch.undo()
-    monkeypatch.setattr(
-        c.merit_profile.wedge_text,
-        "offset",
-        c.merit_profile.wedge.height,
-    )  # sur le tenon
-    with pytest.raises(ValueError, match="trop long"):
-        wedge_strokes()
+    monkeypatch.setattr(c.merit_profile.back_text, "height", top_arc_radius())
+    with pytest.raises(ValueError, match="trop grand"):
+        back_strokes()
 
 
-def test_wedge_text_refuses_an_unknown_variable(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_back_text_refuses_an_unknown_variable(monkeypatch: pytest.MonkeyPatch) -> None:
     """Une variable inconnue du gabarit est une erreur, qui nomme la variable."""
-    monkeypatch.setattr(c.merit_profile.wedge_text, "template", "{{title}} - {{auteur}}")
+    monkeypatch.setattr(c.merit_profile.back_text, "template", "{{title}} - {{auteur}}")
     with pytest.raises(ValueError, match="auteur"):
-        wedge_text()
+        back_text()
 
 
-def test_wedge_engraving_is_on_the_outer_face_of_the_wedge() -> None:
-    """Le texte est gravé sur la face extérieure du cale-pied, en travers de lui."""
-    plane = wedge_outer_plane()
-    engraving = wedge_engraving()
-    points = [
-        cast("Vector", plane.to_local_coords(v.center())) for v in engraving.vertices()
-    ]
-    # Il est dans le plan de la face extérieure, qui regarde à l'opposé du panneau arrière
-    assert all(pytest.approx(0, abs=TOLERANCE) == p.Z for p in points)
-    mid = wedge_plane()
-    assert pytest.approx(-c.materials.cardboard.thickness / 2, abs=TOLERANCE) == (
-        cast("Vector", mid.to_local_coords(plane.origin)).Z
-    )
-    # Il est perpendiculaire au cale-pied : plus large que long, et centré sur son axe
-    xs, ys = [p.X for p in points], [p.Y for p in points]
-    assert max(ys) - min(ys) > max(xs) - min(xs)
-    assert pytest.approx(0, abs=TOLERANCE) == (min(ys) + max(ys)) / 2
-    assert max(ys) < c.merit_profile.wedge.width / 2
-    # Son milieu est à `merit_profile.wedge_text.offset` du pli, avant le tenon
-    assert (min(xs) + max(xs)) / 2 == pytest.approx(
-        c.merit_profile.wedge_text.offset,
-        abs=c.merit_profile.wedge_text.size,
-    )
-    assert max(xs) < c.merit_profile.wedge.height
+def test_back_text_is_engraved_on_the_outer_face_of_the_back_panel() -> None:
+    """Le texte est sur la face extérieure du panneau arrière, en haut, lu de derrière."""
+    engraving = stand_engraving()
+    assert engraving.label == c.assembly.engraving.label
+    assert not engraving.solids()
+    assert len(engraving.wires()) == len(back_strokes())
+    # Il est dans le plan de la face extérieure, au-dessus du rivet, au milieu
+    for vertex in engraving.vertices():
+        assert pytest.approx(u.base_back, abs=TOLERANCE) == vertex.Y
+        assert vertex.Z > 0
+    box = engraving.bounding_box()
+    assert pytest.approx(0, abs=TOLERANCE) == box.center().X
+    assert pytest.approx(c.merit_profile.back_text.height, abs=TOLERANCE) == box.center().Z
+    assert hypot(box.max.X, box.max.Z) < top_arc_radius()
 
 
-def test_wedge_text_reads_from_outside_the_wedge() -> None:
-    """Le texte est lisible de l'extérieur, et son patron l'est de la face intérieure."""
-    plane = wedge_outer_plane()
-    # La face extérieure tourne le dos au centre du pliage, derrière le panneau arrière
-    hinge = Vector(0, u.base_back + c.construction.bend.radius, wedge_hinge_z())
-    assert (hinge - plane.origin).dot(plane.z_dir) < 0
-    # Les traits du patron sont ceux de la face intérieure, qui lui est opposée
-    inner = wedge_inner_plane()
-    assert inner.z_dir.dot(plane.z_dir) == pytest.approx(-1)
-    assert wedge_frame().z_dir.dot(u.to_sheet(inner).z_dir) == pytest.approx(1)
-    assert len(wedge_strokes()) == len(wedge_engraving().wires())
-    # Le texte extérieur est celui de l'intérieur, carton retourné autour de son axe : à la
-    # même place, et lu dans le sens normal depuis l'autre face
-    mid = wedge_plane()
-    turned = u.engrave(wedge_strokes(), inner).rotate(Axis(mid.origin, mid.x_dir), 180)
-    expected = sorted(
-        (round(v.X, 3), round(v.Y, 3), round(v.Z, 3)) for v in turned.vertices()
-    )
-    got = sorted(
-        (round(v.X, 3), round(v.Y, 3), round(v.Z, 3)) for v in wedge_engraving().vertices()
-    )
-    assert got == expected
+def test_back_text_reads_from_behind() -> None:
+    """Le texte est lisible de derrière : de gauche à droite, c'est vers -X."""
+    plane = back_outer_plane()
+    assert pytest.approx(-1) == plane.x_dir.X
+    assert pytest.approx(1) == plane.z_dir.Y  # la face regarde vers l'arrière
+    # Dans la tôle, dessinée vue de devant, le texte est retourné de gauche à droite
+    flat, read = back_sheet_strokes(), back_strokes()
+    for sheet, stroke in zip(flat, read, strict=True):
+        assert (
+            pytest.approx(
+                -stroke.bounding_box().center().X,
+            )
+            == sheet.bounding_box().center().X
+        )
+        assert (
+            pytest.approx(
+                stroke.bounding_box().center().Y,
+            )
+            == sheet.bounding_box().center().Y
+        )
 
 
 def test_wedge_is_folded_by_its_angle() -> None:
@@ -1050,34 +1024,6 @@ def test_wedge_cut_has_rounded_top_corners(body: Solid) -> None:
             and hypot(e.arc_center.X - center[0], e.arc_center.Z - center[1]) < TOLERANCE
         ]
         assert arcs, f"congé introuvable en {center}"
-
-
-def test_back_arc_follows_the_outer_diameter_of_the_dials_on_top() -> None:
-    """L'arc du panneau arrière est le demi-cercle du haut, centré sur le rivet."""
-    arc = back_arc()
-    assert arc.length == pytest.approx(pi * u.dial_radius)
-    for vertex in arc.vertices():
-        assert hypot(vertex.X, vertex.Y) == pytest.approx(u.dial_radius)
-        assert vertex.Y > -u.TOLERANCE
-    assert pytest.approx(u.dial_radius) == arc.bounding_box().max.Y
-
-
-def test_back_arc_engraving_is_on_the_face_of_the_back_panel_facing_the_dials() -> None:
-    """La gravure de l'arc est sur la face du panneau arrière côté cadrans, centrée."""
-    engraving = back_arc_engraving()
-    assert engraving.label == c.assembly.engraving.label
-    face = u.base_back - c.materials.cardboard.thickness
-    for vertex in engraving.vertices():
-        assert pytest.approx(face) == vertex.Y
-        assert hypot(vertex.X, vertex.Z) == pytest.approx(u.dial_radius)
-
-
-def test_stand_engraving_is_a_single_object_with_the_wedge_text_and_the_arc() -> None:
-    """Le texte du cale-pied et l'arc, sur la même face dépliée, ne font qu'un."""
-    engraving = stand_engraving()
-    assert engraving.label == c.assembly.engraving.label
-    assert len(engraving.wires()) == len(wedge_strokes()) + 1
-    assert not engraving.solids()
 
 
 def foot_area() -> float:
