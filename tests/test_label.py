@@ -53,8 +53,7 @@ def test_label_is_centered_on_slots(paper: Solid) -> None:
     # En hauteur, il est centré sur les fentes verticales
     assert (
         pytest.approx(
-            -c.merit_profile.display_stand.width / 2
-            + c.merit_profile.proposal_slots.height,
+            -c.merit_profile.display_stand.width / 2 + c.merit_profile.proposal_slots.y,
         )
         == center.Z
     )
@@ -77,25 +76,35 @@ def test_label_stays_on_wrap(paper: Solid) -> None:
 
 
 def test_label_engraves_the_slits_of_the_wrap() -> None:
-    """Les fentes verticales et leurs congés sont gravés sur le libellé."""
+    """Les fentes horizontales, arc de cercle compris, sont gravées sur le libellé."""
     slits = label_slits()
-    assert len(slits) == 2  # noqa: PLR2004 - gauche et droite
+    assert len(slits) == 2  # noqa: PLR2004 - bas et haut
+    slots = c.merit_profile.proposal_slots
     for slit, side in zip(slits, (-1, 1), strict=True):
         box = slit.bounding_box()
-        # Le trait vertical est à la moitié de l'écart, et les congés rentrent de `fillet`
-        edge = side * c.merit_profile.proposal_slots.spacing / 2
-        assert (box.max.X if side < 0 else box.min.X) == pytest.approx(
-            edge - side * c.construction.fillet.large,
+        # Le trait horizontal est à la moitié de l'écart du centre
+        assert (box.max.Y if side > 0 else box.min.Y) == pytest.approx(
+            side * slots.spacing / 2,
             abs=TOLERANCE,
         )
-        assert pytest.approx(0, abs=TOLERANCE) == box.center().Y
-        assert (
-            pytest.approx(c.accessories.proposal_sheets.height, abs=TOLERANCE) == box.size.Y
-        )
-        assert len(slit.edges().filter_by(GeomType.CIRCLE)) == 2  # noqa: PLR2004
-    # Ils tiennent sur le papier
+        assert pytest.approx(0, abs=TOLERANCE) == box.center().X
+        assert pytest.approx(slots.width, abs=TOLERANCE) == box.size.X
+        assert len(slit.edges().filter_by(GeomType.CIRCLE)) == 3  # noqa: PLR2004
+    # Ils encadrent le papier en hauteur
     outline = label_outline().bounding_box()
-    assert Compound(slits).bounding_box().size.X < outline.size.X
+    assert Compound(slits).bounding_box().size.Y > outline.size.Y
+
+
+def test_slit_width_is_independent_of_the_proposal_sheet_width(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Changer la largeur des feuilles ne change pas celle des fentes, et inversement."""
+    slits = Compound(label_slits()).bounding_box().size.X
+    monkeypatch.setattr(c.accessories.proposal_sheets, "width", 120)
+    assert pytest.approx(slits) == Compound(label_slits()).bounding_box().size.X
+    assert pytest.approx(120) == label_outline().bounding_box().size.X
+    monkeypatch.setattr(c.merit_profile.proposal_slots, "width", 100)
+    assert pytest.approx(100) == Compound(label_slits()).bounding_box().size.X
 
 
 def test_label_proposal_holds_text_and_slit_lines() -> None:

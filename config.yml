@@ -174,11 +174,13 @@ merit_profile:
     date_format: "%d/%m/%Y"
     spacing: 5 # écart entre deux lignes
 
-  # Fentes verticales (permettant de maintenir la feuille de proposition)
+  # Fentes horizontales (permettant de maintenir la feuille de proposition)
   proposal_slots:
-    spacing: 120 # écart entre les fentes verticales
-    height: 57 # hauteur du centre des fentes en partant du bas
-    tail: 15 # longueur des prolongements horizontaux
+    spacing: 54 # écart entre les fentes horizontales, haute et basse
+    y: 43 # hauteur du milieu entre les fentes en partant du bas
+    width: 60 # largeur des fentes, indépendante de celle des feuilles de proposition
+    arc_width: 30 # largeur de l'arc de cercle au milieu de chaque fente, vers le centre
+    arc_offset: 10 # décalage du centre de l'arc vers l'extérieur
 
   # Fente circulaire (permettant de maintenir la jauge)
   dipstick_slots:

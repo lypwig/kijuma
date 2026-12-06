@@ -963,7 +963,7 @@ def test_export_test_pieces_set_the_number_of_copies(
 
 
 def test_wrap_slits_are_cut_lines_on_the_wrap() -> None:
-    """Les fentes verticales sont des traits de découpe, placés sur le rabat développé."""
+    """Les fentes horizontales sont des traits de découpe, placés sur le rabat développé."""
     piece = flat_pieces(0)[0]
     slits = piece.cuts[-2:]
     assert [len(w.edges()) for w in slits] == [5, 5]
@@ -975,12 +975,15 @@ def test_wrap_slits_are_cut_lines_on_the_wrap() -> None:
     assert not arc.is_closed
     assert piece.outline.is_inside(arc.bounding_box().center())
 
-    # Elles sont écartées comme dans le rabat, leurs queues face à face
+    # Elles sont écartées comme dans le rabat, leurs arcs face à face
     boxes = [w.bounding_box() for w in slits]
     assert all(piece.outline.is_inside(b.center()) for b in boxes)
     assert (boxes[0].center() - boxes[1].center()).length == pytest.approx(
         c.merit_profile.proposal_slots.spacing
-        - (c.construction.fillet.large + c.merit_profile.proposal_slots.tail),
+        - (
+            c.merit_profile.proposal_slots.arc_width / 2
+            - c.merit_profile.proposal_slots.arc_offset
+        ),
         abs=0.01,
     )
 

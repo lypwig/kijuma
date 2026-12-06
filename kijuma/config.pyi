@@ -65,6 +65,37 @@ class _MeritProfileDisplayStand:
     width: int
     window_margin: int
 
+class _MeritProfileFoot:
+    width: int
+    tab_width: int
+    tab_depth: int
+    x: int
+    y: int
+
+class _MeritProfileWedge:
+    width: int
+    height: int
+    inset: int
+    angle: int
+    notch_position: int
+
+class _MeritProfileDials:
+    group_label: str
+    travel: int
+    diameter: int
+    disc_diameter: int
+    cut_angle: int
+    tab_height: int
+    smiley_size: int
+    outer_angle: int
+    window_width: int
+    window_angle: int
+    window_margin: int
+
+class _MeritProfileBackdrop:
+    group_label: str
+    slot_margin: int
+
 class _MeritProfileStrip:
     right_width: int
     left_width: int
@@ -77,20 +108,6 @@ class _MeritProfileStrip:
     corner_play: int
     corner_gap: int
 
-class _MeritProfileWedge:
-    width: int
-    height: int
-    inset: int
-    angle: int
-    notch_position: int
-
-class _MeritProfileFoot:
-    width: int
-    tab_width: int
-    tab_depth: int
-    x: int
-    y: int
-
 class _MeritProfileBackText:
     size: int
     height: int
@@ -100,29 +117,14 @@ class _MeritProfileBackText:
 
 class _MeritProfileProposalSlots:
     spacing: int
-    height: int
-    tail: int
+    y: int
+    width: int
+    arc_width: int
+    arc_offset: int
 
 class _MeritProfileDipstickSlots:
     diameter: int
     tail: int
-
-class _MeritProfileDials:
-    group_label: str
-    travel: int
-    diameter: int
-    disc_diameter: int
-    cut_angle: int
-    tab_height: int
-    smiley_size: int
-    window_width: int
-    outer_angle: int
-    window_angle: int
-    window_margin: int
-
-class _MeritProfileBackdrop:
-    group_label: str
-    slot_margin: int
 
 class _BookletGeneral:
     group_label: str
@@ -152,13 +154,13 @@ class _AccessoriesDipsticks:
     group_label: str
     floor_group_label: str
     participants: tuple[int, ...]
+    ear_length: float
+    bottom_depth: int
+    notch_width: int
     tick_length: float
     digit_size: float
     digit_gap: float
     digit_step_from: int
-    ear_length: float
-    bottom_depth: int
-    notch_width: int
 
 class _AccessoriesProposalSheets:
     group_label: str
@@ -252,14 +254,14 @@ class _Construction:
 class _MeritProfile:
     general: _MeritProfileGeneral
     display_stand: _MeritProfileDisplayStand
-    strip: _MeritProfileStrip
-    wedge: _MeritProfileWedge
     foot: _MeritProfileFoot
+    wedge: _MeritProfileWedge
+    dials: _MeritProfileDials
+    backdrop: _MeritProfileBackdrop
+    strip: _MeritProfileStrip
     back_text: _MeritProfileBackText
     proposal_slots: _MeritProfileProposalSlots
     dipstick_slots: _MeritProfileDipstickSlots
-    dials: _MeritProfileDials
-    backdrop: _MeritProfileBackdrop
 
 class _Booklet:
     general: _BookletGeneral

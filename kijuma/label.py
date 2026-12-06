@@ -1,4 +1,4 @@
-"""Le libellé de la proposition, en papier fin, tenu par les fentes verticales du rabat."""
+"""Le libellé de la proposition, en papier fin, tenu par les fentes horizontales."""
 
 from build123d import *
 
@@ -48,36 +48,26 @@ def label_location() -> Location:
     Retourne la place du libellé sur l'assemblage.
 
     Il est plaqué contre la face avant du rabat, qui est à y = 0, et centré sur le rivet
-    en largeur, entre les fentes verticales, et sur elles en hauteur.
+    en largeur, et à mi-hauteur entre les fentes horizontales.
     """
     return Location(
         (
             0,
             0,
-            -u.base_half + c.merit_profile.proposal_slots.height,
+            -u.base_half + c.merit_profile.proposal_slots.y,
         ),
     )
 
 
-def is_vertical(edge: Edge) -> bool:
-    """Retourne si l'arête est un segment vertical, dans le repère de l'esquisse."""
-    return abs(edge.start_point().X - edge.end_point().X) < u.TOLERANCE
-
-
 def label_slits() -> list[Wire]:
     """
-    Retourne les traits qui épousent les fentes verticales du rabat, centrés sur l'origine.
+    Retourne les traits qui épousent les fentes horizontales du rabat, centrés.
 
-    Ce sont les fentes elles-mêmes (trait vertical et congés), ramenées dans le repère du
-    libellé : gravées sur le papier, elles montrent où il se tient. Les prolongements
-    horizontaux sont laissés de côté : ils ne sont que dans les découpes du rabat.
+    Ce sont les fentes elles-mêmes (trait horizontal et arc de cercle), ramenées dans le
+    repère du libellé : gravées sur le papier, elles montrent où il se tient.
     """
     shift = Location((0, -label_location().position.Z, 0))
-    wires = []
-    for slit in wrap_slits():
-        edges = [e for e in slit.edges() if e.geom_type != GeomType.LINE or is_vertical(e)]
-        wires.append(Wire(edges).moved(shift))
-    return wires
+    return [slit.moved(shift) for slit in wrap_slits()]
 
 
 def label_engraving(text: str | None = None) -> list[Wire]:

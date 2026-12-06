@@ -385,56 +385,60 @@ def test_wrap_circular_slit_is_a_line_with_vertical_tails(body: Solid) -> None:
     assert not holes
 
 
-def test_wrap_vertical_slits_are_as_high_as_the_proposal_sheet() -> None:
-    """Chaque fente verticale a la hauteur du libellé, arrondis compris."""
-    middle = (
-        -c.merit_profile.display_stand.width / 2 + c.merit_profile.proposal_slots.height
-    )
-    for slit in wrap_slits():
-        box = slit.bounding_box()
-        assert (
-            pytest.approx(c.accessories.proposal_sheets.height, abs=TOLERANCE) == box.size.Y
-        )
-        assert pytest.approx(middle, abs=TOLERANCE) == (box.min.Y + box.max.Y) / 2
-        # Le trait vertical est sur l'axe, et les queues vont vers le centre
-        outer = max(abs(box.min.X), abs(box.max.X))
-        assert (
-            pytest.approx(c.merit_profile.proposal_slots.spacing / 2, abs=TOLERANCE)
-            == outer
-        )
-        tail = c.construction.fillet.large + c.merit_profile.proposal_slots.tail
-        assert pytest.approx(tail, abs=TOLERANCE) == box.size.X
-
-
-def test_wrap_vertical_slits_end_with_a_fillet_and_a_horizontal_tail() -> None:
-    """Chaque bout est un quart de cercle des gros arrondis, puis une queue plate."""
+def test_wrap_horizontal_slits_have_their_own_width() -> None:
+    """Chaque fente horizontale a sa largeur, centrée sur le rivet."""
+    slots = c.merit_profile.proposal_slots
+    middle = -c.merit_profile.display_stand.width / 2 + slots.y
     for slit, side in zip(wrap_slits(), (-1, 1), strict=True):
-        arcs = [e for e in slit.edges() if e.geom_type == GeomType.CIRCLE]
+        box = slit.bounding_box()
+        assert pytest.approx(slots.width, abs=TOLERANCE) == box.size.X
+        assert pytest.approx(0, abs=TOLERANCE) == box.center().X
+        # Le trait est à la moitié de l'écart du milieu, et l'arc va vers le centre
+        edge = middle + side * slots.spacing / 2
+        bulge = slots.arc_width / 2 - slots.arc_offset
+        assert pytest.approx(bulge, abs=TOLERANCE) == box.size.Y
+        assert (box.max.Y if side > 0 else box.min.Y) == pytest.approx(edge, abs=TOLERANCE)
+
+
+def test_wrap_horizontal_slits_have_a_shifted_arc_and_no_fillet() -> None:
+    """Chaque fente est 2 traits, 2 congés et un arc dont le centre est décalé."""
+    slots = c.merit_profile.proposal_slots
+    middle = -c.merit_profile.display_stand.width / 2 + slots.y
+    for slit, side in zip(wrap_slits(), (-1, 1), strict=True):
+        circles = [e for e in slit.edges() if e.geom_type == GeomType.CIRCLE]
+        (arc,) = [e for e in circles if e.radius == pytest.approx(slots.arc_width / 2)]
+        fillets = [e for e in circles if e is not arc]
+        assert len(fillets) == 2  # noqa: PLR2004 - un de chaque côté de l'arc
+        assert all(f.radius == pytest.approx(c.construction.fillet.large) for f in fillets)
         lines = [e for e in slit.edges() if e.geom_type == GeomType.LINE]
-        assert len(arcs) == 2  # noqa: PLR2004 - un par bout
-        assert all(a.radius == pytest.approx(c.construction.fillet.large) for a in arcs)
-        assert all(
-            a.arc_center.X * side < c.merit_profile.proposal_slots.spacing / 2 for a in arcs
+        assert len(lines) == 2  # noqa: PLR2004
+        assert all(abs(e.start_point().Y - e.end_point().Y) < TOLERANCE for e in lines)
+
+        # Le centre est au milieu du trait, décalé vers l'extérieur
+        assert arc.radius == pytest.approx(slots.arc_width / 2)
+        center = arc.arc_center
+        assert pytest.approx(0, abs=TOLERANCE) == center.X
+        assert pytest.approx(
+            middle + side * (slots.spacing / 2 + slots.arc_offset),
+            abs=0.01,
+        ) == (center.Y)
+        # Et l'arc dépasse du trait vers le centre du libellé
+        box = arc.bounding_box()
+        assert (box.min.Y if side > 0 else box.max.Y) == pytest.approx(
+            middle + side * (slots.spacing / 2 + slots.arc_offset - slots.arc_width / 2),
+            abs=TOLERANCE,
         )
 
-        tails = [
-            e
-            for e in lines
-            if e.length == pytest.approx(c.merit_profile.proposal_slots.tail)
-        ]
-        assert len(tails) == 2  # noqa: PLR2004
-        for tail in tails:
-            # Horizontale, et menant vers le centre du rabat
-            xs = sorted(abs(v.X) for v in (tail.start_point(), tail.end_point()))
-            assert pytest.approx(tail.end_point().Y) == tail.start_point().Y
-            assert (
-                pytest.approx(
-                    c.merit_profile.proposal_slots.spacing / 2
-                    - c.construction.fillet.large,
-                )
-                == xs[1]
-            )
-            assert pytest.approx(xs[1] - c.merit_profile.proposal_slots.tail) == xs[0]
+
+def test_wrap_slit_arc_must_fit_the_slit(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Un arc plus grand que la fente, ou qui ne dépasse pas du trait, est refusé."""
+    monkeypatch.setattr(c.merit_profile.proposal_slots, "arc_width", 400)
+    with pytest.raises(ValueError, match="arc_width"):
+        wrap_slits()
+    monkeypatch.setattr(c.merit_profile.proposal_slots, "arc_width", 30)
+    monkeypatch.setattr(c.merit_profile.proposal_slots, "arc_offset", 15)
+    with pytest.raises(ValueError, match="arc_offset"):
+        wrap_slits()
 
 
 def test_wrap_lines_lie_on_both_faces_of_the_wrap(body: Solid) -> None:
@@ -451,11 +455,11 @@ def test_wrap_lines_lie_on_both_faces_of_the_wrap(body: Solid) -> None:
     assert ys == {0, round(c.materials.cardboard.thickness, 3)}
 
 
-def test_wrap_vertical_slits_are_a_single_open_line() -> None:
+def test_wrap_horizontal_slits_are_a_single_open_line() -> None:
     """Les fentes sont de simples traits : un fil ouvert, sans épaisseur."""
     for slit in wrap_slits():
         assert not slit.is_closed
-        assert len(slit.edges()) == 5  # noqa: PLR2004 - trait, 2 arcs, 2 queues
+        assert len(slit.edges()) == 5  # noqa: PLR2004 - 2 traits, 2 congés, 1 arc
 
 
 def test_tab_hinge_extends_the_last_dial_engraving_line(body: Solid) -> None:

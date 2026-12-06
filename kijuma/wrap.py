@@ -21,51 +21,79 @@ def wrap_slot_arc() -> Edge:
     )
 
 
-def wrap_slot_height() -> float:
-    """Retourne la hauteur de l'axe d'une fente verticale : celle du libellé."""
-    return c.accessories.proposal_sheets.height
-
-
-def wrap_slot_vertical(side: int) -> Wire:
+def wrap_slot_horizontal(side: int) -> Wire:
     """
-    Retourne le trait de la fente verticale du côté `side` (-1 gauche, 1 droite) du rabat.
+    Retourne le trait de la fente horizontale du côté `side` (-1 bas, 1 haut) du libellé.
 
-    La fente n'a pas d'épaisseur : c'est un simple trait de découpe, vertical, dont chaque
-    bout se recourbe d'un quart de cercle, du rayon `construction.fillet.large`, vers le
-    centre, puis se prolonge de `merit_profile.proposal_slots.tail` à l'horizontale. Il a
-    la hauteur de `wrap_slot_height()`. Il est donné dans le repère de l'esquisse du rabat.
+    La fente n'a pas d'épaisseur : c'est un simple trait de découpe, horizontal, de la
+    largeur de `merit_profile.proposal_slots.width`, centré sur le rivet. Au milieu, il fait
+    un arc de cercle vers le centre du libellé, de la largeur de
+    `merit_profile.proposal_slots.arc_width`, dont le centre est décalé de
+    `merit_profile.proposal_slots.arc_offset` vers l'extérieur du trait. Le trait se
+    raccorde à l'arc de part et d'autre par un congé, du rayon `construction.fillet.large`.
+    Il est donné dans le repère de l'esquisse du rabat.
     """
-    radius = c.construction.fillet.large
-    x = side * c.merit_profile.proposal_slots.spacing / 2
-    middle = -u.base_half + c.merit_profile.proposal_slots.height
-    reach = wrap_slot_height() / 2 - radius
-    inward = -side
-    edges = [Edge.make_line((x, middle - reach), (x, middle + reach))]
+    slots = c.merit_profile.proposal_slots
+    radius = slots.arc_width / 2
+    y = -u.base_half + slots.y + side * slots.spacing / 2
+    reach = slots.width / 2
+    if slots.arc_offset >= radius:
+        message = (
+            f"merit_profile.proposal_slots.arc_offset ({slots.arc_offset:.4g}) doit être "
+            f"inférieur à la moitié de arc_width ({radius:.4g}) : sinon l'arc ne dépasse "
+            "pas du trait"
+        )
+        raise ValueError(message)
+    fillet = c.construction.fillet.large
+    offset = slots.arc_offset
+
+    # Chaque congé est un cercle sous le trait, tangent au trait et, de l'extérieur, à l'arc
+    # (centré en (0, offset), dans un repère dont l'axe v va vers l'extérieur du trait)
+    half = sqrt((radius + fillet) ** 2 - (offset + fillet) ** 2)
+    if half >= reach:
+        message = (
+            f"merit_profile.proposal_slots.arc_width ({2 * radius:.4g}) est trop grand : "
+            f"l'arc doit tenir dans la largeur de la fente, soit {2 * reach:.4g} au plus"
+        )
+        raise ValueError(message)
+
+    def point(x: float, v: float) -> tuple[float, float]:
+        return x, y + side * v
+
+    center = Vector(0, offset)
+    edges = [Edge.make_line(point(-reach, 0), point(-half, 0))]
+    arc_ends = []
     for sign in (-1, 1):
-        z = middle + sign * reach
-
-        # Le milieu du quart de cercle : à 45° du centre de l'arc
-        offset = radius * (1 - sqrt(0.5))
-        edges.append(
-            Edge.make_three_point_arc(
-                (x, z),
-                (x + inward * offset, z + sign * radius * sqrt(0.5)),
-                (x + inward * radius, z + sign * radius),
-            ),
+        # Le congé : tangent au trait en (sign * half, 0), puis à l'arc en `touch`
+        corner = Vector(sign * half, -fillet)
+        touch = center + (corner - center) * (radius / (radius + fillet))
+        bisector = (
+            Vector(0, fillet) + (center - corner) * (fillet / (radius + fillet))
+        ) / 2
+        middle = corner + bisector.normalized() * fillet
+        fillet_edge = Edge.make_three_point_arc(
+            point(sign * half, 0),
+            point(middle.X, middle.Y),
+            point(touch.X, touch.Y),
         )
-        end = x + inward * (radius + c.merit_profile.proposal_slots.tail)
-        edges.append(
-            Edge.make_line(
-                (x + inward * radius, z + sign * radius),
-                (end, z + sign * radius),
-            ),
-        )
+        arc_ends.append(touch)
+        edges.append(fillet_edge)
+    left, right = arc_ends
+    edges.insert(
+        2,
+        Edge.make_three_point_arc(
+            point(left.X, left.Y),
+            point(0, offset - radius),
+            point(right.X, right.Y),
+        ),
+    )
+    edges.append(Edge.make_line(point(half, 0), point(reach, 0)))
     return Wire(edges)
 
 
 def wrap_slits() -> list[Wire]:
-    """Retourne les traits des fentes verticales, dans le repère de l'esquisse du rabat."""
-    return [wrap_slot_vertical(side) for side in (-1, 1)]
+    """Retourne les traits des fentes horizontales, dans le repère du rabat."""
+    return [wrap_slot_horizontal(side) for side in (-1, 1)]
 
 
 def wrap_arc_slit() -> Wire:
@@ -84,7 +112,7 @@ def wrap_arc_slit() -> Wire:
 
 
 def wrap_cuts() -> list[Wire]:
-    """Retourne les traits des fentes du rabat : la circulaire, puis les verticales."""
+    """Retourne les traits des fentes du rabat : la circulaire, puis les horizontales."""
     return [wrap_arc_slit(), *wrap_slits()]
 
 
