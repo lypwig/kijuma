@@ -335,18 +335,44 @@ def cut_back_window(sheet: BuildSheet) -> None:
     for side, radius in radii.items():
         step = half - sqrt(radius**2 - level**2)
         top = min(large, step / 2 - u.min_gap)
-        # Le côté ne monte que jusqu'au début de l'arc du haut, qui lui est tangent : le
-        # congé du coin du haut ne dépasse pas ce qu'il reste de côté au-dessus du coin
-        rise = sqrt(top_arc_radius() ** 2 - half**2) - level
+
+        # Le côté du panneau ne monte que jusqu'au début de l'arc du haut, qui lui est
+        # tangent : le congé du coin du haut, plus long que ce côté, est tangent à l'arc
+        run = round_back_corner(sheet, side, top)
         corners = [
-            ((side * half, level), min(top, rise - u.min_gap)),
-            ((side * sqrt(radius**2 - level**2), level), top),
+            ((side * sqrt(radius**2 - level**2), level), min(top, step - u.min_gap - run)),
             ((-side * radius * dx, radius * dy), large),
             ((side * half, tab_line_end()[1]), large),
         ]
         for (x, y), size in corners:
             vertex = sheet.vertices().sort_by_distance((x, y, z))[0]
             fillet([vertex], size)
+
+
+def round_back_corner(sheet: BuildSheet, side: int, size: float) -> float:
+    """
+    Arrondit d'un congé de rayon `size` le coin haut de la découpe du panneau arrière.
+
+    C'est le coin entre le bord haut de la découpe, horizontal, et le côté du panneau, qui
+    se prolonge par l'arc du haut : le congé est tangent au bord et à l'arc, et peut
+    être plus grand que ce qu'il reste de côté. Retourne la longueur du bord qu'il prend.
+    """
+    half, level = u.base_half, back_window_level()
+    radius = top_arc_radius()
+
+    # Le centre du congé, dans l'arc, à `size` du bord ; la matière à retirer est entre
+    # le congé, le bord et l'arc, jusqu'au point où le congé touche l'arc
+    center_x = sqrt((radius - size) ** 2 - (level + size) ** 2)
+    center_y = level + size
+    touch_y = center_y * radius / (radius - size)
+    with BuildSketch(mode=Mode.PRIVATE) as corner:
+        with Locations(((center_x + half + 1) / 2, (level + touch_y) / 2)):
+            Rectangle(half + 1 - center_x, touch_y - level)
+        with Locations((center_x, center_y)):
+            Circle(size, mode=Mode.SUBTRACT)
+    corner = corner.sketch.mirror(Plane.YZ) if side < 0 else corner.sketch
+    u.sketch_on(sheet, Plane((0, 0, back_panel_z(sheet))), corner, Mode.SUBTRACT)
+    return half - center_x
 
 
 def round_back_top(sheet: BuildSheet) -> None:

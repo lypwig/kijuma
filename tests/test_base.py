@@ -832,10 +832,12 @@ def test_top_follows_a_single_arc_around_the_rivet(body: Solid) -> None:
     top = [v for v in face.vertices() if v.Z > 0]
     assert all(hypot(v.X, v.Z) <= radius + TOLERANCE for v in top)
 
-    # L'arc est tangent aux côtés : il va de l'un à l'autre, jusqu'à leur hauteur du rivet
+    # L'arc va d'un côté à l'autre, jusqu'à la hauteur du rivet : seuls les congés des coins
+    # de la découpe, qui lui sont tangents, le raccourcissent de leur rayon au plus
     arc = arcs[0].bounding_box()
-    assert pytest.approx(2 * half, abs=TOLERANCE) == arc.size.X
-    assert pytest.approx(0, abs=TOLERANCE) == arc.min.Z
+    large = c.construction.fillet.large
+    assert pytest.approx(2 * half, abs=large) == arc.size.X
+    assert 0 <= arc.min.Z < large
 
 
 def notch_area() -> float:
@@ -906,11 +908,11 @@ def test_back_panel_cut_has_rounded_top_corners(body: Solid) -> None:
     """Les 2 coins du bord haut de la découpe sont arrondis : au côté, et sur le cercle."""
     half, r = c.merit_profile.display_stand.width / 2, c.construction.fillet.large
     level = u.cut_height(half) - c.merit_profile.display_stand.window_margin
-    # Au côté, le coin est convexe : le centre est dans la matière, sous le bord du panneau.
-    # Le côté ne monte que jusqu'au rivet, où l'arc du haut lui est tangent : le congé ne
-    # dépasse pas ce qu'il reste de côté au-dessus du coin
-    side_r = min(r, max(0, -level) - u.min_gap)
-    side = (-half + side_r, level + side_r)
+    # Au côté, le coin est convexe : le centre est dans la matière, à `r` sous le bord et à
+    # `rayon du haut - r` du rivet : le congé est tangent au bord et à l'arc du haut, même
+    # s'il est plus grand que ce qu'il reste de côté au-dessus du coin
+    side_r = r
+    side = (-sqrt((half - r) ** 2 - (level + r) ** 2), level + side_r)
     # Sur le cercle, le coin est rentrant : le centre est dans la découpe, à `rayon + r`
     reach = sqrt((u.tab_base_radius + r) ** 2 - (level - r) ** 2)
     circle = (-reach, level - r)
