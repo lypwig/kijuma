@@ -335,8 +335,11 @@ def cut_back_window(sheet: BuildSheet) -> None:
     for side, radius in radii.items():
         step = half - sqrt(radius**2 - level**2)
         top = min(large, step / 2 - u.min_gap)
+        # Le côté ne monte que jusqu'au début de l'arc du haut, qui lui est tangent : le
+        # congé du coin du haut ne dépasse pas ce qu'il reste de côté au-dessus du coin
+        rise = sqrt(top_arc_radius() ** 2 - half**2) - level
         corners = [
-            ((side * half, level), top),
+            ((side * half, level), min(top, rise - u.min_gap)),
             ((side * sqrt(radius**2 - level**2), level), top),
             ((-side * radius * dx, radius * dy), large),
             ((side * half, tab_line_end()[1]), large),
@@ -346,43 +349,22 @@ def cut_back_window(sheet: BuildSheet) -> None:
             fillet([vertex], size)
 
 
-def top_extension() -> float:
-    """Retourne de combien le panneau arrière dépasse en haut, pour un arc sans coupure."""
-    return max(0, top_arc_radius() - u.base_half)
-
-
 def round_back_top(sheet: BuildSheet) -> None:
     """
     Arrondit le haut du panneau arrière, sur un arc centré sur le rivet, sans interruption.
 
-    Le panneau est plus haut que le carré du présentoir de `top_extension()`, pour que l'arc
-    le traverse d'un côté à l'autre : il n'y a pas de bord droit en haut, seulement les
-    côtés, qui rejoignent l'arc.
+    L'arc est tangent aux deux côtés du panneau : il n'y a pas de bord droit en haut, ni
+    d'angle à la jonction avec les côtés.
     """
     half, radius = u.base_half, top_arc_radius()
-    if radius < half:
-        msg = (
-            "merit_profile.display_stand.top_arc_margin "
-            f"({radius - u.dial_radius:.4g}) est trop petit : l'arc du haut doit couvrir "
-            f"la largeur du présentoir, soit {half - u.dial_radius:.4g} au moins"
-        )
-        raise ValueError(msg)
 
     # Ce qui dépasse du cercle, dans la moitié haute du panneau, et au-delà de ses bords
-    top = half + top_extension()
+    top = half
     with BuildSketch(mode=Mode.PRIVATE) as corners:
         with Locations((0, top)):
             Rectangle(4 * half, 2 * top)
         Circle(radius, mode=Mode.SUBTRACT)
     u.sketch_on(sheet, Plane((0, 0, back_panel_z(sheet))), corners.sketch, Mode.SUBTRACT)
-
-    # Congés des deux jonctions entre l'arc et les côtés droits du panneau, s'il y en a : à
-    # la tangente, il n'y a pas d'angle
-    reach, z = sqrt(radius**2 - half**2), back_panel_z(sheet)
-    if reach > u.min_gap:
-        for side in (-1, 1):
-            vertex = sheet.vertices().sort_by_distance((side * half, reach, z))[0]
-            fillet([vertex], c.construction.fillet.large)
 
 
 def round_tips(sheet: BuildSheet) -> None:

@@ -796,16 +796,23 @@ def test_back_text_is_engraved_on_the_back_panel_of_the_pattern() -> None:
             assert piece.outline.is_inside(vertex.center(), tolerance=1e-3)
     # C'est une copie du texte, non retournée : mêmes dimensions
     text = Compound(back_strokes()).bounding_box()
-    assert pytest.approx((text.size.X, text.size.Y), abs=1e-3) == (box.size.X, box.size.Y)
+    outline = piece.outline.bounding_box()
+    upright = outline.size.Y > outline.size.X
+    sizes = (box.size.X, box.size.Y) if upright else (box.size.Y, box.size.X)
+    assert pytest.approx((text.size.X, text.size.Y), abs=1e-3) == sizes
     # Il est centré sur l'axe du présentoir, à `back_text.height` au-dessus du rivet, dont
     # l'arc du haut est à `top_arc_radius` du dessus du patron
-    outline = piece.outline.bounding_box()
-    assert pytest.approx(outline.center().X, abs=1e-3) == box.center().X
-    top = outline.max.Y - top_arc_radius()
-    assert pytest.approx(top + c.merit_profile.back_text.height, abs=1e-3) == box.center().Y
+    height, radius = c.merit_profile.back_text.height, top_arc_radius()
+    # Le dépliage pose le panneau dans un sens qui dépend de la forme : debout, ou tourné
+    # d'un quart de tour vers la gauche, le haut du présentoir étant alors à gauche
+    along = (lambda v: v.X) if upright else (lambda v: v.Y)
+    up = (lambda v: v.Y) if upright else (lambda v: -v.X)
+    top = up(outline.max) if upright else up(outline.min)
+    assert pytest.approx(along(outline.center()), abs=1e-3) == along(box.center())
+    assert pytest.approx(top - radius + height, abs=1e-3) == up(box.center())
     # Lu de l'extérieur, le texte va de gauche à droite sur le patron, comme à l'origine
     for wire, stroke in zip(piece.engravings, back_strokes(), strict=True):
-        shift = wire.bounding_box().center().X - outline.center().X
+        shift = along(wire.bounding_box().center()) - along(outline.center())
         assert shift == pytest.approx(stroke.bounding_box().center().X, abs=1e-3)
 
 

@@ -57,7 +57,6 @@ class _MeritProfileDisplayStand:
     group_label: str
     size: int
     wrap_length: int
-    top_arc_margin: float
     window_margin: int
 
 class _MeritProfileStrip:

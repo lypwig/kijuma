@@ -21,7 +21,6 @@ from .strips import (
     round_back_top,
     round_tips,
     strips,
-    top_extension,
 )
 from .wedge import fold_wedge
 
@@ -55,7 +54,7 @@ def base_sheet() -> tuple[Part, BuildSheet]:
 
                 # Le panneau arrière dépasse en haut, pour un arc sans interruption
                 size = c.merit_profile.display_stand.size
-                flange(bottom, angle=-90, length=size + top_extension())
+                flange(bottom, angle=-90, length=size)
 
             # Le carré avant devient le rabat : découpe en V et disque, et rivet
             with BuildSketch(mode=Mode.SUBTRACT):

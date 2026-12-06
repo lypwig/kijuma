@@ -812,15 +812,13 @@ def back_face(body: Solid) -> Face:
 def test_top_follows_a_single_arc_around_the_rivet(body: Solid) -> None:
     """Le haut du panneau arrière est un seul arc centré sur le rivet, sans bord droit."""
     radius, half = top_arc_radius(), c.merit_profile.display_stand.size / 2
-    assert radius == pytest.approx(
-        u.dial_radius + c.merit_profile.display_stand.top_arc_margin,
-    )
+    assert radius == pytest.approx(half)
     face = back_face(body)
     arcs = [
         e
         for e in face.edges()
         if e.geom_type == GeomType.CIRCLE
-        and e.radius > c.merit_profile.display_stand.size / 2
+        and e.radius > c.merit_profile.display_stand.size / 2 - TOLERANCE
     ]
     assert len(arcs) == 1
     assert arcs[0].radius == pytest.approx(radius, abs=TOLERANCE)
@@ -836,29 +834,10 @@ def test_top_follows_a_single_arc_around_the_rivet(body: Solid) -> None:
     top = [v for v in face.vertices() if v.Z > 0]
     assert all(hypot(v.X, v.Z) <= radius + TOLERANCE for v in top)
 
-    # Il n'y a plus de bord droit en haut : seuls les côtés montent, jusqu'à l'arc, que le
-    # congé écarte d'au plus 2 `construction.fillet.large` du coin vif
-    reach = sqrt(radius**2 - half**2)
-    lines = [e for e in face.outer_wire().edges() if e.geom_type == GeomType.LINE]
-    assert all(reach + TOLERANCE >= e.bounding_box().max.Z for e in lines)
-    uprights = [v for v in top if abs(v.X) == pytest.approx(half, abs=TOLERANCE)]
-    assert (
-        reach - 2 * c.construction.fillet.large
-        <= max(v.Z for v in uprights)
-        <= reach + 2 * c.construction.fillet.large
-    )
-
-
-def test_top_arc_must_cover_the_width(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Un arc plus petit que le demi-côté du présentoir est refusé, avec le minimum."""
-    half = c.merit_profile.display_stand.size / 2
-    monkeypatch.setattr(
-        c.merit_profile.display_stand,
-        "top_arc_margin",
-        half - u.dial_radius - 1,
-    )
-    with pytest.raises(ValueError, match="top_arc_margin"):
-        base()
+    # L'arc est tangent aux côtés : il va de l'un à l'autre, jusqu'à leur hauteur du rivet
+    arc = arcs[0].bounding_box()
+    assert pytest.approx(2 * half, abs=TOLERANCE) == arc.size.X
+    assert pytest.approx(0, abs=TOLERANCE) == arc.min.Z
 
 
 def notch_area() -> float:
@@ -929,17 +908,20 @@ def test_back_panel_cut_has_rounded_top_corners(body: Solid) -> None:
     """Les 2 coins du bord haut de la découpe sont arrondis : au côté, et sur le cercle."""
     half, r = c.merit_profile.display_stand.size / 2, c.construction.fillet.large
     level = u.cut_height(half) - c.merit_profile.display_stand.window_margin
-    # Au côté, le coin est convexe : le centre est dans la matière, sous le bord du panneau
-    side = (-half + r, level + r)
+    # Au côté, le coin est convexe : le centre est dans la matière, sous le bord du panneau.
+    # Le côté ne monte que jusqu'au rivet, où l'arc du haut lui est tangent : le congé ne
+    # dépasse pas ce qu'il reste de côté au-dessus du coin
+    side_r = min(r, max(0, -level) - u.min_gap)
+    side = (-half + side_r, level + side_r)
     # Sur le cercle, le coin est rentrant : le centre est dans la découpe, à `rayon + r`
     reach = sqrt((u.tab_base_radius + r) ** 2 - (level - r) ** 2)
     circle = (-reach, level - r)
-    for center in (side, circle):
+    for center, radius in ((side, side_r), (circle, r)):
         arcs = [
             e
             for e in body.edges()
             if e.geom_type == GeomType.CIRCLE
-            and e.radius == pytest.approx(r, abs=TOLERANCE)
+            and e.radius == pytest.approx(radius, abs=TOLERANCE)
             and hypot(e.arc_center.X - center[0], e.arc_center.Z - center[1]) < TOLERANCE
         ]
         assert arcs, f"congé introuvable en {center}"

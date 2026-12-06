@@ -37,8 +37,8 @@ def tab_line_end() -> tuple[float, float]:
 
 
 def top_arc_radius() -> float:
-    """Retourne le rayon de l'arc de cercle du haut du présentoir, centré sur le rivet."""
-    return u.dial_radius + c.merit_profile.display_stand.top_arc_margin
+    """Retourne le rayon de l'arc du haut : centré sur le rivet, tangent aux côtés."""
+    return u.base_half
 
 
 def panel_gap() -> float:
