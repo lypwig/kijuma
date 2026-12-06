@@ -42,6 +42,16 @@ class Junction(NamedTuple):
     length: float  # longueur de l'encoche, le long de la droite
 
 
+def foot_position() -> tuple[float, float]:
+    """
+    Retourne le milieu du pli du pied depuis le rivet : x vers la droite, y vers le haut.
+
+    La config le donne en nombres positifs : `foot.x` vers la gauche, `foot.y` vers le bas.
+    """
+    foot = c.merit_profile.foot
+    return -foot.x, -foot.y
+
+
 def foot_angle() -> float:
     """Retourne l'angle du pli du pied, en radians : il se déduit de sa pose."""
     return radians(foot_pose().angle)
@@ -72,11 +82,11 @@ def plane_at(pose: Pose) -> Plane:
     C'est celui d'un pied à plat vers le haut, amené à la position du pied, puis tourné
     autour de lui, dans le sens trigonométrique vu de face.
     """
-    foot = c.merit_profile.foot
-    plane = bend_plane(foot.y, radians(pose.angle))
-    pivot = Location((foot.x, 0, foot.y))
+    x, y = foot_position()
+    plane = bend_plane(y, radians(pose.angle))
+    pivot = Location((x, 0, y))
     turn = Location((0, 0, 0), (0, -pose.rotation, 0))
-    return Plane(pivot * turn * pivot.inverse() * Location((foot.x, 0, 0)) * plane.location)
+    return Plane(pivot * turn * pivot.inverse() * Location((x, 0, 0)) * plane.location)
 
 
 def foot_plane() -> Plane:
@@ -126,7 +136,7 @@ def foot_pose() -> Pose:
         point = junction_at(pose).point
         return point[0] - goal[0], point[1] - goal[1]
 
-    pose = Pose(-START_TURN * foot.x, START_ANGLE)
+    pose = Pose(START_TURN * foot.x, START_ANGLE)
     for _ in range(NEWTON_STEPS):
         error = miss(pose)
         if max(abs(error[0]), abs(error[1])) < NEWTON_TOLERANCE:
@@ -253,17 +263,14 @@ def window_reach() -> float:
     son arc le plus loin du rivet, ou l'une des extrémités de l'arc.
     """
     foot, radius = c.merit_profile.foot, c.construction.fillet.large
+    x, y = foot_position()
     along, up = foot_axes()
     reach = 0.0
     for side in (-1, 1):
         edge = side * along[0], side * along[1]
         center = (
-            foot.x
-            + edge[0] * (foot.width / 2 - radius)
-            + up[0] * (window_height() - radius),
-            foot.y
-            + edge[1] * (foot.width / 2 - radius)
-            + up[1] * (window_height() - radius),
+            x + edge[0] * (foot.width / 2 - radius) + up[0] * (window_height() - radius),
+            y + edge[1] * (foot.width / 2 - radius) + up[1] * (window_height() - radius),
         )
         distance = hypot(*center)
         outward = center[0] / distance, center[1] / distance
@@ -307,14 +314,16 @@ def cut_foot(sheet: BuildSheet) -> None:
     """
     Découpe le pied dans le panneau arrière : un rectangle dont le bas est le pli.
 
-    Le pied est le milieu de son pli, à (`foot.x`, `foot.y`) du rivet. La découpe
-    est un peu plus longue que lui, car le pli en consomme une partie à plat. Son haut ne
-    doit pas sortir du diamètre des cadrans, sinon le trou se verrait depuis la face avant.
+    Le pied est le milieu de son pli, à `foot.x` à gauche et `foot.y` sous le rivet. La
+    découpe est un peu plus longue que lui, car le pli en consomme une partie à plat. Son
+    haut ne doit pas sortir du diamètre des cadrans, sinon le trou se verrait depuis la face
+    avant.
     """
     check_window()
     foot, pose = c.merit_profile.foot, foot_pose()
+    x, y = foot_position()
     height = window_height()
-    with BuildSketch(mode=Mode.PRIVATE) as window, Locations((foot.x, foot.y)):
+    with BuildSketch(mode=Mode.PRIVATE) as window, Locations((x, y)):
         Rectangle(
             foot.width,
             height,
@@ -328,8 +337,8 @@ def cut_foot(sheet: BuildSheet) -> None:
     along, up = foot_axes()
     for side in (-1, 1):
         point = (
-            foot.x + along[0] * side * foot.width / 2 + up[0] * height,
-            foot.y + along[1] * side * foot.width / 2 + up[1] * height,
+            x + along[0] * side * foot.width / 2 + up[0] * height,
+            y + along[1] * side * foot.width / 2 + up[1] * height,
             z,
         )
         vertex = sheet.vertices().sort_by_distance(point)[0]
@@ -368,8 +377,7 @@ def cut_notch(sheet: BuildSheet) -> None:
 def fold_foot(sheet: BuildSheet) -> None:
     """Plie le pied vers l'arrière, depuis le bas de sa découpe, et perce le cale-pied."""
     cut_foot(sheet)
-    foot = c.merit_profile.foot
-    target = foot.x, foot.y, back_panel_z(sheet)
+    target = *foot_position(), back_panel_z(sheet)
     edge = sheet.rims().sort_by_distance(target)[0]
 
     # La découpe n'a pas d'épaisseur : le pli a la largeur du pied

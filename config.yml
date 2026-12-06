@@ -129,8 +129,8 @@ merit_profile:
     width: 25
     tab_width: 15 # largeur du tenon
     tab_depth: 5 # profondeur du tenon
-    x: -25 # position horizontale du pied, depuis le rivet : positive vers la droite
-    y: -25 # position verticale du pied, depuis le rivet : positive vers le haut
+    x: 25 # écart du pied au rivet, vers la gauche
+    y: 25 # écart du pied au rivet, vers le bas
     # Son orientation et l'angle de son pli sont déduits de sa position et de celle de
     # l'encoche : le tenon doit y tomber
     edge_margin: 15 # matière entre le haut de la fenêtre du pied et le bord du carton

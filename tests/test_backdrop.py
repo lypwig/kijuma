@@ -9,7 +9,7 @@ from kijuma import config as c
 from kijuma import utils as u
 from kijuma.assembly import merit_profile
 from kijuma.backdrop import backdrop, backdrop_face, backdrop_slot, slot_lowest
-from kijuma.foot import foot_axes, window_height
+from kijuma.foot import foot_axes, foot_position, window_height
 from kijuma.pieces import backdrop_pieces
 from kijuma.strips import back_window_level, strips
 
@@ -83,12 +83,13 @@ def test_bottom_edges_are_tangent_to_the_ring_around_the_rivet(outline: Face) ->
 def test_backdrop_hides_the_foot_window(outline: Face) -> None:
     """Le haut de la fenêtre du pied, visible dans la découpe en V, est couvert."""
     foot = c.merit_profile.foot
+    x, y = foot_position()
     along, up = foot_axes()
     half = foot.width / 2
     for side in (-1, 1):
         corner = Vector(
-            foot.x + side * half * along[0] + window_height() * up[0],
-            foot.y + side * half * along[1] + window_height() * up[1],
+            x + side * half * along[0] + window_height() * up[0],
+            y + side * half * along[1] + window_height() * up[1],
             0,
         )
         assert corner.Y > 0
