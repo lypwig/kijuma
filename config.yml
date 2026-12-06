@@ -89,7 +89,6 @@ construction:
     diam: 5 # diamètre de la tige des rivets, et des trous qui la reçoivent
     head_diam: 8 # diamètre de la tête des rivets
     head_thickness: 1 # épaisseur de la tête des rivets
-    length: 4 # espace entre les 2 têtes des rivets
 
 # ========================
 # === Profil de mérite ===
@@ -99,6 +98,7 @@ merit_profile:
   # Paramètres globaux
   general:
     group_label: "Profil de mérite"
+    rivet_length: 5 # espace entre les 2 têtes du rivet
 
   # Présentoir (pièce principale du profil de mérite)
   display_stand:
@@ -187,6 +187,7 @@ booklet:
     width: 90
     height: 75
     rivet_inset: 7.5 # distance du rivet au coin haut gauche
+    rivet_length: 4 # espace entre les 2 têtes du rivet
 
   # Couverture
   cover:

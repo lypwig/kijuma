@@ -359,13 +359,13 @@ def test_rivet_length_leaves_a_gap_behind_the_cover(cover: Shape, pin: Shape) ->
         cover.bounding_box().max.Y + back_gap(),
         abs=TOLERANCE,
     )
-    assert back_gap() == pytest.approx(c.construction.rivets.length - stack_thickness())
+    assert back_gap() == pytest.approx(c.booklet.general.rivet_length - stack_thickness())
 
 
 def test_too_short_rivet_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
     """Un rivet plus court que la couverture et les pages est refusé."""
-    monkeypatch.setattr(c.construction.rivets, "length", 1)
-    with pytest.raises(ValueError, match=r"rivets\.length"):
+    monkeypatch.setattr(c.booklet.general, "rivet_length", 1)
+    with pytest.raises(ValueError, match="rivet_length"):
         back_gap()
 
 

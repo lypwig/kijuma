@@ -53,10 +53,11 @@ def back_gap() -> float:
     C'est ce qui reste de la longueur du rivet une fois la couverture et les pages posées.
     Lève ValueError si le rivet est trop court pour les contenir.
     """
-    gap = c.construction.rivets.length - stack_thickness()
+    length = c.booklet.general.rivet_length
+    gap = length - stack_thickness()
     if gap < 0:
         msg = (
-            f"construction.rivets.length ({c.construction.rivets.length}) est trop court : "
+            f"booklet.general.rivet_length ({length}) est trop court : "
             f"la couverture et les pages font {stack_thickness():.3g}"
         )
         raise ValueError(msg)
@@ -428,7 +429,7 @@ def booklet() -> Compound:
     depth += c.materials.cardboard.thickness
 
     # La tête avant est devant la couverture avant, la tête arrière à `back_gap` derrière
-    pin = rivet(c.construction.rivets.length)
+    pin = rivet(c.booklet.general.rivet_length)
     pin.locate(Location((x, -depth, z), (90, 0, 0)))
     pages_group = Compound(label=c.booklet.pages.group_label, children=pages)
     cover_group = Compound(label=c.booklet.cover.group_label, children=[cover()])

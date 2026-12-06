@@ -53,10 +53,10 @@ class _ConstructionRivets:
     diam: int
     head_diam: int
     head_thickness: int
-    length: int
 
 class _MeritProfileGeneral:
     group_label: str
+    rivet_length: int
 
 class _MeritProfileDisplayStand:
     group_label: str
@@ -88,7 +88,7 @@ class _MeritProfileFoot:
     tab_width: int
     tab_depth: int
     x: int
-    y: float
+    y: int
     edge_margin: int
 
 class _MeritProfileWedgeText:
@@ -127,6 +127,7 @@ class _BookletGeneral:
     width: int
     height: int
     rivet_inset: float
+    rivet_length: int
 
 class _BookletCover:
     group_label: str

@@ -109,7 +109,7 @@ def floor_test_board(right: float) -> Compound:
 def merit_profile() -> Compound:
     """Construit le profil de mérite : présentoir, rivet, cadrans, jauge et libellé."""
     base_part = base()
-    screw_part = rivet(c.construction.rivets.length)
+    screw_part = rivet(c.merit_profile.general.rivet_length)
 
     # Présentoir : siège de la tête du rivet sur la face avant de la jauge, axe Z vers -Y
     RigidJoint("screw_seat", base_part, Location((0, -u.rivet_seat, 0), (90, 0, 0)))
