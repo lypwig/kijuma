@@ -120,17 +120,27 @@ merit_profile:
 
   # Cale-pied (découpe en U sur le panneau arrière)
   wedge:
-    width: 40
-    height: 70
-    inset: 20 # position à partir du bas
+    width: 30
+    height: 50
+    inset: 15 # position à partir du bas
     tab_width: 20 # largeur du tenon
     tab_depth: 5 # profondeur du tenon
-    angle: 86 # angle du pli
+    angle: 100 # angle du pli
+
+  # Rabat (fenêtre à rabat sur le panneau arrière, plié depuis son pied)
+  flap:
+    width: 30
+    height: 90 # longueur du rabat, du pli au bout
+    angle: 145 # angle du pli
+    x: -30 # position horizontale du pied, depuis le rivet : positive vers la droite
+    y: -15 # position verticale du pied, depuis le rivet : positive vers le haut
+    rotation: 20 # position angulaire autour du pied, en °, dans le sens trigonométrique
+    # À 0°, le rabat part du pied vers le haut
 
   # Texte gravé sur le cale-pied
   wedge_text:
-    size: 2.5
-    offset: 35 # position du milieu du texte, depuis le pli du cale-pied
+    size: 2
+    offset: 15 # position du milieu du texte, depuis le pli du cale-pied
     template: "{{description}}\n{{title}} v{{version}}\n{{url}}\n{{date}}"
     date_format: "%d/%m/%Y"
     spacing: 5 # écart entre deux lignes

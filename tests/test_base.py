@@ -11,6 +11,7 @@ from kijuma import config as c
 from kijuma import utils as u
 from kijuma.base import base
 from kijuma.dial import tab_start
+from kijuma.flap import flap_plane
 from kijuma.layout import tab_line_start
 from kijuma.strips import Strip, strips, top_arc_radius
 from kijuma.wedge import (
@@ -658,7 +659,8 @@ def strip_width_at(body: Solid, strip: Strip, depth: float) -> float:
         v
         for solid in (body & slab).solids()
         for v in solid.vertices()
-        if hypot(v.X - center[0], v.Z - center[1]) < c.merit_profile.strip.right_width
+        # Le bec seulement, pas les rabats voisins du panneau arrière
+        if hypot(v.X - center[0], v.Z - center[1]) < strip.width / 2
     ]
     along = [(v.X - center[0]) * cos(angle) + (v.Z - center[1]) * sin(angle) for v in near]
     return max(along) - min(along)
@@ -1053,3 +1055,65 @@ def test_stand_engraving_is_a_single_object_with_the_wedge_text_and_the_arc() ->
     assert engraving.label == c.assembly.engraving.label
     assert len(engraving.wires()) == len(wedge_strokes()) + 1
     assert not engraving.solids()
+
+
+def flap_face(body: Solid) -> Face:
+    """Retourne la face extérieure du rabat, dans son repère : x le long de lui."""
+    flap = c.merit_profile.flap
+    area = flap.width * flap.height - 2 * corner_loss(c.construction.fillet.large)
+    return leg_face(body, flap_plane(), area / 2)
+
+
+def check_flap(body: Solid) -> None:
+    """Le rabat a la largeur et la longueur demandées, son pied est à sa position."""
+    flap = c.merit_profile.flap
+    face = flap_face(body)
+    box = face.bounding_box()
+    assert pytest.approx(flap.height, abs=TOLERANCE) == box.max.X
+    assert pytest.approx(flap.width, abs=TOLERANCE) == box.size.Y
+    assert pytest.approx(0, abs=TOLERANCE) == box.center().Y
+    # Les 2 coins du bout sont arrondis
+    area = flap.width * flap.height - 2 * corner_loss(c.construction.fillet.large)
+    assert pytest.approx(area, rel=1e-3) == face.area
+    # Le pied du rabat est à sa place : le milieu de son pli, depuis le rivet
+    plane = flap_plane()
+    angle = radians(flap.rotation)
+    foot = Vector(flap.x, 0, flap.y)
+    hinge = Vector(plane.origin.X, 0, plane.origin.Z)
+    reach = c.construction.bend.radius + c.materials.cardboard.thickness
+    assert (hinge - foot).length < reach + TOLERANCE
+    # Son pli est tourné de `flap.rotation` dans le plan du panneau arrière
+    along = plane.y_dir
+    assert abs(-along.X * sin(angle) + along.Z * cos(angle)) < TOLERANCE
+    # Il est plié vers l'arrière : son bout est derrière le dos
+    tip = cast("Vector", plane.from_local_coords(Vector(box.max.X, 0, 0)))
+    assert u.base_back < tip.Y
+
+
+def test_flap_is_folded_back_from_the_right_of_the_rivet(body: Solid) -> None:
+    """Le rabat part de son pied, à droite du rivet, vers l'arrière."""
+    flap = c.merit_profile.flap
+    assert flap.x > 0
+    check_flap(body)
+    # Le milieu du rabat est dans la matière : le plan moyen est celui du carton
+    middle = cast("Vector", flap_plane().from_local_coords(Vector(flap.height / 2, 0, 0)))
+    assert body.is_inside(middle)
+
+
+@pytest.mark.parametrize(
+    ("x", "y", "rotation", "angle"),
+    [(50, 20, 0, 90), (40, -5, 30, 60), (45, 10, -45, 120)],
+)
+def test_flap_follows_its_settings(
+    x: float,
+    y: float,
+    rotation: float,
+    angle: float,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """La position horizontale, verticale, angulaire et l'angle du rabat se règlent."""
+    for name, value in (("x", x), ("y", y), ("rotation", rotation), ("angle", angle)):
+        monkeypatch.setattr(c.merit_profile.flap, name, value)
+    monkeypatch.setattr(c.merit_profile.flap, "width", 24)
+    monkeypatch.setattr(c.merit_profile.flap, "height", 30)
+    check_flap(max(base().solids(), key=lambda s: s.volume))

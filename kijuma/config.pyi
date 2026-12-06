@@ -82,6 +82,14 @@ class _MeritProfileWedge:
     tab_depth: int
     angle: int
 
+class _MeritProfileFlap:
+    width: int
+    height: int
+    angle: int
+    x: int
+    y: int
+    rotation: int
+
 class _MeritProfileWedgeText:
     size: float
     offset: int
@@ -247,6 +255,7 @@ class _MeritProfile:
     display_stand: _MeritProfileDisplayStand
     strip: _MeritProfileStrip
     wedge: _MeritProfileWedge
+    flap: _MeritProfileFlap
     wedge_text: _MeritProfileWedgeText
     proposal_slots: _MeritProfileProposalSlots
     dipstick_slots: _MeritProfileDipstickSlots
