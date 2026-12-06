@@ -1,13 +1,13 @@
 """Le cadran de fond : un papier fixe derrière les cadrans, tenu par le tenon droit."""
 
-from math import cos, hypot, radians, sin
+from math import acos, atan2, cos, degrees, hypot, pi, radians, sin, sqrt
 from typing import NamedTuple
 
 from build123d import *
 
 from . import config as c
 from . import utils as u
-from .strips import strips
+from .strips import back_window_level, strips
 
 
 class Slot(NamedTuple):
@@ -48,39 +48,90 @@ def slot_lowest() -> float:
     return slot.center[1] - half
 
 
+def tangent_point(
+    point: tuple[float, float],
+    radius: float,
+    side: int,
+) -> tuple[float, float]:
+    """
+    Retourne où la tangente au cercle de centre le rivet, menée de `point`, le touche.
+
+    `side` choisit la tangente qui passe sous le cercle, à gauche (-1) ou à droite (1) : le
+    point de contact est du côté du bas du cercle.
+    """
+    distance = hypot(*point)
+    angle = atan2(point[1], point[0]) % (2 * pi) + side * -acos(radius / distance)
+    return radius * cos(angle), radius * sin(angle)
+
+
+def backdrop_outline() -> Face:
+    """
+    Construit le contour du fond, sans le rivet ni la fente.
+
+    C'est un disque du diamètre des cadrans, un peu plus que demi, et un anneau autour du
+    rivet. Les bords du bas relient le disque à l'anneau en lui étant tangents, pour ne pas
+    faire d'angle. À gauche, la tangente passe par le bord haut de la découpe du panneau
+    arrière, à la limite du disque que ce panneau laisse intact, et elle est au-dessus
+    au-delà. À droite, elle passe par le bord du disque, à `slot_margin` sous la fente.
+    """
+    radius, margin = u.dial_radius, c.merit_profile.backdrop.slot_margin
+    ring = c.construction.rivets.diam / 2 + margin
+    level = back_window_level()
+    edge = -sqrt(u.tab_base_radius**2 - level**2), level
+    low = min(level, slot_lowest() - margin)
+    right = sqrt(radius**2 - low**2), low
+
+    # À gauche, la tangente prolongée jusqu'au bord du disque
+    touch_left = tangent_point(edge, ring, -1)
+    along = (edge[0] - touch_left[0], edge[1] - touch_left[1])
+    norm = hypot(*along)
+    along = along[0] / norm, along[1] / norm
+    half = edge[0] * along[0] + edge[1] * along[1]
+    reach = -half + sqrt(half**2 - hypot(*edge) ** 2 + radius**2)
+    left = edge[0] + reach * along[0], edge[1] + reach * along[1]
+    touch_right = tangent_point(right, ring, 1)
+
+    def angle(point: tuple[float, float]) -> float:
+        return degrees(atan2(point[1], point[0]))
+
+    wire = Wire(
+        [
+            Edge.make_line((*left, 0), (*touch_left, 0)),
+            Edge.make_circle(
+                ring,
+                start_angle=angle(touch_left) % 360,
+                end_angle=angle(touch_right) % 360,
+            ),
+            Edge.make_line((*touch_right, 0), (*right, 0)),
+            Edge.make_circle(radius, start_angle=angle(right), end_angle=angle(left) % 360),
+        ],
+    )
+    face = Face(wire)
+
+    # Les 2 coins du bout du disque sont arrondis largement
+    corners = [v for v in face.vertices() if hypot(v.X, v.Y) > radius - 1]
+    return face.fillet_2d(c.construction.fillet.large, corners)
+
+
 def backdrop_face() -> Face:
     """
     Construit le contour du cadran de fond, dans le plan du présentoir.
 
     C'est un demi-disque du diamètre des cadrans, qui ne couvre que la partie visible par la
     découpe en V du panneau avant, dont la fenêtre du pied. Il est maintenu par le rivet, et
-    par le tenon droit, que reçoit une fente. Son bord plat passe à
-    `merit_profile.backdrop.slot_margin` sous la fente, et un anneau de la même largeur
-    entoure le rivet.
+    par le tenon droit, que reçoit une fente. Les bords du bas, tangents à l'anneau qui
+    entoure le rivet, évitent les angles.
     """
-    radius, margin = u.dial_radius, c.merit_profile.backdrop.slot_margin
-    low = slot_lowest() - margin
-    ring = c.construction.rivets.diam / 2 + margin
     slot = backdrop_slot()
-    with BuildSketch(mode=Mode.PRIVATE) as outline:
-        Circle(radius)
-        with Locations((0, low - radius)):
-            Rectangle(4 * radius, 2 * radius, mode=Mode.SUBTRACT)
-        Circle(ring)
-
-        # Les coins du bord plat sont arrondis largement, ceux de l'anneau finement
-        edge = [v for v in outline.vertices() if abs(v.Y - low) < u.TOLERANCE]
-        corners = [v for v in edge if hypot(v.X, v.Y) > radius - 1]
-        fillet(corners, c.construction.fillet.large)
-        fillet([v for v in edge if v not in corners], c.construction.fillet.light)
-        Circle(c.construction.rivets.diam / 2, mode=Mode.SUBTRACT)
+    with BuildSketch(mode=Mode.PRIVATE) as hole:
+        Circle(c.construction.rivets.diam / 2)
     with BuildSketch(mode=Mode.PRIVATE) as window:
         with Locations(slot.center):
             Rectangle(slot.length, slot.width, rotation=slot.angle)
 
         # La fente est étroite : les arrondis de ses petits côtés tiennent dans sa largeur
         fillet(window.vertices(), min(c.construction.fillet.light, 0.45 * slot.width))
-    return (outline.sketch - window.sketch).face()
+    return (backdrop_outline() - hole.sketch - window.sketch).face()
 
 
 def backdrop() -> Part:

@@ -1,6 +1,6 @@
 """Tests du cadran de fond : demi-disque de papier fixe, tenu par le tenon droit."""
 
-from math import cos, hypot, pi, radians, sin
+from math import cos, hypot, pi, radians, sin, sqrt
 
 import pytest
 from build123d import *
@@ -11,7 +11,7 @@ from kijuma.assembly import merit_profile
 from kijuma.backdrop import backdrop, backdrop_face, backdrop_slot, slot_lowest
 from kijuma.foot import foot_axes, window_height
 from kijuma.pieces import backdrop_pieces
-from kijuma.strips import strips
+from kijuma.strips import back_window_level, strips
 
 TOLERANCE = 0.01  # mm
 
@@ -30,7 +30,7 @@ def test_backdrop_is_a_half_disc_with_a_hole_and_a_slot(outline: Face) -> None:
     assert pytest.approx(u.dial_radius, abs=0.1) == box.max.X
     # Il s'arrête sous la fente, loin du haut : ce n'est qu'un demi-disque
     assert -c.merit_profile.backdrop.slot_margin - c.construction.rivets.diam < box.min.Y
-    assert pi * u.dial_radius**2 / 2 < outline.area < 0.55 * pi * u.dial_radius**2
+    assert pi * u.dial_radius**2 / 2 < outline.area < 0.65 * pi * u.dial_radius**2
     lengths = sorted(w.length for w in outline.inner_wires())
     assert len(lengths) == 2  # noqa: PLR2004 - le rivet, et la fente
     assert pytest.approx(pi * c.construction.rivets.diam, abs=TOLERANCE) == lengths[0]
@@ -42,13 +42,43 @@ def test_backdrop_surrounds_the_rivet_and_the_slot(outline: Face) -> None:
     assert (
         -c.construction.rivets.diam / 2 - margin + TOLERANCE > outline.bounding_box().min.Y
     )
-    assert slot_lowest() - margin < 0  # le bord plat est sous l'horizontale du rivet
-    # Autour de la fente, il reste un peu de papier de chaque côté
+    assert slot_lowest() - margin < 0  # le bord du bas est sous le niveau du rivet
+    # Au-delà du bout de la fente, il reste du papier
     slot = backdrop_slot()
-    far = slot.length / 2 + margin
+    far = slot.length / 2 + 1
     angle = radians(slot.angle)
     tip = Vector(slot.center[0] + far * cos(angle), slot.center[1] + far * sin(angle), 0)
     assert outline.is_inside(tip)
+
+
+def test_backdrop_leaves_the_left_cut_of_the_back_panel_free(outline: Face) -> None:
+    """Au-delà du disque intact du panneau arrière, le fond reste au-dessus du bord."""
+    level = back_window_level()
+    for radius in (u.tab_base_radius + 0.5, u.tab_base_radius + 2, u.tab_base_radius + 4):
+        x = -sqrt(radius**2 - level**2)
+        assert not outline.is_inside(Vector(x, level - 0.001, 0))
+        assert outline.is_inside(Vector(x, level + 4, 0))
+
+    # Le bord passe par le bord haut de la découpe, à la limite du disque intact
+    x = -sqrt(u.tab_base_radius**2 - level**2)
+    assert outline.is_inside(Vector(x, level + 0.05, 0))
+    assert not outline.is_inside(Vector(x, level - 0.05, 0))
+
+
+def test_bottom_edges_are_tangent_to_the_ring_around_the_rivet(outline: Face) -> None:
+    """Les bords du bas rejoignent l'anneau du rivet sans angle : ils lui sont tangents."""
+    ring = c.construction.rivets.diam / 2 + c.merit_profile.backdrop.slot_margin
+    wire = outline.outer_wire()
+    joints = [
+        v for v in wire.vertices() if hypot(v.X, v.Y) == pytest.approx(ring, abs=TOLERANCE)
+    ]
+    assert len(joints) == 2  # noqa: PLR2004 - un à gauche, un à droite
+    for joint in joints:
+        first, second = (e for e in wire.edges() if e.distance_to(joint) < TOLERANCE)
+        point = Vector(joint.X, joint.Y, 0)
+        a = first.tangent_at(first.param_at_point(point))
+        b = second.tangent_at(second.param_at_point(point))
+        assert abs(a.cross(b).length) < TOLERANCE
 
 
 def test_backdrop_hides_the_foot_window(outline: Face) -> None:

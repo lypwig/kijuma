@@ -147,6 +147,11 @@ def cut_strip_window(
         Rectangle(*window, rotation=angle, mode=Mode.SUBTRACT)
 
 
+def back_window_level() -> float:
+    """Retourne la hauteur du bord haut de la découpe, à gauche du panneau arrière."""
+    return u.cut_height(u.base_half) - c.merit_profile.display_stand.window_margin
+
+
 def cut_back_window(sheet: BuildSheet) -> None:
     """Découpe le côté gauche du panneau arrière, le long de l'arc de la gravure."""
     # La découpe est ouverte sur le côté : elle va du cercle de la gravure au bord du
@@ -154,7 +159,7 @@ def cut_back_window(sheet: BuildSheet) -> None:
     # bord de la découpe en V, au côté du panneau. Son bord bas est la découpe oblique du
     # tenon gauche, radiale.
     reach = 2 * c.merit_profile.display_stand.size
-    level = u.cut_height(u.base_half) - c.merit_profile.display_stand.window_margin
+    level = back_window_level()
     x, y = tab_line_start()
     scale = reach / hypot(x, y)
     with BuildSketch(mode=Mode.PRIVATE) as window:
