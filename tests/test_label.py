@@ -107,16 +107,16 @@ def test_label_proposal_holds_text_and_slit_lines() -> None:
 def test_proposal_texts_come_from_the_tuple_config(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """`viewer.ballot.propositions` accepte plusieurs propositions, en tuple."""
+    """`proposal_sheets.propositions` accepte plusieurs propositions, en tuple."""
     monkeypatch.setattr(
-        c.viewer.ballot,
+        c.accessories.proposal_sheets,
         "propositions",
         (" Pierre", " Paul ", "", "Jacques"),
     )
     assert proposal_texts() == ["Pierre", "Paul", "Jacques"]
     # Le libellé du rabat, sans texte donné, porte la 1ère proposition
     assert len(label_text()) == len(label_text("Pierre"))
-    monkeypatch.setattr(c.viewer.ballot, "propositions", (" ", ""))
+    monkeypatch.setattr(c.accessories.proposal_sheets, "propositions", (" ", ""))
     assert proposal_texts() == [""]
 
 

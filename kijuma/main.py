@@ -8,8 +8,8 @@ from .assembly import assembly
 
 show(assembly(), theme=c.viewer.ui.theme)
 
-scrutin = ",".join([str(v) for v in c.viewer.ballot.votes])
-assert len(c.viewer.ballot.votes) == len(c.merit_profile.dials.labels), (
+scrutin = ",".join([str(v) for v in c.merit_profile.dials.votes])
+assert len(c.merit_profile.dials.votes) == len(c.merit_profile.dials.labels), (
     f"Le scrutin ({scrutin}) est incompatible avec les "
     f"{len(c.merit_profile.dials.labels)} cadrans."
 )

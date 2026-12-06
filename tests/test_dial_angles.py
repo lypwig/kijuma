@@ -12,8 +12,8 @@ TOLERANCE = 1e-6  # degrés
 
 def test_there_is_one_vote_count_per_dial_and_they_make_the_participants() -> None:
     """Un nombre de participants par cadran, dont la somme est celle de la jauge."""
-    assert len(c.viewer.ballot.votes) == len(c.merit_profile.dials.labels)
-    assert sum(c.viewer.ballot.votes) == PARTICIPANTS_AMOUNT
+    assert len(c.merit_profile.dials.votes) == len(c.merit_profile.dials.labels)
+    assert sum(c.merit_profile.dials.votes) == PARTICIPANTS_AMOUNT
 
 
 def test_moves_start_with_the_first_alone_and_end_with_every_dial() -> None:
@@ -25,7 +25,7 @@ def test_moves_start_with_the_first_alone_and_end_with_every_dial() -> None:
 def test_each_move_is_the_vote_count_of_the_dial_left_behind() -> None:
     """Le déplacement de chaque groupe est celui des participants de sa dernière mention."""
     angles = [angle for _, angle in dial_moves()]
-    assert angles == pytest.approx([v * tick_step() for v in c.viewer.ballot.votes])
+    assert angles == pytest.approx([v * tick_step() for v in c.merit_profile.dials.votes])
 
 
 def test_angles_stay_within_the_travel() -> None:

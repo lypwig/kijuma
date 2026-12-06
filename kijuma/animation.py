@@ -15,7 +15,7 @@ def dial_moves() -> list[tuple[int, float]]:
     jusqu'à tous les cadrans. Les cadrans arrière bougent donc le plus, et le 1er finit sur
     le trait du maximum.
     """
-    votes, step = c.viewer.ballot.votes, tick_step()
+    votes, step = c.merit_profile.dials.votes, tick_step()
     return [(i + 1, votes[i] * step) for i in range(len(votes))]
 
 

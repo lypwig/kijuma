@@ -20,12 +20,6 @@ viewer:
   ui:
     theme: "dark" # "light", "dark" ou "browser"
 
-  # Paramètres du scrutin proposé sur le rendu
-  ballot:
-    votes: [5, 5, 5, 5, 5] # nombre de votes par mention
-    propositions: ["Pizza", "Burger", "Sushis"]
-    participants: [5, 10, 11, 12] # nombre de participants mentionnés sur les jauges
-
   # Placement des modèles sur la vue
   positions:
     x_gap: 30 # écart horizontal entre les éléments (libellés, jauges, présentoir, livret)
@@ -164,6 +158,7 @@ merit_profile:
   dials:
     group_label: "Cadrans"
     labels: ["Excellent", "Bien", "Passable", "Mauvais", "À rejeter"] # labels
+    votes: [5, 5, 5, 5, 5] # nombre de votes par mention, proposés sur le rendu
     colors: ["061", "8c4", "fe1", "f80", "d11"] # couleurs
     travel: 175 # angle de la course des cadrans
     diameter: 205 # diamètre extérieur
@@ -226,6 +221,7 @@ accessories:
   dipsticks:
     group_label: "Jauge"
     floor_group_label: "Jauges" # groupe des jauges au sol
+    participants: [5, 10, 11, 12] # nombre de participants mentionnés sur les jauges
     tick_length: 1.5 # longueur des petits traits
     digit_size: 3.5 # hauteur des chiffres
     digit_gap: 1.5 # distance entre le bout intérieur des traits et les chiffres
@@ -238,6 +234,7 @@ accessories:
   proposal_sheets:
     group_label: "Proposition"
     floor_group_label: "Propositions" # groupe des propositions au sol
+    propositions: ["Pizza", "Burger", "Sushis"] # propositions affichées sur le rendu
     width: 150
     height: 52.5
     text_size: 12

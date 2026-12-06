@@ -265,7 +265,7 @@ def paper_pieces(
     `export.pieces_amount.merit_profiles`.
 
     Il y a un libellé par proposition : sans `proposals`, ceux de
-    `viewer.ballot.propositions`. Sans `cards`, il n'y a qu'une jauge, avec
+    `accessories.proposal_sheets.propositions`. Sans `cards`, il n'y a qu'une jauge, avec
     `PARTICIPANTS_AMOUNT` participants. Il y a les pages de `booklets` exemplaires du
     livret, ou de `export.pieces_amount.booklets`.
     """

@@ -161,8 +161,8 @@ def test_load_file_is_checked(tmp_path: Path, text: str, message: str) -> None:
 
 def test_load_file_accepts_any_length_for_a_list(tmp_path: Path) -> None:
     """Une liste a n'importe quelle taille."""
-    file = write(tmp_path, "viewer:\n  ballot:\n    votes: [1, 2, 3]\n")
-    assert load_file(file) == {"viewer_ballot_votes": (1, 2, 3)}
+    file = write(tmp_path, "merit_profile:\n  dials:\n    votes: [1, 2, 3]\n")
+    assert load_file(file) == {"merit_profile_dials_votes": (1, 2, 3)}
 
 
 def test_load_file_refuses_a_missing_file(tmp_path: Path) -> None:

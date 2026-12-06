@@ -21,9 +21,11 @@ def label_outline() -> Face:
 
 
 def proposal_texts() -> list[str]:
-    """Retourne les propositions de `viewer.ballot.propositions`, au moins une (vide)."""
+    """Retourne les `proposal_sheets.propositions` de la config, au moins une (vide)."""
     return [
-        proposal for text in c.viewer.ballot.propositions if (proposal := text.strip())
+        proposal
+        for text in c.accessories.proposal_sheets.propositions
+        if (proposal := text.strip())
     ] or [
         "",
     ]
@@ -33,7 +35,7 @@ def label_text(text: str | None = None) -> list[Wire]:
     """
     Construit les traits du texte du libellé, d'une seule ligne, centrés sur l'origine.
 
-    Sans `text`, c'est la 1ère proposition de `viewer.ballot.propositions`.
+    Sans `text`, c'est la 1ère proposition de `accessories.proposal_sheets.propositions`.
     """
     return text_strokes(
         proposal_texts()[0] if text is None else text,

@@ -14,8 +14,8 @@ from kijuma.export import export
 def default_contents() -> Generator[None]:
     """Les tests ne dépendent pas du contenu, des feuilles ni des nombres de pièces."""
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(c.viewer.ballot, "propositions", ("Proposition",))
-        patch.setattr(c.viewer.ballot, "participants", ())
+        patch.setattr(c.accessories.proposal_sheets, "propositions", ("Proposition",))
+        patch.setattr(c.accessories.dipsticks, "participants", ())
         patch.setattr(c.export.paper_sheet, "by_color", False)
         patch.setattr(c.export.paper_sheet, "double_sided", False)
         for name in ("merit_profiles", "booklets", "test_boards"):

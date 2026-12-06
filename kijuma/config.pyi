@@ -9,11 +9,6 @@ class _ViewerAnimation:
 class _ViewerUi:
     theme: str
 
-class _ViewerBallot:
-    votes: tuple[int, ...]
-    propositions: tuple[str, ...]
-    participants: tuple[int, ...]
-
 class _ViewerPositions:
     x_gap: int
     y_gap: int
@@ -110,6 +105,7 @@ class _MeritProfileDipstickSlots:
 class _MeritProfileDials:
     group_label: str
     labels: tuple[str, ...]
+    votes: tuple[int, ...]
     colors: tuple[str, ...]
     travel: int
     diameter: int
@@ -154,6 +150,7 @@ class _AccessoriesGeneral:
 class _AccessoriesDipsticks:
     group_label: str
     floor_group_label: str
+    participants: tuple[int, ...]
     tick_length: float
     digit_size: float
     digit_gap: float
@@ -165,6 +162,7 @@ class _AccessoriesDipsticks:
 class _AccessoriesProposalSheets:
     group_label: str
     floor_group_label: str
+    propositions: tuple[str, ...]
     width: int
     height: float
     text_size: int
@@ -240,7 +238,6 @@ class _ExportEndLine:
 class _Viewer:
     animation: _ViewerAnimation
     ui: _ViewerUi
-    ballot: _ViewerBallot
     positions: _ViewerPositions
 
 class _Assembly:

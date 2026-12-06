@@ -396,7 +396,7 @@ def test_main_exports_what_the_config_says(
     export_to(
         tmp_path,
         export_cardboard_sheet_enable=False,
-        viewer_ballot_participants=(5,),
+        accessories_dipsticks_participants=(5,),
     )
     assert sorted(f.name for f in tmp_path.iterdir()) == sorted([PAPER_FILE, PDF_FILE])
 
@@ -430,12 +430,12 @@ def test_export_proposals_override_the_default_label(
     tmp_path: Path,
     export_to: Callable[..., None],
 ) -> None:
-    """Avec `viewer.ballot.propositions`, le SVG a un contour de plus par proposition."""
+    """Avec `proposal_sheets.propositions`, le SVG a un contour de plus par proposition."""
     export_to(
         tmp_path,
         export_cardboard_sheet_enable=False,
         export_pdf_enable=False,
-        viewer_ballot_propositions=("A", "B", "C"),
+        accessories_proposal_sheets_propositions=("A", "B", "C"),
     )
     root = ET.parse(tmp_path / PAPER_FILE).getroot()  # noqa: S314
     layers = svg_layers(root)
@@ -448,7 +448,7 @@ def test_default_proposals_come_from_the_comma_separated_config(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Sans `proposals`, il y a un libellé par proposition de la config."""
-    monkeypatch.setattr(c.viewer.ballot, "propositions", ("A", "B"))
+    monkeypatch.setattr(c.accessories.proposal_sheets, "propositions", ("A", "B"))
     labels = labelled(paper_pieces(booklets=0), c.accessories.proposal_sheets.group_label)
     assert labels == [
         f"{c.accessories.proposal_sheets.group_label} A",
@@ -551,7 +551,7 @@ def test_export_cards_add_cards(
         tmp_path,
         export_cardboard_sheet_enable=False,
         export_pdf_enable=False,
-        viewer_ballot_participants=(5, 8, 9),
+        accessories_dipsticks_participants=(5, 8, 9),
     )
     root = ET.parse(tmp_path / PAPER_FILE).getroot()  # noqa: S314
     layers = svg_layers(root)
@@ -580,7 +580,7 @@ def test_main_writes_one_file_per_sheet(
         tmp_path,
         export_cardboard_sheet_enable=False,
         export_pdf_enable=False,
-        viewer_ballot_participants=(5, 8),
+        accessories_dipsticks_participants=(5, 8),
     )
     names = sorted(f.name for f in tmp_path.iterdir())
     assert len(names) > 1
@@ -595,7 +595,7 @@ def test_export_paper_size_overrides_the_sheet(
     config = {
         "export_cardboard_sheet_enable": False,
         "export_pdf_enable": False,
-        "viewer_ballot_participants": (5, 8),
+        "accessories_dipsticks_participants": (5, 8),
     }
     export_to(
         tmp_path,

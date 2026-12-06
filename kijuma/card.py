@@ -12,12 +12,14 @@ from . import config as c
 from . import utils as u
 from .text import text_strokes
 
-PARTICIPANTS_AMOUNT = sum(c.viewer.ballot.votes)  # nombre de participants sur la jauge
+PARTICIPANTS_AMOUNT = sum(
+    c.merit_profile.dials.votes,
+)  # nombre de participants sur la jauge
 
 
 def card_counts() -> list[int]:
     """Retourne les nombres de participants des jauges, un par jauge."""
-    return list(c.viewer.ballot.participants) or [PARTICIPANTS_AMOUNT]
+    return list(c.accessories.dipsticks.participants) or [PARTICIPANTS_AMOUNT]
 
 
 @contextmanager

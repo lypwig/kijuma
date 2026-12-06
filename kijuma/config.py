@@ -2,7 +2,7 @@
 Valeurs de la config : celles de `config.yml`, remplacées par le fichier `--config`.
 
 Chaque section du fichier est un attribut de ce module, et chaque groupe un attribut de
-sa section : `config.viewer.ballot.votes`. Leurs types sont dans `config.pyi`.
+sa section : `config.merit_profile.dials.votes`. Leurs types sont dans `config.pyi`.
 """
 
 from types import SimpleNamespace

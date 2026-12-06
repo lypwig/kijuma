@@ -340,9 +340,9 @@ def test_card_has_an_ear_on_each_side() -> None:
 def test_card_counts_come_from_the_config(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """`viewer.ballot.participants` donne une jauge chacun, sinon le total des votes."""
+    """`dipsticks.participants` donne une jauge chacun, sinon le total des votes."""
     assert card_counts() == [card_module.PARTICIPANTS_AMOUNT]
-    monkeypatch.setattr(c.viewer.ballot, "participants", (5, 10, 11, 12, 25))
+    monkeypatch.setattr(c.accessories.dipsticks, "participants", (5, 10, 11, 12, 25))
     assert card_counts() == [5, 10, 11, 12, 25]
 
 
