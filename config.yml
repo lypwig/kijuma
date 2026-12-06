@@ -118,24 +118,27 @@ merit_profile:
     overhang: 1 # dépassement du bec derrière le panneau arrière
     notch_size: 0 # jeu horizontal entre le tenon et le fenêtre
 
-  # Cale-pied (découpe en U sur le panneau arrière)
+  # Cale-pied (découpe en U sur le panneau arrière, avec une encoche à son extrémité)
   wedge:
     width: 30
     height: 50
     inset: 15 # position à partir du bas
+    angle: 100 # angle du pli
+    notch_play: 0.2 # jeu entre le tenon du pied et l'encoche
+    notch_margin: 3 # matière minimale entre l'encoche et le bord du cale-pied
+
+  # Pied (fenêtre à rabat sur le panneau arrière, dont le tenon entre dans le cale-pied)
+  # Sa longueur est celle qui amène son tenon dans l'encoche du cale-pied, de même que
+  # l'orientation et la position de l'encoche et du tenon
+  foot:
+    width: 30
     tab_width: 20 # largeur du tenon
     tab_depth: 5 # profondeur du tenon
-    angle: 100 # angle du pli
-
-  # Rabat (fenêtre à rabat sur le panneau arrière, plié depuis son pied)
-  flap:
-    width: 30
-    height: 90 # longueur du rabat, du pli au bout
-    angle: 145 # angle du pli
+    angle: 156 # angle du pli
     x: -30 # position horizontale du pied, depuis le rivet : positive vers la droite
     y: -15 # position verticale du pied, depuis le rivet : positive vers le haut
-    rotation: 20 # position angulaire autour du pied, en °, dans le sens trigonométrique
-    # À 0°, le rabat part du pied vers le haut
+    rotation: 20.3 # position angulaire autour du pied, en °, dans le sens trigonométrique
+    # À 0°, le pied part de son pli vers le haut
 
   # Texte gravé sur le cale-pied
   wedge_text:

@@ -78,20 +78,21 @@ class _MeritProfileWedge:
     width: int
     height: int
     inset: int
+    angle: int
+    notch_play: float
+    notch_margin: int
+
+class _MeritProfileFoot:
+    width: int
     tab_width: int
     tab_depth: int
     angle: int
-
-class _MeritProfileFlap:
-    width: int
-    height: int
-    angle: int
     x: int
     y: int
-    rotation: int
+    rotation: float
 
 class _MeritProfileWedgeText:
-    size: float
+    size: int
     offset: int
     template: str
     date_format: str
@@ -255,7 +256,7 @@ class _MeritProfile:
     display_stand: _MeritProfileDisplayStand
     strip: _MeritProfileStrip
     wedge: _MeritProfileWedge
-    flap: _MeritProfileFlap
+    foot: _MeritProfileFoot
     wedge_text: _MeritProfileWedgeText
     proposal_slots: _MeritProfileProposalSlots
     dipstick_slots: _MeritProfileDipstickSlots

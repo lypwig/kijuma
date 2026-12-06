@@ -57,8 +57,8 @@ def wedge_plane() -> Plane:
 
 
 def wedge_length() -> float:
-    """Retourne la longueur du cale-pied, de la fin de son pli au bout de son tenon."""
-    return c.merit_profile.wedge.height + c.merit_profile.wedge.tab_depth
+    """Retourne la longueur du cale-pied, de la fin de son pli à son extrémité."""
+    return c.merit_profile.wedge.height
 
 
 def cut_wedge(sheet: BuildSheet) -> None:
@@ -84,24 +84,16 @@ def cut_wedge(sheet: BuildSheet) -> None:
 
 
 def trim_wedge(sheet: BuildSheet) -> None:
-    """Taille le tenon au bout du cale-pied, et arrondit ses coins."""
-    body, depth = c.merit_profile.wedge.height, c.merit_profile.wedge.tab_depth
-    width, tab = c.merit_profile.wedge.width, c.merit_profile.wedge.tab_width
-
-    # Le cale-pied est large de `width`, sauf son tenon, de `tab`. Les coins du bout du
-    # corps ont l'arrondi des angles, ceux du tenon et ses épaulements de petits arrondis.
+    """Arrondit les 2 coins de l'extrémité du cale-pied."""
+    length, width = wedge_length(), c.merit_profile.wedge.width
     with BuildSketch(mode=Mode.PRIVATE) as full:
-        Rectangle(body + depth, width, align=(Align.MIN, Align.CENTER))
+        Rectangle(length, width, align=(Align.MIN, Align.CENTER))
     with BuildSketch(mode=Mode.PRIVATE) as kept:
-        Rectangle(body, width, align=(Align.MIN, Align.CENTER))
-        with Locations((body, 0)):
-            Rectangle(depth, tab, align=(Align.MIN, Align.CENTER))
+        Rectangle(length, width, align=(Align.MIN, Align.CENTER))
         for side in (-1, 1):
-            fillet(pick_vertex(kept, (body, side * width / 2)), c.construction.fillet.large)
-            fillet(pick_vertex(kept, (body, side * tab / 2)), c.construction.fillet.light)
             fillet(
-                pick_vertex(kept, (body + depth, side * tab / 2)),
-                c.construction.fillet.light,
+                pick_vertex(kept, (length, side * width / 2)),
+                c.construction.fillet.large,
             )
     mid = u.to_sheet(wedge_plane())
     u.sketch_on(sheet, mid, full.sketch - kept.sketch, Mode.SUBTRACT)

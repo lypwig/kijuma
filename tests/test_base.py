@@ -11,7 +11,7 @@ from kijuma import config as c
 from kijuma import utils as u
 from kijuma.base import base
 from kijuma.dial import tab_start
-from kijuma.flap import flap_plane
+from kijuma.foot import foot_length, foot_plane, foot_points, junction, notch_length
 from kijuma.layout import tab_line_start
 from kijuma.strips import Strip, strips, top_arc_radius
 from kijuma.wedge import (
@@ -859,13 +859,17 @@ def test_top_corners_follow_an_arc_around_the_rivet(body: Solid) -> None:
     )
 
 
+def notch_area() -> float:
+    """Retourne l'aire attendue de l'encoche du cale-pied : un rectangle arrondi."""
+    thickness = junction().thickness
+    radius = min(c.construction.fillet.light, 0.45 * thickness)
+    return notch_length() * thickness - 4 * corner_loss(radius)
+
+
 def wedge_area() -> float:
-    """Retourne l'aire attendue de la face du cale-pied : le corps, plus le tenon."""
+    """Retourne l'aire attendue de la face du cale-pied : un rectangle, avec son encoche."""
     body = c.merit_profile.wedge.width * c.merit_profile.wedge.height
-    tab = c.merit_profile.wedge.tab_width * c.merit_profile.wedge.tab_depth
-    # Les arrondis du bout du corps retirent de la matière ; sur le tenon, ceux du bout en
-    # retirent et ceux des épaulements, rentrants, en ajoutent autant
-    return body + tab - 2 * corner_loss(c.construction.fillet.large)
+    return body - 2 * corner_loss(c.construction.fillet.large) - notch_area()
 
 
 @pytest.fixture(scope="module")
@@ -893,29 +897,20 @@ def test_back_has_a_wedge_cut_in_a_u_at_the_bottom(body: Solid) -> None:
     )
 
 
-def test_wedge_is_a_wide_body_with_a_narrow_tab(wedge: Face) -> None:
-    """Le cale-pied est large sur sa hauteur, puis un tenon plus étroit le prolonge."""
+def test_wedge_is_a_plain_body_with_a_notch(wedge: Face) -> None:
+    """Le cale-pied est un rectangle de sa largeur et sa hauteur, percé d'une encoche."""
     box = wedge.bounding_box()
-    body, depth = c.merit_profile.wedge.height, c.merit_profile.wedge.tab_depth
-    assert pytest.approx(body + depth, abs=TOLERANCE) == box.max.X
+    assert pytest.approx(c.merit_profile.wedge.height, abs=TOLERANCE) == box.max.X
     assert pytest.approx(c.merit_profile.wedge.width, abs=TOLERANCE) == box.size.Y
     assert pytest.approx(0, abs=TOLERANCE) == box.center().Y
-    tab = [v for v in wedge.vertices() if body + TOLERANCE < v.X]
-    assert tab
-    assert max(abs(v.Y) for v in tab) <= c.merit_profile.wedge.tab_width / 2 + TOLERANCE
-    assert pytest.approx(c.merit_profile.wedge.tab_width / 2, abs=TOLERANCE) == max(
-        abs(v.Y) for v in tab
-    )
+    assert len(wedge.inner_wires()) == 1  # l'encoche : plus de tenon
     assert pytest.approx(wedge_area(), abs=0.1) == wedge.area
 
 
 def test_wedge_corners_are_rounded(wedge: Face) -> None:
-    """Le bout du corps a les arrondis des angles, le tenon et ses épaulements de petits."""
+    """Les 2 coins du bout du cale-pied ont l'arrondi des angles."""
     arcs = [e for e in wedge.outer_wire().edges() if e.geom_type == GeomType.CIRCLE]
-    radii = sorted(round(e.radius, 3) for e in arcs)
-    assert radii == sorted(
-        [c.construction.fillet.light] * 4 + [c.construction.fillet.large] * 2,
-    )
+    assert [round(e.radius, 3) for e in arcs] == [c.construction.fillet.large] * 2
 
 
 def test_wedge_is_folded_backward(wedge: Face) -> None:
@@ -1057,63 +1052,104 @@ def test_stand_engraving_is_a_single_object_with_the_wedge_text_and_the_arc() ->
     assert not engraving.solids()
 
 
-def flap_face(body: Solid) -> Face:
-    """Retourne la face extérieure du rabat, dans son repère : x le long de lui."""
-    flap = c.merit_profile.flap
-    area = flap.width * flap.height - 2 * corner_loss(c.construction.fillet.large)
-    return leg_face(body, flap_plane(), area / 2)
+def foot_area() -> float:
+    """Retourne l'aire attendue de la face du pied : le corps et le tenon, sans arrondis."""
+    body, tab = foot_points()
+
+    def area(points: list[tuple[float, float]]) -> float:
+        pairs = zip(points, [*points[1:], points[0]], strict=True)
+        return abs(sum(x1 * y2 - x2 * y1 for (x1, y1), (x2, y2) in pairs)) / 2
+
+    return area(body) + area(tab)
 
 
-def check_flap(body: Solid) -> None:
-    """Le rabat a la largeur et la longueur demandées, son pied est à sa position."""
-    flap = c.merit_profile.flap
-    face = flap_face(body)
+def foot_face(body: Solid) -> Face:
+    """Retourne la face extérieure du pied, dans son repère : x le long de lui."""
+    return leg_face(body, foot_plane(), foot_area() / 2)
+
+
+def check_foot(body: Solid) -> None:
+    """Le pied est à sa position, plié de son angle, et son tenon est au bout."""
+    foot = c.merit_profile.foot
+    face = foot_face(body)
     box = face.bounding_box()
-    assert pytest.approx(flap.height, abs=TOLERANCE) == box.max.X
-    assert pytest.approx(flap.width, abs=TOLERANCE) == box.size.Y
-    assert pytest.approx(0, abs=TOLERANCE) == box.center().Y
-    # Les 2 coins du bout sont arrondis
-    area = flap.width * flap.height - 2 * corner_loss(c.construction.fillet.large)
-    assert pytest.approx(area, rel=1e-3) == face.area
-    # Le pied du rabat est à sa place : le milieu de son pli, depuis le rivet
-    plane = flap_plane()
-    angle = radians(flap.rotation)
-    foot = Vector(flap.x, 0, flap.y)
+    # Le coin du bout du tenon est arrondi : le bout est un peu en deçà du contour
+    assert (
+        foot_length() - c.construction.fillet.light < box.max.X <= foot_length() + TOLERANCE
+    )
+    assert pytest.approx(foot.width, abs=TOLERANCE) == box.size.Y
+    # Les arrondis du corps et du tenon retirent un peu de matière
+    assert foot_area() - 12 < face.area < foot_area()
+    # Le pied est à sa place : le milieu de son pli, depuis le rivet
+    plane = foot_plane()
+    angle = radians(foot.rotation)
     hinge = Vector(plane.origin.X, 0, plane.origin.Z)
     reach = c.construction.bend.radius + c.materials.cardboard.thickness
-    assert (hinge - foot).length < reach + TOLERANCE
-    # Son pli est tourné de `flap.rotation` dans le plan du panneau arrière
-    along = plane.y_dir
-    assert abs(-along.X * sin(angle) + along.Z * cos(angle)) < TOLERANCE
+    assert (hinge - Vector(foot.x, 0, foot.y)).length < reach + TOLERANCE
+    # Son pli est tourné de `foot.rotation` dans le plan du panneau arrière
+    assert abs(-plane.y_dir.X * sin(angle) + plane.y_dir.Z * cos(angle)) < TOLERANCE
     # Il est plié vers l'arrière : son bout est derrière le dos
     tip = cast("Vector", plane.from_local_coords(Vector(box.max.X, 0, 0)))
     assert u.base_back < tip.Y
 
 
-def test_flap_is_folded_back_from_the_right_of_the_rivet(body: Solid) -> None:
-    """Le rabat part de son pied, à droite du rivet, vers l'arrière."""
-    flap = c.merit_profile.flap
-    assert flap.x > 0
-    check_flap(body)
-    # Le milieu du rabat est dans la matière : le plan moyen est celui du carton
-    middle = cast("Vector", flap_plane().from_local_coords(Vector(flap.height / 2, 0, 0)))
+def test_foot_is_folded_back_from_the_panel(body: Solid) -> None:
+    """Le pied part de son pli du panneau arrière, vers l'arrière, jusqu'au cale-pied."""
+    check_foot(body)
+    # Son milieu est dans la matière : le plan moyen est celui du carton
+    middle = cast("Vector", foot_plane().from_local_coords(Vector(foot_length() / 2, 0, 0)))
     assert body.is_inside(middle)
+
+
+def test_tab_goes_through_the_notch_of_the_wedge(wedge: Face) -> None:
+    """Le tenon, centré sur la droite d'intersection des 2 plans, traverse l'encoche."""
+    junc, foot = junction(), foot_plane()
+    # Le milieu du tenon est sur le cale-pied, au centre de l'encoche
+    local = cast(
+        "Vector",
+        wedge_plane().to_local_coords(foot.from_local_coords(Vector(junc.reach, 0, 0))),
+    )
+    assert pytest.approx(0, abs=TOLERANCE) == local.Z
+    assert pytest.approx(junc.point, abs=TOLERANCE) == (local.X, local.Y)
+    # L'encoche de la face est là, de la bonne aire
+    notch = wedge.inner_wires()[0]
+    center = notch.bounding_box().center()
+    assert pytest.approx(junc.point, abs=TOLERANCE) == (center.X, center.Y)
+    # Le tenon est allongé le long de la droite, comme l'encoche : ses bouts y rentrent
+    line = Vector(junc.line[0], junc.line[1], 0)
+    half = c.merit_profile.foot.tab_width / 2
+    for side in (-1, 1):
+        end = foot.from_local_coords(Vector(junc.reach, 0, 0) + line * (side * half))
+        point = cast("Vector", wedge_plane().to_local_coords(end))
+        assert pytest.approx(0, abs=TOLERANCE) == point.Z
+        assert Face(notch).is_inside(Vector(point.X, point.Y, center.Z), TOLERANCE)
+
+
+def test_foot_and_wedge_cardboards_do_not_cross(body: Solid) -> None:
+    """Les cartons ne se traversent pas : la tôle est valide, d'un seul solide."""
+    assert body.is_valid
+    assert len(body.solids()) == 1
 
 
 @pytest.mark.parametrize(
     ("x", "y", "rotation", "angle"),
-    [(50, 20, 0, 90), (40, -5, 30, 60), (45, 10, -45, 120)],
+    [(-35, -10, 22.2, 157.5), (-28, -20, 20.3, 155.6)],
 )
-def test_flap_follows_its_settings(
+def test_foot_follows_its_settings(
     x: float,
     y: float,
     rotation: float,
     angle: float,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """La position horizontale, verticale, angulaire et l'angle du rabat se règlent."""
+    """La position, l'orientation et l'angle du pied se règlent, il vise l'encoche."""
     for name, value in (("x", x), ("y", y), ("rotation", rotation), ("angle", angle)):
-        monkeypatch.setattr(c.merit_profile.flap, name, value)
-    monkeypatch.setattr(c.merit_profile.flap, "width", 24)
-    monkeypatch.setattr(c.merit_profile.flap, "height", 30)
-    check_flap(max(base().solids(), key=lambda s: s.volume))
+        monkeypatch.setattr(c.merit_profile.foot, name, value)
+    check_foot(max(base().solids(), key=lambda s: s.volume))
+
+
+def test_foot_that_misses_the_notch_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Un pied dont le tenon ne tombe pas dans le cale-pied est refusé, avec sa position."""
+    monkeypatch.setattr(c.merit_profile.foot, "rotation", 0)
+    with pytest.raises(ValueError, match="encoche"):
+        junction()
