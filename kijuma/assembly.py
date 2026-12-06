@@ -91,7 +91,7 @@ def floor_test_board(right: float) -> Compound:
 
 
 def merit_profile() -> Compound:
-    """Construit le profil de mérite : présentoir, rivet, cadrans, jauge, libellé, etc."""
+    """Construit le profil de mérite : présentoir, rivet, cadrans, jauge et libellé."""
     base_part = base()
     screw_part = rivet(c.construction.rivets.length)
 
@@ -136,7 +136,7 @@ def merit_profile() -> Compound:
     dials_group.location = (
         Location((0, 0, 0), (0, u.travel_margin, 0)) * dials_group.location
     )
-    base_part.label = c.merit_profile.display_stand.group_label
+    base_part.label = c.materials.cardboard.label
 
     # La 1ère jauge et la 1ère proposition sont sur le rabat, les autres à plat au sol, à
     # gauche du présentoir : d'abord les jauges, puis les propositions, plus loin
@@ -158,9 +158,10 @@ def merit_profile() -> Compound:
     return Compound(
         label=c.merit_profile.general.group_label,
         children=[
-            base_part,
-            stand_engraving(),
-            wrap_lines(),
+            Compound(
+                label=c.merit_profile.display_stand.group_label,
+                children=[base_part, stand_engraving(), wrap_lines()],
+            ),
             screw_part,
             dials_group,
             card(first_count),

@@ -420,7 +420,7 @@ def test_booklet_is_apart_from_the_base_by_the_distance() -> None:
     # La distance se mesure au carton : le texte du pied est dessiné sur sa face intérieure
     profile = {p.label: p for p in children[c.merit_profile.general.group_label].children}
     gap = children[c.booklet.general.group_label].distance_to(
-        profile[c.merit_profile.display_stand.group_label],
+        profile[c.merit_profile.display_stand.group_label].children[0],
     )
     assert gap == pytest.approx(c.viewer.positions.x_gap, abs=TOLERANCE)
 
@@ -459,6 +459,18 @@ def test_assembly_groups_the_merit_profile_the_booklet_and_the_accessories() -> 
     assert c.merit_profile.display_stand.group_label in labels
     assert c.merit_profile.dials.group_label in labels
     assert c.booklet.general.group_label not in labels
+    # Le carton, la gravure et les fentes du présentoir sont dans leur propre groupe
+    assert c.materials.cardboard.label not in labels
+    assert c.assembly.engraving.label not in labels
+    assert c.assembly.cut.label not in labels
+    stand = next(
+        p for p in profile.children if p.label == c.merit_profile.display_stand.group_label
+    )
+    assert [p.label for p in stand.children] == [
+        c.materials.cardboard.label,
+        c.assembly.engraving.label,
+        c.assembly.cut.label,
+    ]
 
 
 def rgba(part: Shape) -> tuple[float, ...]:

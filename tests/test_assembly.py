@@ -60,7 +60,8 @@ POSITIONS = {
 def parts() -> list[Shape]:
     """Retourne le présentoir, le rivet et les cadrans de l'assemblage."""
     children = {c.label: c for c in merit_profile().children}
-    base_part = children[c.merit_profile.display_stand.group_label]
+    base_part = children[c.merit_profile.display_stand.group_label].children[0]
+    base_part.label = c.merit_profile.display_stand.group_label
     # Chaque cadran est un groupe avec ses smileys : seul son carton compte ici
     dials = []
     for group in children[c.merit_profile.dials.group_label].children:
