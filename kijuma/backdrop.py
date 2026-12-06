@@ -68,16 +68,16 @@ def backdrop_outline() -> Face:
     """
     Construit le contour du fond, sans le rivet ni la fente.
 
-    C'est un disque du diamètre des cadrans, un peu plus que demi, et un anneau autour du
-    rivet. Les bords du bas relient le disque à l'anneau en lui étant tangents, pour ne pas
-    faire d'angle. À gauche, la tangente passe par le bord haut de la découpe du panneau
-    arrière, à la limite du disque que ce panneau laisse intact, et elle est au-dessus
-    au-delà. À droite, elle passe par le bord du disque, à `slot_margin` sous la fente.
+    C'est un disque du diamètre intérieur des cadrans, un peu plus que demi, et un anneau
+    autour du rivet. Les bords du bas relient le disque à l'anneau en lui étant tangents,
+    pour ne pas faire d'angle. À gauche, la tangente passe par le bord haut de la découpe
+    du panneau arrière, au bord du disque, que ce panneau laisse intact. À droite, elle
+    passe par le bord du disque, à `slot_margin` sous la fente.
     """
-    radius, margin = u.dial_radius, c.merit_profile.backdrop.slot_margin
+    radius, margin = u.tab_base_radius, c.merit_profile.backdrop.slot_margin
     ring = c.construction.rivets.diam / 2 + margin
     level = back_window_level()
-    edge = -sqrt(u.tab_base_radius**2 - level**2), level
+    edge = -sqrt(radius**2 - level**2), level
     low = min(level, slot_lowest() - margin)
     right = sqrt(radius**2 - low**2), low
 
@@ -117,10 +117,10 @@ def backdrop_face() -> Face:
     """
     Construit le contour du cadran de fond, dans le plan du présentoir.
 
-    C'est un demi-disque du diamètre des cadrans, qui ne couvre que la partie visible par la
-    découpe en V du panneau avant, dont la fenêtre du pied. Il est maintenu par le rivet, et
-    par le tenon droit, que reçoit une fente. Les bords du bas, tangents à l'anneau qui
-    entoure le rivet, évitent les angles.
+    C'est un demi-disque du diamètre intérieur des cadrans, qui ne couvre que la partie
+    visible par la découpe en V du panneau avant, dont la fenêtre du pied. Il est maintenu
+    par le rivet, et par le tenon droit, que reçoit une fente. Les bords du bas, tangents
+    à l'anneau qui entoure le rivet, évitent les angles.
     """
     slot = backdrop_slot()
     with BuildSketch(mode=Mode.PRIVATE) as hole:
