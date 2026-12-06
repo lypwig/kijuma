@@ -122,7 +122,7 @@ class _MeritProfileProposalSlots:
 
 class _MeritProfileDipstickSlots:
     diameter: int
-    tail: int
+    tail: float
 
 class _BookletGeneral:
     group_label: str

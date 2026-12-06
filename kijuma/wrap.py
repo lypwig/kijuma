@@ -8,6 +8,7 @@ from build123d import *
 
 from . import config as c
 from . import utils as u
+from .card import card_ears
 from .layout import tab_line_start, top_arc_radius
 from .text import text_strokes
 
@@ -101,14 +102,45 @@ def wrap_arc_slit() -> Wire:
     Retourne le trait de la fente circulaire, dans le repère de l'esquisse du rabat.
 
     La fente n'a pas d'épaisseur : c'est un simple trait de découpe, l'arc dont chaque bout
-    se prolonge à la verticale vers le bas de `merit_profile.dipstick_slots.tail`.
+    descend à la verticale jusqu'au bas de la jauge (`accessories.dipsticks.bottom_depth`),
+    puis part à l'horizontale vers l'extérieur, le long de ce bas, sur la longueur
+    `merit_profile.dipstick_slots.tail`, mesurée depuis la verticale, congé compris. Ce
+    virage est arrondi d'un congé large, de `construction.fillet.large` au plus la
+    profondeur de la jauge.
     """
     arc = wrap_slot_arc()
-    down = Vector(0, -c.merit_profile.dipstick_slots.tail, 0)
-    tails = [
-        Edge.make_line(end, end + down) for end in (arc.start_point(), arc.end_point())
-    ]
-    return Wire([arc, *tails])
+    bottom = -c.accessories.dipsticks.bottom_depth
+    radius = min(c.construction.fillet.large, -bottom)
+    # Le bas de la jauge est droit jusqu'à l'arrondi de ses coins, au bord de l'excroissance
+    limit = abs(card_ears()[1][1][0]) - c.construction.fillet.large
+    tail = c.merit_profile.dipstick_slots.tail
+    reach = c.merit_profile.dipstick_slots.diameter / 2 + tail
+    edges = [arc]
+    for end in (arc.start_point(), arc.end_point()):
+        sign = 1 if end.X > 0 else -1
+        if limit < reach or tail < radius:
+            message = (
+                "merit_profile.dipstick_slots.diameter et .tail sont mal réglés : la "
+                "fente doit rester sur le bas droit de la jauge, après son congé"
+            )
+            raise ValueError(message)
+
+        # Le congé tourne vers l'extérieur : son centre est à `radius` du bas et du trait
+        center = Vector(end.X + sign * radius, bottom + radius, 0)
+        mid = center + Vector(-sign, -1, 0) * (radius * sqrt(0.5))
+        edges += [
+            Edge.make_line(end, Vector(end.X, bottom + radius, 0)),
+            Edge.make_three_point_arc(
+                (end.X, bottom + radius),
+                (mid.X, mid.Y),
+                (end.X + sign * radius, bottom),
+            ),
+            Edge.make_line(
+                (end.X + sign * radius, bottom),
+                (sign * reach, bottom),
+            ),
+        ]
+    return Wire(edges)
 
 
 def wrap_cuts() -> list[Wire]:

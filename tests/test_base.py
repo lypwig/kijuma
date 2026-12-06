@@ -332,29 +332,54 @@ def test_wrap_left_edge_follows_the_dial_engraving_circle(body: Solid) -> None:
     )
 
 
-def test_wrap_circular_slit_is_a_line_with_vertical_tails(body: Solid) -> None:
-    """La fente circulaire est un trait : l'arc et 2 queues verticales vers le bas."""
+def test_wrap_circular_slit_follows_the_bottom_of_the_dipstick(body: Solid) -> None:
+    """La fente circulaire est un trait : l'arc, puis des queues le long de la jauge."""
     slit = wrap_arc_slit()
     assert not slit.is_closed
-    arcs = [e for e in slit.edges() if e.geom_type == GeomType.CIRCLE]
-    tails = [e for e in slit.edges() if e.geom_type == GeomType.LINE]
-    assert len(arcs) == 1
-    assert arcs[0].radius == pytest.approx(c.merit_profile.dipstick_slots.diameter / 2)
-    assert len(tails) == 2  # noqa: PLR2004 - un par bout
-
-    # Chaque queue part d'un bout de l'arc, à la verticale, vers le bas
+    circles = [e for e in slit.edges() if e.geom_type == GeomType.CIRCLE]
+    lines = [e for e in slit.edges() if e.geom_type == GeomType.LINE]
     ring = c.merit_profile.dipstick_slots.diameter / 2
-    ends = 0, 180  # l'arc est un demi-cercle, centré vers le haut
-    expected = sorted((ring * cos(radians(a)), ring * sin(radians(a))) for a in ends)
-    for tail, target in zip(
-        sorted(tails, key=lambda t: t.center().X),
-        expected,
-        strict=True,
-    ):
-        top, bottom = sorted((tail.start_point(), tail.end_point()), key=lambda p: -p.Y)
-        assert tail.length == pytest.approx(c.merit_profile.dipstick_slots.tail)
-        assert pytest.approx(top.X, abs=TOLERANCE) == bottom.X
-        assert pytest.approx(target, abs=TOLERANCE) == (top.X, top.Y)
+    large = c.construction.fillet.large
+    (arc,) = [e for e in circles if e.radius == pytest.approx(ring)]
+    assert pytest.approx(0, abs=TOLERANCE) == arc.arc_center.X
+    # Un congé large à chaque virage, de part et d'autre de l'arc
+    fillets = [e for e in circles if e is not arc]
+    assert len(fillets) == 2  # noqa: PLR2004
+    assert all(f.radius == pytest.approx(large) for f in fillets)
+    assert len(lines) == 4  # noqa: PLR2004 - par bout, une verticale et une horizontale
+
+    # Chaque bout de l'arc descend à la verticale jusqu'au bas de la jauge...
+    bottom = -c.accessories.dipsticks.bottom_depth
+    verticals = sorted(
+        (e for e in lines if abs(e.start_point().X - e.end_point().X) < TOLERANCE),
+        key=lambda e: e.center().X,
+    )
+    assert len(verticals) == 2  # noqa: PLR2004
+    for line, x in zip(verticals, (-ring, ring), strict=True):
+        assert pytest.approx(x, abs=TOLERANCE) == line.center().X
+        assert pytest.approx(0, abs=TOLERANCE) == max(
+            line.start_point().Y,
+            line.end_point().Y,
+        )
+        # Elle s'arrête un congé avant le bas
+        assert pytest.approx(bottom + large, abs=TOLERANCE) == min(
+            line.start_point().Y,
+            line.end_point().Y,
+        )
+
+    # ... puis, après le congé, part à l'horizontale vers l'extérieur, à la hauteur du bas,
+    # jusqu'à l'arrondi des coins de la jauge
+    horizontals = [e for e in lines if e not in verticals]
+    reach = c.accessories.dipsticks
+    stop = ring + c.merit_profile.dipstick_slots.tail
+    limit = (u.disc_radius + reach.ear_length) * cos(radians(u.travel_margin)) - large
+    assert stop <= limit
+    for line in horizontals:
+        assert pytest.approx(bottom, abs=TOLERANCE) == line.start_point().Y
+        assert pytest.approx(bottom, abs=TOLERANCE) == line.end_point().Y
+        xs = sorted(abs(p.X) for p in (line.start_point(), line.end_point()))
+        assert pytest.approx(ring + large, abs=TOLERANCE) == xs[0]
+        assert pytest.approx(stop, abs=TOLERANCE) == xs[1]
 
     # Sans épaisseur, la fente n'évide pas le panneau : il n'a pas de bout arrondi de fente
     holes = [

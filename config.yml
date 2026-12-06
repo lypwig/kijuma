@@ -183,7 +183,7 @@ merit_profile:
   # Fente circulaire (permettant de maintenir la jauge)
   dipstick_slots:
     diameter: 50
-    tail: 10 # longueur des prolongements verticaux
+    tail: 10 # longueur des traits horizontaux qui prolongent l'arc
 
 # ==============
 # === Livret ===
