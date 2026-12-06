@@ -165,11 +165,6 @@ def wrap_corner_marks() -> list[Wire]:
     return marks
 
 
-def front_engraving() -> Compound:
-    """Construit la gravure de la face avant du rabat : les coins de la feuille."""
-    return u.engrave(wrap_corner_marks(), Plane.XZ)
-
-
 def back_text(today: date | None = None) -> str:
     """
     Retourne le texte du dos, d'après le gabarit `merit_profile.back_text.template`.
@@ -246,8 +241,21 @@ def back_sheet_strokes() -> list[Wire]:
 
 
 def stand_engraving() -> Compound:
-    """Construit la gravure du présentoir : le texte, sur la face extérieure du dos."""
-    return u.engrave(back_strokes(), back_outer_plane())
+    """
+    Construit la gravure du présentoir, d'un seul tenant.
+
+    Elle réunit le texte, sur la face extérieure du dos, et les coins de la feuille de
+    proposition, sur la face avant du rabat.
+    """
+    lines = [
+        *(w.moved(Location(back_outer_plane())) for w in back_strokes()),
+        *(w.moved(Location(Plane.XZ)) for w in wrap_corner_marks()),
+    ]
+    return u.painted(
+        Compound(lines),
+        c.assembly.engraving.label,
+        c.assembly.engraving.color,
+    )
 
 
 def wrap_arc_start() -> tuple[float, float]:

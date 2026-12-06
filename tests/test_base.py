@@ -40,7 +40,6 @@ from kijuma.wrap import (
     back_sheet_strokes,
     back_strokes,
     back_text,
-    front_engraving,
     stand_engraving,
     wrap_arc_slit,
     wrap_arc_start,
@@ -710,12 +709,16 @@ def test_back_text_is_engraved_on_the_outer_face_of_the_back_panel() -> None:
     engraving = stand_engraving()
     assert engraving.label == c.assembly.engraving.label
     assert not engraving.solids()
-    assert len(engraving.wires()) == len(back_strokes())
+    # La gravure est d'un seul tenant : le texte, puis les coins de la feuille, devant
+    marks = len(wrap_corner_marks())
+    assert len(engraving.wires()) == len(back_strokes()) + marks
+    text = Compound([w for w in engraving.wires() if w.center().Y > 1])
+    assert len(text.wires()) == len(back_strokes())
     # Il est dans le plan de la face extérieure, au-dessus du rivet, au milieu
-    for vertex in engraving.vertices():
+    for vertex in text.vertices():
         assert pytest.approx(u.base_back, abs=TOLERANCE) == vertex.Y
         assert vertex.Z > 0
-    box = engraving.bounding_box()
+    box = text.bounding_box()
     assert pytest.approx(0, abs=TOLERANCE) == box.center().X
     assert pytest.approx(c.merit_profile.back_text.height, abs=TOLERANCE) == box.center().Z
     assert hypot(box.max.X, box.max.Z) < top_arc_radius()
@@ -748,12 +751,10 @@ def test_corner_marks_frame_the_proposal_sheet() -> None:
 
 
 def test_corner_marks_are_engraved_on_the_front_face() -> None:
-    """Les coins sont gravés sur la face avant du rabat, à y = 0, sans épaisseur."""
-    engraving = front_engraving()
-    assert engraving.label == c.assembly.engraving.label
-    assert not engraving.solids()
-    assert len(engraving.wires()) == len(wrap_corner_marks())
-    assert all(pytest.approx(0, abs=TOLERANCE) == v.Y for v in engraving.vertices())
+    """Les coins sont gravés sur la face avant du rabat, à y = 0, avec le texte du dos."""
+    fronts = [w for w in stand_engraving().wires() if w.center().Y < 1]
+    assert len(fronts) == len(wrap_corner_marks())
+    assert all(pytest.approx(0, abs=TOLERANCE) == v.Y for w in fronts for v in w.vertices())
 
 
 def test_corner_marks_must_be_longer_than_the_fillet(

@@ -162,11 +162,11 @@ def test_every_engraving_is_labelled_the_same() -> None:
         *leaf_labels(accessories()),
         *leaf_labels(booklet()),
     ]
-    # Les cadrans et les pages du livret, le dos (texte du pied et arc), les coins de la
-    # feuille sur le rabat, la jauge, le libellé et la platine
+    # Les cadrans et les pages du livret, le présentoir (texte du dos et coins de la feuille
+    # sur le rabat), la jauge, le libellé et la platine
     assert (
         labels.count(c.assembly.engraving.label)
-        == 2 * len(c.materials.colored_paper.labels) + 5
+        == 2 * len(c.materials.colored_paper.labels) + 4
     )
     assert not {"Graduations", "Smileys", "Texte"} & set(labels)
 
