@@ -503,14 +503,17 @@ def test_pages_are_in_their_own_group() -> None:
     # Chaque page est un groupe : son papier, puis son smiley
     for group in children[1].children:
         assert [p.label for p in group.children] == [
-            group.label,
+            c.materials.paper.label,
             c.assembly.engraving.label,
         ]
 
 
-def test_pages_are_named_like_the_dials(pages: list[Shape]) -> None:
-    """Chaque page porte le label du cadran de même rang, de l'arrière à l'avant."""
-    assert [p.label for p in pages] == list(c.merit_profile.dials.labels)
+def test_page_groups_are_named_like_the_dials_and_the_paper_is_not(
+    pages: list[Shape],
+) -> None:
+    """Chaque groupe porte le label du cadran de même rang, sa feuille celui du papier."""
+    assert [g.label for g in page_groups()] == list(c.merit_profile.dials.labels)
+    assert {p.label for p in pages} == {c.materials.paper.label}
 
 
 def test_pages_pivot_around_the_rivet(pages: list[Shape], pin: Shape) -> None:

@@ -412,7 +412,11 @@ def booklet() -> Compound:
         strict=True,
     ):
         rank = len(pages)
-        page = u.painted(leaf(depth, u.PAPER_THICKNESS, slot=rank), label, color)
+        page = u.painted(
+            leaf(depth, u.PAPER_THICKNESS, slot=rank),
+            c.materials.paper.label,
+            color,
+        )
         parts = [page, smiley(rank, depth)]
         group = Compound(
             label=label,
