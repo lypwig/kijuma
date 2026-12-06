@@ -1,7 +1,7 @@
 """Vérifie la forme du présentoir : pied, rabat, tenons et dents."""
 
 from datetime import date
-from math import acos, asin, atan2, cos, degrees, hypot, pi, radians, sin, sqrt
+from math import asin, atan2, cos, degrees, hypot, pi, radians, sin, sqrt, tan
 from typing import cast
 
 import pytest
@@ -23,7 +23,7 @@ from kijuma.foot import (
     window_limit,
     window_reach,
 )
-from kijuma.layout import tab_line_start
+from kijuma.layout import tab_line_end, tab_line_start
 from kijuma.strips import Strip, strips, top_arc_radius
 from kijuma.wedge import (
     wedge_angle,
@@ -183,18 +183,7 @@ def bottom_fillet_center() -> tuple[float, float]:
 
 
 def corner_fillet_centers() -> list[tuple[float, float]]:
-    """Retourne les centres des arrondis du coin haut droit du rabat et du haut de l'arc."""
-    half = c.merit_profile.display_stand.size / 2
-    along = u.polar_point(1, u.travel_margin)
-
-    # Le coin haut droit : le centre est à `r` du bord de la découpe et du bord droit,
-    # vertical, sur la bissectrice des 2 bords, à `r / sin(angle / 2)` du coin
-    first, second = (-along[0], -along[1]), (0, -1)
-    bisector = first[0] + second[0], first[1] + second[1]
-    angle = acos(first[0] * second[0] + first[1] * second[1]) / 2
-    reach = c.construction.fillet.large / sin(angle) / hypot(*bisector)
-    corner = half + reach * bisector[0], u.cut_height(half) + reach * bisector[1]
-
+    """Retourne les centres des arrondis du haut des arcs, et du côté droit du rabat."""
     # Le haut de l'arc : le bord de la découpe, qui part du rivet, rejoint le cercle à angle
     # droit. Le centre est à `r` sous le bord, et à `rayon - r` du rivet : ses abscisses le
     # long du bord et en dessous de lui forment un triangle rectangle.
@@ -207,7 +196,17 @@ def corner_fillet_centers() -> list[tuple[float, float]]:
         -near * cos(angle) - c.construction.fillet.large * sin(angle),
         near * sin(angle) - c.construction.fillet.large * cos(angle),
     )
-    return [corner, arc]
+
+    # Le côté droit est symétrique du gauche : le haut de l'arc, son pied sur la découpe
+    # oblique, et la rencontre de celle-ci avec le côté du présentoir
+    dx, dy = wrap_tab_direction()
+    nx, ny = wrap_tab_out()
+    r, half = c.construction.fillet.large, c.merit_profile.display_stand.size / 2
+    along = sqrt((radius + r) ** 2 - r**2)
+    foot = -(along * dx + r * nx), along * dy + r * ny
+    reach = (half - r - r * nx) / -dx
+    side = half - r, reach * dy - r * ny
+    return [arc, (-arc[0], arc[1]), foot, side]
 
 
 def band_fillet_centers() -> list[tuple[float, float]]:
@@ -288,8 +287,8 @@ def hinge_fillet_center() -> tuple[float, float]:
     return x, (r - gap - x * nx) / ny
 
 
-def test_wrap_has_nine_rounded_corners(body: Solid) -> None:
-    """Le coin haut droit, l'arc, la bande, le tenon, le bas et le disque sont arrondis."""
+def test_wrap_has_eleven_rounded_corners(body: Solid) -> None:
+    """Les 2 arcs, leurs pieds, la bande, le tenon, le bas et le disque sont arrondis."""
     centers = sorted(
         ((e.arc_center.X, e.arc_center.Z) for e in wrap_arcs(body)),
         key=by_place,
@@ -356,6 +355,7 @@ def test_wrap_left_edge_follows_the_dial_engraving_circle(body: Solid) -> None:
         if e.geom_type == GeomType.CIRCLE
         and pytest.approx(wrap_outer_y(), abs=TOLERANCE) == e.center().Y
         and pytest.approx(radius, abs=TOLERANCE) == e.radius
+        and e.center().X < 0
     ]
     assert len(arcs) == 1
     assert hypot(arcs[0].arc_center.X, arcs[0].arc_center.Z) < TOLERANCE
@@ -1235,3 +1235,32 @@ def test_foot_window_too_close_to_the_card_edge_is_refused(
     monkeypatch.setattr(c.merit_profile.foot, "edge_margin", 20)
     with pytest.raises(ValueError, match="bord"):
         base()
+
+
+@pytest.mark.parametrize("plane", ["front", "back"])
+def test_silhouette_is_symmetric_at_the_bottom_sides(body: Solid, plane: str) -> None:
+    """Chaque panneau a la même découpe oblique en bas, à gauche et à droite."""
+    middle = wrap_outer_y() if plane == "front" else u.base_back
+    slope = tan(radians(c.merit_profile.dials.cut_angle))
+    half = c.merit_profile.display_stand.size / 2
+    ends = {}
+    for side in (-1, 1):
+        lines = [
+            e
+            for e in body.edges()
+            if e.geom_type == GeomType.LINE
+            and pytest.approx(middle, abs=TOLERANCE) == e.center().Y
+            and side * e.center().X > u.disc_radius
+            and -u.disc_radius > e.center().Z
+            and abs(e.end_point().Z - e.start_point().Z)
+            == pytest.approx(slope * abs(e.end_point().X - e.start_point().X), abs=0.05)
+        ]
+        assert lines, f"découpe oblique introuvable du côté {side}"
+        ends[side] = max(lines, key=lambda e: abs(e.center().X))
+    # Le bout de la découpe, au pied du côté du présentoir, est au niveau de celui de
+    # gauche du panneau arrière, que l'arrondi écarte d'au plus 2 `fillet.large`
+    right = ends[1].bounding_box()
+    assert half - 2 * c.construction.fillet.large < right.max.X <= half + TOLERANCE
+    assert pytest.approx(
+        tab_line_end()[1], abs=2 * c.construction.fillet.large,
+    ) == right.min.Z

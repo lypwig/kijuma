@@ -153,31 +153,39 @@ def back_window_level() -> float:
 
 
 def cut_back_window(sheet: BuildSheet) -> None:
-    """Découpe le côté gauche du panneau arrière, le long de l'arc de la gravure."""
-    # La découpe est ouverte sur le côté : elle va du cercle de la gravure au bord du
+    """Découpe les deux côtés du panneau arrière, le long de l'arc de la gravure."""
+    # Chaque découpe est ouverte sur le côté : elle va du cercle de la gravure au bord du
     # panneau. Son bord haut est horizontal : il laisse `window_margin` de matière sous le
-    # bord de la découpe en V, au côté du panneau. Son bord bas est la découpe oblique du
-    # tenon gauche, radiale.
+    # bord de la découpe en V, au côté du panneau. Son bord bas est la découpe oblique,
+    # radiale, du même angle des deux côtés : celle de gauche est le bord du tenon gauche.
     reach = 2 * c.merit_profile.display_stand.size
     level = back_window_level()
     x, y = tab_line_start()
     scale = reach / hypot(x, y)
-    with BuildSketch(mode=Mode.PRIVATE) as window:
-        Polygon((0, 0), (0, level), (-reach, level), (x * scale, y * scale), align=None)
-        Circle(u.tab_base_radius, mode=Mode.SUBTRACT)
     z = back_panel_z(sheet)
-    u.sketch_on(sheet, Plane((0, 0, z)), window.sketch, Mode.SUBTRACT)
+    half, radius = u.base_half, u.tab_base_radius
+    dx, dy = wrap_tab_direction()
+    for side in (-1, 1):
+        with BuildSketch(mode=Mode.PRIVATE) as window:
+            Polygon(
+                (0, 0),
+                (0, level),
+                (side * reach, level),
+                (-side * x * scale, y * scale),
+                align=None,
+            )
+            Circle(radius, mode=Mode.SUBTRACT)
+        u.sketch_on(sheet, Plane((0, 0, z)), window.sketch, Mode.SUBTRACT)
 
     # Congés des coins des bords haut et bas : au côté du panneau, et sur le cercle de la
     # gravure. Le bord bas est radial : il rejoint le cercle à `radius` du rivet dans sa
-    # direction, et le côté gauche à `tab_line_end`.
-    half, radius = u.base_half, u.tab_base_radius
-    dx, dy = wrap_tab_direction()
-    corners = [(-half, level), (-sqrt(radius**2 - level**2), level)]
-    corners += [(radius * dx, radius * dy), tab_line_end()]
-    for x, y in corners:
-        vertex = sheet.vertices().sort_by_distance((x, y, z))[0]
-        fillet([vertex], c.construction.fillet.large)
+    # direction, et le côté à `tab_line_end`.
+    for side in (-1, 1):
+        corners = [(side * half, level), (side * sqrt(radius**2 - level**2), level)]
+        corners += [(-side * radius * dx, radius * dy), (side * half, tab_line_end()[1])]
+        for x, y in corners:
+            vertex = sheet.vertices().sort_by_distance((x, y, z))[0]
+            fillet([vertex], c.construction.fillet.large)
 
 
 def top_arc_radius() -> float:

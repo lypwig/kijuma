@@ -6,6 +6,7 @@ from build123d import *
 
 from . import config as c
 from . import utils as u
+from .layout import tab_line_end
 from .wrap import (
     wrap_arc_start,
     wrap_band_start,
@@ -84,6 +85,13 @@ def front_cutter() -> Sketch:
         Polygon((0, 0), (x, y), (x, reach), (-x, reach), (-x, y), align=None)
         Circle(u.disc_radius, mode=Mode.SUBTRACT)
 
+    # À droite, sous le bord de la découpe en V : tout ce qui dépasse du cercle de la
+    # gravure, au-dessus de la découpe oblique, symétrique de celle de gauche
+    dx, dy = wrap_tab_direction()
+    with BuildSketch(mode=Mode.PRIVATE) as right:
+        Polygon((0, 0), (-reach * dx, reach * dy), (reach, reach), (0, reach), align=None)
+        Circle(u.tab_base_radius, mode=Mode.SUBTRACT)
+
     with BuildSketch() as sketch:
         Rectangle(
             4 * c.merit_profile.display_stand.size,
@@ -91,6 +99,7 @@ def front_cutter() -> Sketch:
         )
         insert(keep.sketch_local, mode=Mode.SUBTRACT)
         insert(cut.sketch_local)
+        insert(right.sketch_local)
     return sketch.sketch_local
 
 
@@ -103,8 +112,12 @@ def round_front(sheet: BuildSheet) -> None:
     """Arrondit les coins du panneau avant : sa découpe, son bord droit et son disque."""
     half = u.base_half
 
-    # Le coin haut droit, et le haut de l'arc, où la découpe en V rejoint le cercle
-    for corner in [(half, u.cut_height(half)), wrap_arc_start()]:
+    # Le haut de l'arc, de chaque côté, où la découpe en V rejoint le cercle, et le pied de
+    # celui de droite, où il rejoint la découpe oblique, qui prolonge le côté
+    dx, dy = wrap_tab_direction()
+    radius = u.tab_base_radius
+    right = [u.polar_point(radius, u.travel_margin), (-radius * dx, radius * dy)]
+    for corner in [wrap_arc_start(), *right, (half, tab_line_end()[1])]:
         fillet([front_vertex(sheet, corner)], c.construction.fillet.large)
 
     # Les coins de la bande qui recouvre le cadran : en haut, où son bord suit le cercle
