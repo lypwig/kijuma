@@ -68,13 +68,11 @@ def test_label_rests_against_wrap(paper: Solid) -> None:
 
 
 def test_label_stays_on_wrap(paper: Solid) -> None:
-    """Le libellé ne déborde du rabat ni côté droit ni côté bout."""
+    """Le libellé ne déborde du rabat ni côté droit ni côté gauche."""
     box = paper.bounding_box()
-    assert (
-        c.merit_profile.display_stand.size / 2 - c.merit_profile.display_stand.wrap_length
-        <= box.min.X
-    )
-    assert c.merit_profile.display_stand.size / 2 >= box.max.X
+    half = c.merit_profile.display_stand.size / 2
+    assert -half <= box.min.X
+    assert half >= box.max.X
 
 
 def test_label_engraves_the_slits_of_the_wrap() -> None:

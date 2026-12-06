@@ -1,7 +1,5 @@
 """Le panneau avant du présentoir : sa découpe et ses coins arrondis."""
 
-from math import sqrt
-
 from build123d import *
 
 from . import config as c
@@ -29,7 +27,6 @@ def front_cutter() -> Sketch:
     longe ensuite vers le bas. Les formes débordent du carré, pour ne pas longer ses bords.
     """
     half, over = u.base_half, 1
-    left = half - c.merit_profile.display_stand.wrap_length
     first, second = wrap_tab_hinge()
     radius = u.tab_base_radius
 
@@ -38,8 +35,7 @@ def front_cutter() -> Sketch:
     # charnière de part et d'autre du tenon : de l'arc au tenon, et du tenon au côté du
     # présentoir. Sous le tenon, le bord est celui du panneau arrière : le panneau descend
     # jusqu'au côté, qu'il déborde pour ne pas le longer.
-    tip = left + c.construction.fillet.large + 1
-    bottom, outer = -half - over, -half - over
+    bottom, outer, end = -half - over, -half - over, half + over
     slope = (first[1] - second[1]) / (first[0] - second[0])
 
     def hinge(x: float) -> float:
@@ -51,13 +47,11 @@ def front_cutter() -> Sketch:
         # charnière, le rabat ne le dépasse pas. Au-dessus de la découpe en V, la matière
         # est retirée plus loin.
         Circle(radius)
-        with Locations(((left + half + over) / 2, 0)):
-            Rectangle(half + over - left, 2 * (half + over))
         Polygon(
-            (tip, hinge(tip)),
+            (end, hinge(end)),
             (outer, hinge(outer)),
             (outer, bottom),
-            (tip, bottom),
+            (end, bottom),
             align=None,
         )
 
@@ -130,10 +124,6 @@ def round_front(sheet: BuildSheet) -> None:
 
     # Le pied de la bande, où l'arc de la gravure rejoint la découpe oblique
     corners.append((u.tab_base_radius * dx, u.tab_base_radius * dy))
-
-    # Le bas de la bande, où le cercle du diamètre des cadrans rejoint le bord gauche
-    left = half - c.merit_profile.display_stand.wrap_length
-    corners.append((left, -sqrt(u.dial_radius**2 - left**2)))
     for corner in corners:
         fillet([front_vertex(sheet, corner)], c.construction.fillet.large)
 

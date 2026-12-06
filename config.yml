@@ -98,7 +98,6 @@ merit_profile:
   display_stand:
     group_label: "Présentoir"
     size: 210 # largeur et hauteur
-    wrap_length: 180 # largeur du rabat depuis le bord droit
     window_margin: 5 # matière sous le bord de la découpe en V, à gauche du panneau arrière
 
   # Tenons (fixation traversant un panneau via une fenêtre)
