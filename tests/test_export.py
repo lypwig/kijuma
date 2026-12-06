@@ -28,6 +28,7 @@ from kijuma.export import (
     sheet_path,
 )
 from kijuma.flat import flat_piece, flat_placement, inverted
+from kijuma.label import label_text
 from kijuma.layout import top_arc_radius
 from kijuma.nest import (
     EXPORT_RESOLUTION,
@@ -410,6 +411,12 @@ def test_check_config_rejects_a_pdf_without_cardboard_nor_paper(
     monkeypatch.setattr(c.export.paper_sheet, "enable", False)
     with pytest.raises(ValueError, match="carton"):
         check_config()
+
+
+def test_proposal_papers_are_engraved_with_their_text_only() -> None:
+    """Les libellés exportés ne portent que leur texte : pas les traits des fentes."""
+    piece = next(p for p in paper_pieces(["Pierre"]) if p.label.endswith("Pierre"))
+    assert len(piece.engravings) == len(label_text("Pierre"))
 
 
 def test_paper_has_a_label_per_proposal() -> None:

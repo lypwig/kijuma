@@ -19,7 +19,7 @@ from .card import (
 )
 from .dial import dial_angle, dial_sheet, engraving_marks
 from .flat import Panel, flat_piece, inverted
-from .label import label_engraving, label_outline, proposal_texts
+from .label import label_outline, label_text, proposal_texts
 from .layout import back_panel_z
 from .nest import (
     Piece,
@@ -171,7 +171,8 @@ def flat_pieces(booklets: int | None = None, profiles: int | None = None) -> lis
         return abs(face.center().Z - back_z) < u.TOLERANCE
 
     # Le carton est retourné : ses faces extérieures sont au-dessus pendant la découpe, et
-    # on y grave le texte. Ses plis vallée sont donc vus de l'autre côté.
+    # on y grave le texte. Ses plis vallée sont donc vus de l'autre côté. Les coins de la
+    # feuille de proposition ne sont pas gravés sur le patron : ils ne sont que dans la vue.
     stand = inverted(
         flat_piece(
             c.merit_profile.display_stand.group_label,
@@ -281,7 +282,7 @@ def paper_pieces(
         paper_piece(
             label_outline(),
             f"{c.accessories.proposal_sheets.group_label} {text}",
-            label_engraving(text),
+            label_text(text),  # sans les traits des fentes, que la vue seule montre
         )
         for text in texts
     ]
