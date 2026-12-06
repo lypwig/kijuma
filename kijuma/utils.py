@@ -51,11 +51,11 @@ base_half = c.merit_profile.display_stand.size / 2
 base_half_width = base_half + c.materials.cardboard.thickness + c.construction.bend.radius
 # Bord droit du présentoir, à droite de l'axe des cadrans
 base_right = base_half
+# Papiers empilés entre les deux panneaux : les cadrans, puis le fond, fixe, derrière
+layers = len(c.merit_profile.dials.labels) + 1
 # Dos du présentoir : la face arrière du panneau arrière, les deux panneaux étant écartés
 # des cadrans (un carton chacun), et le panneau avant étant à y = 0
-base_back = (
-    len(c.merit_profile.dials.labels) * dial_thickness + 2 * c.materials.cardboard.thickness
-)
+base_back = layers * dial_thickness + 2 * c.materials.cardboard.thickness
 # Face avant du panneau arrière, où viennent en butée les tenons
 back_front = base_back - c.materials.cardboard.thickness
 

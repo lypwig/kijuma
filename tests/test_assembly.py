@@ -27,7 +27,7 @@ VOLUME_TOLERANCE = 0.1  # mm³
 # un recouvrement.
 STACK = (
     2 * c.materials.cardboard.thickness
-    + (len(c.merit_profile.dials.labels) + 1) * u.PAPER_THICKNESS
+    + (len(c.merit_profile.dials.labels) + 2) * u.PAPER_THICKNESS
 )
 
 
@@ -68,7 +68,10 @@ def parts() -> list[Shape]:
         dial_part = group.children[0]
         dial_part.label = group.label
         dials.append(dial_part)
-    return [base_part, children[c.construction.rivets.label], *dials]
+    # Le cadran de fond est fixe, derrière les autres : il est en dernier
+    backdrop_part = children[c.merit_profile.backdrop.group_label].children[0]
+    backdrop_part.label = c.merit_profile.backdrop.group_label
+    return [base_part, children[c.construction.rivets.label], *dials, backdrop_part]
 
 
 def overlaps(parts: list[Shape], angles: tuple[float, ...]) -> list[str]:
@@ -79,8 +82,9 @@ def overlaps(parts: list[Shape], angles: tuple[float, ...]) -> list[str]:
         *parts[:2],
         *(
             d.rotate(Axis.Y, u.travel_margin + a)
-            for d, a in zip(parts[2:], angles, strict=True)
+            for d, a in zip(parts[2:-1], angles, strict=True)
         ),
+        parts[-1],
     ]
     found = []
     for first, second in combinations(moved, 2):

@@ -122,6 +122,11 @@ class _MeritProfileDials:
     window_angle: int
     window_margin: int
 
+class _MeritProfileBackdrop:
+    group_label: str
+    slot_play: float
+    slot_margin: float
+
 class _BookletGeneral:
     group_label: str
     width: int
@@ -262,6 +267,7 @@ class _MeritProfile:
     proposal_slots: _MeritProfileProposalSlots
     dipstick_slots: _MeritProfileDipstickSlots
     dials: _MeritProfileDials
+    backdrop: _MeritProfileBackdrop
 
 class _Booklet:
     general: _BookletGeneral

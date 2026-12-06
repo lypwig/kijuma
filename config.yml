@@ -42,7 +42,7 @@ assembly:
 
   # Fentes sans épaisseur
   cut:
-    label: "Trait de découpe"
+    label: "Fentes"
     color: "999"
 
   # Traits de gravure
@@ -110,7 +110,7 @@ merit_profile:
 
   # Tenons (fixation traversant un panneau via une fenêtre)
   strip:
-    right_width: 40 # largeur du tenon droit
+    right_width: 35 # largeur du tenon droit
     left_width: 25 # largeur du tenon gauche
     left_offset: 7 # écart du tenon gauche à la découpe oblique, parallèlement à elle
     stop: 2.5 # largeur des butées des tenons, de part et d'autre du bec
@@ -175,6 +175,13 @@ merit_profile:
     outer_angle: 183 # angle de l'arc extérieur des cadrans, au-delà du bord plat
     window_angle: 130 # angle de la fenêtre, centrée vers le demi-cercle extérieur
     window_margin: 5 # écart entre la fenêtre et le bord du disque central
+
+  # Cadran de fond : un demi-disque de papier fixe derrière les cadrans, qui masque la fenêtre
+  # du pied et que le tenon droit empêche de tourner, par une fente
+  backdrop:
+    group_label: "Fond"
+    slot_play: 0 # jeu de chaque côté du tenon droit, dans la fente
+    slot_margin: 15 # matière de papier autour de la fente et du rivet
 
 # ==============
 # === Livret ===

@@ -56,10 +56,10 @@ EYES_AND_MOUTH = 3
 TOLERANCE = 1e-3  # mm
 ROTATION_STEP = 90  # pas grossier, pour que le test reste rapide
 SHEET = (1000, 700)  # feuille assez grande pour tout ranger, quelle que soit la config
-DIALS = len(
-    c.merit_profile.dials.labels,
-)  # les patrons des cadrans sont les premiers du papier
-SMALL_SHEET = (260, 180)  # feuille où un cadran tient, mais pas tout le papier
+# Les patrons des cadrans, puis du fond, sont les premiers du papier
+DIALS = len(c.merit_profile.dials.labels) + 1
+# Feuille où un cadran et le fond tiennent, mais pas tout le papier
+SMALL_SHEET = (260, 180)
 
 
 @pytest.fixture(scope="module")
@@ -83,9 +83,12 @@ def test_every_piece_is_placed(placements: list[Placement]) -> None:
 
 
 def test_dials_are_cut_in_paper() -> None:
-    """Chaque cadran a son patron, en papier, avant les libellés, jauges et pages."""
+    """Chaque cadran, puis le fond, a son patron en papier, avant les libellés et jauges."""
     labels = [p.label for p in paper_pieces()]
-    assert labels[:DIALS] == list(c.merit_profile.dials.labels)
+    assert labels[:DIALS] == [
+        *c.merit_profile.dials.labels,
+        c.merit_profile.backdrop.group_label,
+    ]
     assert not set(c.merit_profile.dials.labels) & {p.label for p in flat_pieces()}
 
 

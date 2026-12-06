@@ -5,6 +5,7 @@ from build123d.topology import Shape
 
 from . import config as c
 from . import utils as u
+from .backdrop import backdrop
 from .base import base
 from .booklet import booklet
 from .card import card, card_counts, card_width, floor_card
@@ -154,6 +155,16 @@ def merit_profile() -> Compound:
     )
     base_part.label = c.materials.cardboard.label
 
+    # Le cadran de fond est fixe, derrière tous les autres, contre le panneau arrière
+    backdrop_part = backdrop()
+    backdrop_part.location = Location(
+        (0, c.materials.cardboard.thickness + u.layers * u.dial_thickness, 0),
+    )
+    backdrop_group = Compound(
+        label=c.merit_profile.backdrop.group_label,
+        children=[backdrop_part],
+    )
+
     # La 1ère jauge et la 1ère proposition sont sur le rabat, les autres à plat au sol, à
     # gauche du présentoir : d'abord les jauges, puis les propositions, plus loin
     first_count, *other_counts = card_counts()
@@ -180,6 +191,7 @@ def merit_profile() -> Compound:
             ),
             screw_part,
             dials_group,
+            backdrop_group,
             card(first_count),
             proposal(first),
         ],

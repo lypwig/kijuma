@@ -7,6 +7,7 @@ from build123d import *
 
 from . import config as c
 from . import utils as u
+from .backdrop import backdrop_face
 from .base import base_sheet
 from .booklet import bend_length, flat_cover, flat_face, leaf, smiley_wires, spine_width
 from .card import (
@@ -245,6 +246,13 @@ def dial_pieces(profiles: int | None = None) -> list[Piece]:
     return pieces
 
 
+def backdrop_pieces(profiles: int | None = None) -> list[Piece]:
+    """Retourne les patrons des cadrans de fond, en papier, pour `profiles` profils."""
+    amount = merit_profiles_amount(profiles)
+    piece = paper_piece(backdrop_face(), c.merit_profile.backdrop.group_label)
+    return repeated(piece, amount) if amount else []
+
+
 def paper_pieces(
     proposals: list[str] | None = None,
     cards: list[int] | None = None,
@@ -252,9 +260,9 @@ def paper_pieces(
     profiles: int | None = None,
 ) -> list[Piece]:
     """
-    Retourne les patrons des cadrans, libellés, jauges et pages du livret.
+    Retourne les patrons des cadrans, cadrans de fond, libellés, jauges et pages du livret.
 
-    Il y a les cadrans de `profiles` profils de mérite, ou de
+    Il y a les cadrans et le cadran de fond de `profiles` profils de mérite, ou de
     `export.pieces_amount.merit_profiles`.
 
     Il y a un libellé par proposition : sans `proposals`, ceux de
@@ -265,6 +273,7 @@ def paper_pieces(
     amount = c.export.pieces_amount.booklets if booklets is None else booklets
     texts = proposals or proposal_texts()
     pieces = dial_pieces(profiles)
+    pieces += backdrop_pieces(profiles)
     pieces += [
         paper_piece(
             label_outline(),

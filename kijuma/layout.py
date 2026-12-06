@@ -38,10 +38,7 @@ def tab_line_end() -> tuple[float, float]:
 
 def panel_gap() -> float:
     """Retourne la longueur plane entre les deux pliages, qui écarte les deux panneaux."""
-    return (
-        len(c.merit_profile.dials.labels) * u.dial_thickness
-        - 2 * c.construction.bend.radius
-    )
+    return u.layers * u.dial_thickness - 2 * c.construction.bend.radius
 
 
 def pick_vertex(sketch: BuildSketch, point: tuple[float, float]) -> ShapeList[Vertex]:
