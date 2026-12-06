@@ -15,13 +15,11 @@ from .front import front_cutter, round_front
 from .layout import back_panel_z, panel_gap
 from .strips import (
     cut_back_window,
-    cut_strip_window,
+    fold_corner_strip,
+    fold_strip,
     fold_tab,
     round_back_top,
     round_tips,
-    shape_strip_head,
-    strip_fit,
-    strip_length,
     strips,
     top_extension,
 )
@@ -69,55 +67,17 @@ def base_sheet() -> tuple[Part, BuildSheet]:
             with BuildSketch(mode=Mode.PRIVATE) as hole:
                 Circle(c.construction.rivets.diam / 2)
             u.sketch_on(
-                sheet, Plane((0, 0, back_panel_z(sheet))), hole.sketch, Mode.SUBTRACT,
+                sheet,
+                Plane((0, 0, back_panel_z(sheet))),
+                hole.sketch,
+                Mode.SUBTRACT,
             )
             round_back_top(sheet)
             cut_back_window(sheet)
 
-            for center, angle, depth, width in strips():
-                along = u.polar_point(1, angle)
-                normal = -along[1], along[0]
-
-                # Le panneau avant est échancré pour abaisser la bande sous son bord,
-                # l'échancrure dépassant d'un millimètre dans le vide
-                over = 1
-                notch = depth + over
-                notch_pos = (
-                    center[0] + normal[0] * notch / 2,
-                    center[1] + normal[1] * notch / 2,
-                )
-
-                # Même largeur que l'entaille des cadrans, pour aligner les arrondis
-                half = u.notch_half(width)
-                with BuildSketch(mode=Mode.SUBTRACT), Locations(notch_pos):
-                    Rectangle(2 * half, notch, rotation=angle)
-
-                # Arrondis des coins du panneau qui bordent l'entrée de l'échancrure
-                mouth = [
-                    (
-                        center[0] + normal[0] * depth + s * half * along[0],
-                        center[1] + normal[1] * depth + s * half * along[1],
-                    )
-                    for s in (-1, 1)
-                ]
-                fillet(
-                    u.point_vertices(sheet.vertices(), mouth),
-                    c.construction.fillet.light,
-                )
-
-                # Bande pliée vers l'arrière depuis le bord libre.
-                # Sa base vient en butée contre le panneau arrière, son bec traverse la
-                # fenêtre de la tôle arrière, qui retient la base du tenon.
-                edge = sheet.rims().sort_by_distance((*center, 0))[0]
-
-                # Elle traverse la fenêtre du panneau arrière et dépasse derrière
-                length = strip_length()
-                flange(edge, length, -90, gaps=strip_fit(edge, center, width))
-
-                reach = radius + thickness / 2
-                wall = center[0] + normal[0] * reach, center[1] + normal[1] * reach
-                shape_strip_head(sheet, wall, angle, width)
-                cut_strip_window(sheet, wall, angle, width)
+            for strip in strips():
+                fold_strip(sheet, strip)
+            fold_corner_strip(sheet)
 
             fold_tab(sheet)
             round_tips(sheet)

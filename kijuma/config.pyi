@@ -69,6 +69,9 @@ class _MeritProfileStrip:
     barb: int
     overhang: int
     notch_size: int
+    corner_window: int
+    corner_play: int
+    corner_gap: int
 
 class _MeritProfileWedge:
     width: int

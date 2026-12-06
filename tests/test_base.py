@@ -24,7 +24,7 @@ from kijuma.foot import (
     window_reach,
 )
 from kijuma.layout import tab_line_end, tab_line_start, top_arc_radius
-from kijuma.strips import Strip, strips
+from kijuma.strips import Strip, corner_strip, strip_length, strips
 from kijuma.wedge import (
     wedge_angle,
     wedge_hinge_z,
@@ -1217,3 +1217,48 @@ def test_silhouette_is_symmetric_at_the_bottom_sides(body: Solid, plane: str) ->
         )
         == right.min.Z
     )
+
+
+def test_corner_strip_window_is_tangent_to_the_dials_and_near_the_corner() -> None:
+    """La fenêtre du tenon arrière est tangentielle, à `corner_gap` du coin de l'arc."""
+    strip = corner_strip()
+    radius = c.construction.bend.radius
+    window = c.merit_profile.strip.corner_window
+    assert strip.width - 2 * c.merit_profile.strip.stop == pytest.approx(window)
+
+    # La normale du tenon est dirigée vers le rivet, depuis son centre
+    hinge = u.polar_point(1, strip.angle)
+    normal = -hinge[1], hinge[0]
+    x, y = strip.center
+    assert x * hinge[0] + y * hinge[1] == pytest.approx(0, abs=TOLERANCE)
+    reach = x * normal[0] + y * normal[1] + radius
+
+    # Le bord proche de la fenêtre est tangent au cercle des cadrans plus le jeu...
+    assert reach == pytest.approx(u.dial_radius + c.merit_profile.strip.corner_play)
+
+    # ... et son coin le plus proche est à `corner_gap` du coin entre l'arc et la découpe
+    dx, dy = wrap_tab_direction()
+    corner = -dx * u.dial_radius, dy * u.dial_radius
+    gaps = [
+        hypot(
+            normal[0] * reach + side * hinge[0] * window / 2 - corner[0],
+            normal[1] * reach + side * hinge[1] * window / 2 - corner[1],
+        )
+        for side in (-1, 1)
+    ]
+    assert min(gaps) == pytest.approx(c.merit_profile.strip.corner_gap)
+
+
+def test_corner_strip_passes_through_the_front_panel_and_the_base_is_valid(
+    body: Solid,
+) -> None:
+    """Le tenon arrière est plié vers l'avant : le présentoir reste un solide valide."""
+    assert body.is_valid
+    assert len(base().solids()) == 1
+
+
+def test_corner_strip_hole_holds_the_flat_tab() -> None:
+    """L'évidement du panneau arrière est plus long que le tenon à plat."""
+    radius = c.construction.bend.radius
+    flat = strip_length() + pi / 2 * (radius + c.materials.cardboard.thickness / 2)
+    assert corner_strip().depth > flat

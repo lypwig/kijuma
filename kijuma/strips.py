@@ -1,6 +1,6 @@
 """Les languettes, tenons et fenêtres des panneaux du présentoir."""
 
-from math import atan2, degrees, hypot, sqrt
+from math import asin, atan2, cos, degrees, hypot, pi, sin, sqrt
 from typing import NamedTuple
 
 from build123d import *
@@ -68,6 +68,136 @@ def strips() -> list[Strip]:
     return [Strip(center, angle, drop, c.merit_profile.strip.right_width)]
 
 
+def corner_strip() -> Strip:
+    """
+    Retourne le tenon du panneau arrière, en bas à droite : il traverse le panneau avant.
+
+    Il est tangentiel : sa fenêtre, dans le panneau avant, est sous la découpe oblique et
+    perpendiculaire au rayon qui passe par son centre, dirigé vers le rivet. Son bord proche
+    des cadrans est tangent au cercle des cadrans plus `strip.corner_play`, et son coin le
+    plus proche est à `strip.corner_gap` du coin entre l'arc et la découpe oblique. Le
+    panneau arrière est évidé là, loin du bord, sur `depth` : le tenon à plat y tient.
+    """
+    thickness, radius = c.materials.cardboard.thickness, c.construction.bend.radius
+    play, gap = c.merit_profile.strip.corner_play, c.merit_profile.strip.corner_gap
+    window = c.merit_profile.strip.corner_window
+    corner, outer = u.dial_radius, u.dial_radius + play
+    dx, dy = wrap_tab_direction()
+    along = -dx, dy
+    down = along[1], -along[0]
+
+    # Le centre du bord de la fenêtre est à `outer` du rivet, à l'angle `turn` sous la
+    # découpe oblique. Le coin proche est à `half` de lui le long de la tangente, vers la
+    # découpe : l'angle est celui où ce coin est à `gap` du coin de l'arc
+    half = window / 2
+
+    def miss(turn: float) -> float:
+        x = outer * cos(turn) + half * sin(turn)
+        y = outer * sin(turn) - half * cos(turn)
+        return hypot(x - corner, y) - gap
+
+    low, high = asin(half / outer), pi / 2
+    turn = low
+    for _ in range(60):
+        turn = (low + high) / 2
+        low, high = (turn, high) if miss(turn) < 0 else (low, turn)
+
+    # La normale du tenon est le rayon ; le pli est en retrait de l'arrondi du pli
+    normal = (
+        cos(turn) * along[0] + sin(turn) * down[0],
+        cos(turn) * along[1] + sin(turn) * down[1],
+    )
+    hinge = outer - radius
+    center = hinge * normal[0], hinge * normal[1]
+    angle = degrees(atan2(-normal[0], normal[1]))
+
+    # À plat, le tenon couvre sa longueur plus ce que son pli consomme : l'évidement du
+    # panneau arrière est assez long pour qu'il ne le recouvre pas, d'un millimètre de plus
+    flat = strip_length() + pi / 2 * (radius + thickness / 2)
+    return Strip(center, angle, flat + 1, window + 2 * c.merit_profile.strip.stop)
+
+
+def fold_corner_strip(sheet: BuildSheet) -> None:
+    """
+    Plie le tenon du panneau arrière vers l'avant, depuis une fenêtre comme celle du pied.
+
+    La fenêtre est évidée dans le panneau arrière, sans partir de son bord : son bord
+    proche du rivet est le pli. Le bec traverse la fenêtre du panneau avant.
+    """
+    center, angle, depth, width = corner_strip()
+    thickness, radius = c.materials.cardboard.thickness, c.construction.bend.radius
+    z = back_panel_z(sheet)
+    along = u.polar_point(1, angle)
+    normal = -along[1], along[0]
+    pos = (
+        center[0] + normal[0] * depth / 2,
+        center[1] + normal[1] * depth / 2,
+    )
+    with BuildSketch(mode=Mode.PRIVATE) as hole, Locations(pos):
+        Rectangle(width, depth, rotation=angle)
+    u.sketch_on(sheet, Plane((0, 0, z)), hole.sketch, Mode.SUBTRACT)
+
+    edge = sheet.rims().sort_by_distance((*center, z))[0]
+    flange(edge, strip_length(), -90)
+    reach = radius + thickness / 2
+    wall = center[0] + normal[0] * reach, center[1] + normal[1] * reach
+    shape_strip_head(sheet, wall, angle, width, forward=True)
+    cut_strip_window(sheet, wall, angle, width, forward=True)
+
+
+def fold_strip(sheet: BuildSheet, strip: Strip, *, forward: bool = False) -> None:
+    """
+    Échancre le bord du panneau et plie le tenon de `strip`, qui traverse l'autre panneau.
+
+    Le tenon est du panneau avant, plié vers l'arrière, ou du panneau arrière avec
+    `forward`, plié vers l'avant. Son bec traverse une fenêtre de l'autre panneau.
+    """
+    center, angle, depth, width = strip
+    thickness, radius = c.materials.cardboard.thickness, c.construction.bend.radius
+    z = back_panel_z(sheet) if forward else 0
+    along = u.polar_point(1, angle)
+    normal = -along[1], along[0]
+
+    # Le panneau est échancré pour abaisser la bande sous son bord, l'échancrure dépassant
+    # d'un millimètre dans le vide
+    over = 1
+    notch = depth + over
+    notch_pos = (
+        center[0] + normal[0] * notch / 2,
+        center[1] + normal[1] * notch / 2,
+    )
+
+    # Même largeur que l'entaille des cadrans, pour aligner les arrondis
+    half = u.notch_half(width)
+    with BuildSketch(mode=Mode.PRIVATE) as cutter, Locations(notch_pos):
+        Rectangle(2 * half, notch, rotation=angle)
+    u.sketch_on(sheet, Plane((0, 0, z)), cutter.sketch, Mode.SUBTRACT)
+
+    # Arrondis des coins du panneau qui bordent l'entrée de l'échancrure
+    mouth = [
+        (
+            center[0] + normal[0] * depth + s * half * along[0],
+            center[1] + normal[1] * depth + s * half * along[1],
+        )
+        for s in (-1, 1)
+    ]
+    corners = [
+        v for v in u.point_vertices(sheet.vertices(), mouth) if abs(v.Z - z) < u.TOLERANCE
+    ]
+    fillet(corners, c.construction.fillet.light)
+
+    # Bande pliée depuis le bord libre, vers l'autre panneau.
+    # Sa base vient en butée contre lui, son bec traverse sa fenêtre, qui retient la base
+    # du tenon, et dépasse de l'autre côté.
+    edge = sheet.rims().sort_by_distance((*center, z))[0]
+    flange(edge, strip_length(), -90, gaps=strip_fit(edge, center, width))
+
+    reach = radius + thickness / 2
+    wall = center[0] + normal[0] * reach, center[1] + normal[1] * reach
+    shape_strip_head(sheet, wall, angle, width, forward=forward)
+    cut_strip_window(sheet, wall, angle, width, forward=forward)
+
+
 def strip_fit(edge: Edge, center: tuple[float, float], width: float) -> tuple[float, float]:
     """Retourne le retrait des deux bouts du pli, pour la largeur et la position."""
     # Le pli ne garde que la largeur voulue, centrée sur le bord libre, oblique ou non
@@ -97,6 +227,8 @@ def shape_strip_head(
     center: tuple[float, float],
     angle: float,
     width: float,
+    *,
+    forward: bool = False,
 ) -> None:
     """
     Taille le bout du tenon en bec qui traverse le panneau arrière, et s'y accroche.
@@ -112,11 +244,18 @@ def shape_strip_head(
     # Le plan du tenon : son axe x suit le tenon, à `angle` de l'axe x du
     # présentoir
     cos_a, sin_a = u.polar_point(1, angle)
-    mid = Plane(
-        (*center, -(u.back_front + thickness / 2)),
-        x_dir=(cos_a, sin_a, 0),
-        z_dir=(-sin_a, cos_a, 0),
-    )
+    if forward:  # le tenon du panneau arrière traverse le panneau avant, vers l'avant
+        mid = Plane(
+            (*center, -thickness / 2),
+            x_dir=(cos_a, sin_a, 0),
+            z_dir=(sin_a, -cos_a, 0),
+        )
+    else:
+        mid = Plane(
+            (*center, -(u.back_front + thickness / 2)),
+            x_dir=(cos_a, sin_a, 0),
+            z_dir=(-sin_a, cos_a, 0),
+        )
     inner, outer = head / 2, width / 2 + 1
     barb = inner + c.merit_profile.strip.barb / 2
 
@@ -145,11 +284,13 @@ def cut_strip_window(
     center: tuple[float, float],
     angle: float,
     width: float,
+    *,
+    forward: bool = False,
 ) -> None:
-    """Perce dans le panneau arrière la fenêtre où passe le bec d'un tenon."""
-    back_z = back_panel_z(sheet)
+    """Perce la fenêtre où passe le bec d'un tenon : dans le panneau arrière, ou avant."""
+    z = 0 if forward else back_panel_z(sheet)
     window = (width - 2 * c.merit_profile.strip.stop, c.materials.cardboard.thickness)
-    with Locations((*center, back_z)):
+    with Locations((*center, z)):
         Rectangle(*window, rotation=angle, mode=Mode.SUBTRACT)
 
 
@@ -245,7 +386,12 @@ def round_back_top(sheet: BuildSheet) -> None:
 
 
 def round_tips(sheet: BuildSheet) -> None:
-    """Arrondit finement les 2 angles du bout de chaque tenon, derrière le panneau."""
+    """Arrondit finement les 2 angles du bout de chaque tenon, derrière son panneau."""
     tip = u.base_back + c.merit_profile.strip.overhang - u.min_gap
-    corners = [v for v in sheet.vertices() if abs(v.Z + tip) < TIP_REACH]
+    front = c.merit_profile.strip.overhang - u.min_gap  # bout du tenon de l'arrière
+    corners = [
+        v
+        for v in sheet.vertices()
+        if abs(v.Z + tip) < TIP_REACH or abs(v.Z - front) < TIP_REACH
+    ]
     fillet(corners, c.construction.fillet.light)

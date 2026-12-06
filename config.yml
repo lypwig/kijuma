@@ -112,6 +112,9 @@ merit_profile:
     barb: 1 # élargissement du bec dans la fenêtre, puis rétrécissement derrière
     overhang: 1 # dépassement du bec derrière le panneau arrière
     notch_size: 0 # jeu horizontal entre le tenon et le fenêtre
+    corner_window: 15 # largeur de la fenêtre du tenon arrière de droite
+    corner_play: 1 # jeu entre cette fenêtre et le diamètre extérieur des cadrans
+    corner_gap: 15 # écart de cette fenêtre au coin entre l'arc et la découpe oblique
 
   # Cale-pied (découpe en U sur le panneau arrière, avec une encoche à son extrémité)
   wedge:
@@ -147,7 +150,7 @@ merit_profile:
   # Fentes verticales (permettant de maintenir la feuille de proposition)
   proposal_slots:
     spacing: 120 # écart entre les fentes verticales
-    height: 50 # hauteur du centre des fentes en partant du bas
+    height: 57 # hauteur du centre des fentes en partant du bas
     tail: 15 # longueur des prolongements horizontaux
 
   # Fente circulaire (permettant de maintenir la jauge)
