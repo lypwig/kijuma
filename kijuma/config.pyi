@@ -62,7 +62,7 @@ class _MeritProfileDisplayStand:
     group_label: str
     size: int
     wrap_length: int
-    top_arc_margin: int
+    top_arc_margin: float
     window_margin: int
 
 class _MeritProfileStrip:
@@ -80,16 +80,16 @@ class _MeritProfileWedge:
     inset: int
     angle: int
     notch_play: float
+    notch_position: int
     notch_margin: int
 
 class _MeritProfileFoot:
     width: int
     tab_width: int
     tab_depth: int
-    angle: int
     x: int
-    y: int
-    rotation: float
+    y: float
+    edge_margin: int
 
 class _MeritProfileWedgeText:
     size: int

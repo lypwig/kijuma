@@ -11,7 +11,18 @@ from kijuma import config as c
 from kijuma import utils as u
 from kijuma.base import base
 from kijuma.dial import tab_start
-from kijuma.foot import foot_length, foot_plane, foot_points, junction, notch_length
+from kijuma.foot import (
+    foot_axes,
+    foot_length,
+    foot_plane,
+    foot_points,
+    foot_pose,
+    junction,
+    notch_length,
+    window_height,
+    window_limit,
+    window_reach,
+)
 from kijuma.layout import tab_line_start
 from kijuma.strips import Strip, strips, top_arc_radius
 from kijuma.wedge import (
@@ -1082,11 +1093,12 @@ def check_foot(body: Solid) -> None:
     assert foot_area() - 12 < face.area < foot_area()
     # Le pied est à sa place : le milieu de son pli, depuis le rivet
     plane = foot_plane()
-    angle = radians(foot.rotation)
+    pose = foot_pose()
+    angle = radians(pose.rotation)
     hinge = Vector(plane.origin.X, 0, plane.origin.Z)
     reach = c.construction.bend.radius + c.materials.cardboard.thickness
     assert (hinge - Vector(foot.x, 0, foot.y)).length < reach + TOLERANCE
-    # Son pli est tourné de `foot.rotation` dans le plan du panneau arrière
+    # Son pli est tourné de la rotation de sa pose dans le plan du panneau arrière
     assert abs(-plane.y_dir.X * sin(angle) + plane.y_dir.Z * cos(angle)) < TOLERANCE
     # Il est plié vers l'arrière : son bout est derrière le dos
     tip = cast("Vector", plane.from_local_coords(Vector(box.max.X, 0, 0)))
@@ -1132,24 +1144,80 @@ def test_foot_and_wedge_cardboards_do_not_cross(body: Solid) -> None:
 
 
 @pytest.mark.parametrize(
-    ("x", "y", "rotation", "angle"),
-    [(-35, -10, 22.2, 157.5), (-28, -20, 20.3, 155.6)],
+    ("x", "y"),
+    [(-25, -40), (-15, -35), (20, -30)],
 )
 def test_foot_follows_its_settings(
     x: float,
     y: float,
-    rotation: float,
-    angle: float,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """La position, l'orientation et l'angle du pied se règlent, il vise l'encoche."""
-    for name, value in (("x", x), ("y", y), ("rotation", rotation), ("angle", angle)):
+    """La position du pied se règle : sa rotation et son angle s'en déduisent."""
+    for name, value in (("x", x), ("y", y)):
         monkeypatch.setattr(c.merit_profile.foot, name, value)
     check_foot(max(base().solids(), key=lambda s: s.volume))
 
 
+def test_foot_pose_puts_the_tab_at_the_notch_position(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """La pose du pied amène le tenon à `wedge.notch_position`, centré sur le cale-pied."""
+    monkeypatch.setattr(c.merit_profile.wedge, "notch_position", 35)
+    monkeypatch.setattr(c.merit_profile.foot, "x", -22)
+    monkeypatch.setattr(c.merit_profile.foot, "y", -35)
+    assert pytest.approx((35, 0), abs=TOLERANCE) == junction().point
+    pose = foot_pose()
+    assert pose.rotation > 0
+    assert 90 < pose.angle < 180  # noqa: PLR2004 - plié vers l'arrière, vers le cale-pied
+
+
+def test_foot_window_stays_within_the_dials() -> None:
+    """Le haut de la fenêtre du pied est dans le diamètre des cadrans, loin du bord."""
+    foot, radius = c.merit_profile.foot, c.construction.fillet.large
+    assert window_reach() <= u.dial_radius
+    assert window_reach() <= top_arc_radius() - foot.edge_margin
+    assert window_reach() <= window_limit()
+
+    # Le point le plus loin du rivet, cherché sur les arcs des 2 coins du haut de la fenêtre
+    along, up = foot_axes()
+    farthest = 0.0
+    for side in (-1, 1):
+        center = (
+            foot.x
+            + side * along[0] * (foot.width / 2 - radius)
+            + up[0] * (window_height() - radius),
+            foot.y
+            + side * along[1] * (foot.width / 2 - radius)
+            + up[1] * (window_height() - radius),
+        )
+        for step in range(91):
+            t = radians(step)
+            point = (
+                center[0] + radius * (cos(t) * side * along[0] + sin(t) * up[0]),
+                center[1] + radius * (cos(t) * side * along[1] + sin(t) * up[1]),
+            )
+            farthest = max(farthest, hypot(*point))
+    assert window_reach() == pytest.approx(farthest, abs=0.01)
+
+
+def test_foot_window_beyond_the_dials_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Une fenêtre qui dépasse du diamètre des cadrans est refusée, avec sa distance."""
+    monkeypatch.setattr(c.merit_profile.foot, "y", -10)
+    with pytest.raises(ValueError, match="cadrans"):
+        base()
+
+
 def test_foot_that_misses_the_notch_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
     """Un pied dont le tenon ne tombe pas dans le cale-pied est refusé, avec sa position."""
-    monkeypatch.setattr(c.merit_profile.foot, "rotation", 0)
+    monkeypatch.setattr(c.merit_profile.wedge, "notch_position", 49)
     with pytest.raises(ValueError, match="encoche"):
         junction()
+
+
+def test_foot_window_too_close_to_the_card_edge_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Un arc de carton trop mince au-dessus de la fenêtre du pied est refusé."""
+    monkeypatch.setattr(c.merit_profile.foot, "edge_margin", 20)
+    with pytest.raises(ValueError, match="bord"):
+        base()

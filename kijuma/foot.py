@@ -1,6 +1,6 @@
 """Le pied du présentoir : un rabat du panneau arrière, qui entre dans le cale-pied."""
 
-from math import atan2, cos, degrees, radians, sin
+from math import atan2, cos, degrees, hypot, radians, sin
 from typing import NamedTuple, cast
 
 from build123d import *
@@ -8,9 +8,16 @@ from build123d import *
 from . import config as c
 from . import utils as u
 from .layout import back_panel_z, pick_vertex
+from .strips import top_arc_radius
 from .wedge import bend_plane, wedge_length, wedge_plane
 
 PARALLEL = 1e-3  # sinus minimal de l'angle entre le pied et le cale-pied, qui se croisent
+START_ANGLE = 155  # angle du pli de départ de la recherche de la pose du pied, en °
+START_TURN = 0.75  # rotation de départ, en ° par mm de `foot.x` (le pied vise le centre)
+NEWTON_STEPS = 50
+NEWTON_TOLERANCE = 1e-7  # mm, sur la position du tenon
+DELTA = 1e-4  # pas des différences finies, en mm et en °
+MAX_STEP = 10.0  # plus grand pas de la recherche, en mm et en °
 
 
 class Junction(NamedTuple):
@@ -35,8 +42,8 @@ class Junction(NamedTuple):
 
 
 def foot_angle() -> float:
-    """Retourne l'angle du pli du pied, en radians."""
-    return radians(c.merit_profile.foot.angle)
+    """Retourne l'angle du pli du pied, en radians : il se déduit de sa pose."""
+    return radians(foot_pose().angle)
 
 
 def foot_allowance() -> float:
@@ -44,29 +51,41 @@ def foot_allowance() -> float:
     return foot_angle() * (c.construction.bend.radius + c.materials.cardboard.thickness / 2)
 
 
+class Pose(NamedTuple):
+    """Comment est le pied : ses 2 réglages qui se déduisent de la position de l'encoche."""
+
+    rotation: float  # position angulaire autour de lui, en °, dans le sens trigonométrique
+    angle: float  # angle de son pli, en °
+
+
 def foot_axes() -> tuple[tuple[float, float], tuple[float, float]]:
     """Retourne les directions du pli et du pied, dans le plan du panneau arrière."""
-    angle = radians(c.merit_profile.foot.rotation)
+    angle = radians(foot_pose().rotation)
     return (cos(angle), sin(angle)), (-sin(angle), cos(angle))
 
 
-def foot_plane() -> Plane:
+def plane_at(pose: Pose) -> Plane:
     """
-    Retourne le plan moyen du pied : x le long du pied, y le long de son pli.
+    Retourne le plan moyen du pied dans cette pose : x le long de lui, y le long de son pli.
 
     C'est celui d'un pied à plat vers le haut, amené à la position du pied, puis tourné
     autour de lui, dans le sens trigonométrique vu de face.
     """
     foot = c.merit_profile.foot
-    plane = bend_plane(foot.y, foot_angle())
+    plane = bend_plane(foot.y, radians(pose.angle))
     pivot = Location((foot.x, 0, foot.y))
-    turn = Location((0, 0, 0), (0, -foot.rotation, 0))
+    turn = Location((0, 0, 0), (0, -pose.rotation, 0))
     return Plane(pivot * turn * pivot.inverse() * Location((foot.x, 0, 0)) * plane.location)
 
 
-def junction() -> Junction:
-    """Retourne où le tenon du pied traverse le cale-pied : de là, tout s'oriente."""
-    foot, wedge = foot_plane(), wedge_plane()
+def foot_plane() -> Plane:
+    """Retourne le plan moyen du pied, dans sa pose."""
+    return plane_at(foot_pose())
+
+
+def junction_at(pose: Pose) -> Junction:
+    """Retourne où le tenon du pied, dans cette pose, traverse le cale-pied."""
+    foot, wedge = plane_at(pose), wedge_plane()
     slope = foot.x_dir.dot(wedge.z_dir)
     line = wedge.z_dir.cross(foot.z_dir)
     sine = line.length
@@ -83,7 +102,6 @@ def junction() -> Junction:
         line = -line
     thickness = c.materials.cardboard.thickness * (1 + cosine) / sine
     thickness += 2 * c.merit_profile.wedge.notch_play
-    check_junction(reach, (center.X, center.Y), line, thickness)
     return Junction(
         reach,
         (line.dot(foot.x_dir), line.dot(foot.y_dir)),
@@ -93,24 +111,63 @@ def junction() -> Junction:
     )
 
 
-def check_junction(
-    reach: float,
-    point: tuple[float, float],
-    line: Vector,
-    thickness: float,
-) -> None:
+def foot_pose() -> Pose:
+    """
+    Retourne la pose du pied : sa rotation et l'angle de son pli, déduits de `foot.x`, `y`.
+
+    Le tenon doit traverser le cale-pied à `wedge.notch_position` de son pli, sur son axe :
+    ces 2 conditions fixent les 2 réglages restants, qu'on trouve par la méthode de Newton.
+    """
+    foot, goal = c.merit_profile.foot, (c.merit_profile.wedge.notch_position, 0.0)
+
+    def miss(pose: Pose) -> tuple[float, float]:
+        point = junction_at(pose).point
+        return point[0] - goal[0], point[1] - goal[1]
+
+    pose = Pose(-START_TURN * foot.x, START_ANGLE)
+    for _ in range(NEWTON_STEPS):
+        error = miss(pose)
+        if max(abs(error[0]), abs(error[1])) < NEWTON_TOLERANCE:
+            return pose
+        # Dérivées de l'écart par rapport à chaque réglage, par différences finies
+        by_turn = miss(Pose(pose.rotation + DELTA, pose.angle))
+        by_angle = miss(Pose(pose.rotation, pose.angle + DELTA))
+        a, b = (by_turn[0] - error[0]) / DELTA, (by_angle[0] - error[0]) / DELTA
+        d, e = (by_turn[1] - error[1]) / DELTA, (by_angle[1] - error[1]) / DELTA
+        determinant = a * e - b * d
+        if abs(determinant) < PARALLEL:
+            break
+        step_turn = (e * error[0] - b * error[1]) / determinant
+        step_angle = (a * error[1] - d * error[0]) / determinant
+        scale = min(1.0, MAX_STEP / max(abs(step_turn), abs(step_angle)))
+        pose = Pose(pose.rotation - scale * step_turn, pose.angle - scale * step_angle)
+    message = (
+        "Le pied ne peut pas être placé de sorte que son tenon traverse le cale-pied à "
+        f"{goal[0]} mm de son pli : essayer un autre `foot.x` ou `foot.y`"
+    )
+    raise ValueError(message)
+
+
+def junction() -> Junction:
+    """Retourne où le tenon du pied traverse le cale-pied : de là, tout s'oriente."""
+    junc = junction_at(foot_pose())
+    check_junction(junc)
+    return junc
+
+
+def check_junction(junc: Junction) -> None:
     """Vérifie que l'encoche est à `wedge.notch_margin` des bords du cale-pied."""
     wedge = c.merit_profile.wedge
-    along = wedge_plane().x_dir, wedge_plane().y_dir
-    direction = line.dot(along[0]), line.dot(along[1])
-    half_x = abs(direction[0]) * notch_length() / 2 + abs(direction[1]) * thickness / 2
-    half_y = abs(direction[1]) * notch_length() / 2 + abs(direction[0]) * thickness / 2
+    direction = cos(radians(junc.angle)), sin(radians(junc.angle))
+    half_x = abs(direction[0]) * notch_length() / 2 + abs(direction[1]) * junc.thickness / 2
+    half_y = abs(direction[1]) * notch_length() / 2 + abs(direction[0]) * junc.thickness / 2
+    point = junc.point
     inside = (
         wedge.notch_margin <= point[0] - half_x
         and point[0] + half_x <= wedge_length() - wedge.notch_margin
         and abs(point[1]) + half_y <= wedge.width / 2 - wedge.notch_margin
     )
-    if reach <= 0 or not inside:
+    if junc.reach <= 0 or not inside:
         message = (
             "Le tenon du pied ne tombe pas dans l'encoche du cale-pied : il le traverse à "
             f"{point[0]:.1f} mm de son pli et {point[1]:.1f} mm de son axe "
@@ -159,20 +216,85 @@ def foot_length() -> float:
     return max(x for x, _ in [*body, *tab])
 
 
+def window_height() -> float:
+    """Retourne la hauteur de la fenêtre du pied : sa longueur et ce que le pli consomme."""
+    return foot_length() + foot_allowance()
+
+
+def window_reach() -> float:
+    """
+    Retourne la distance du rivet au point le plus éloigné de la fenêtre du pied.
+
+    Ce point est sur l'un des 2 coins arrondis du haut de la fenêtre : c'est le point de
+    son arc le plus loin du rivet, ou l'une des extrémités de l'arc.
+    """
+    foot, radius = c.merit_profile.foot, c.construction.fillet.large
+    along, up = foot_axes()
+    reach = 0.0
+    for side in (-1, 1):
+        edge = side * along[0], side * along[1]
+        center = (
+            foot.x
+            + edge[0] * (foot.width / 2 - radius)
+            + up[0] * (window_height() - radius),
+            foot.y
+            + edge[1] * (foot.width / 2 - radius)
+            + up[1] * (window_height() - radius),
+        )
+        distance = hypot(*center)
+        outward = center[0] / distance, center[1] / distance
+        if (
+            outward[0] * edge[0] + outward[1] * edge[1]
+            >= 0
+            <= (outward[0] * up[0] + outward[1] * up[1])
+        ):
+            reach = max(reach, distance + radius)
+        else:
+            ends = [
+                (center[0] + radius * edge[0], center[1] + radius * edge[1]),
+                (center[0] + radius * up[0], center[1] + radius * up[1]),
+            ]
+            reach = max(reach, *(hypot(*end) for end in ends))
+    return reach
+
+
+def window_limit() -> float:
+    """
+    Retourne la distance du rivet que le haut de la fenêtre du pied ne doit pas dépasser.
+
+    Elle est à `foot.edge_margin` avant le bord du carton, sinon il resterait trop peu de
+    matière, et au plus au bord des cadrans, sinon le trou se verrait depuis la face avant.
+    """
+    return min(u.dial_radius, top_arc_radius() - c.merit_profile.foot.edge_margin)
+
+
+def check_window() -> None:
+    """Vérifie que le haut de la fenêtre du pied reste à sa place, loin du bord."""
+    if window_reach() > window_limit():
+        message = (
+            "La fenêtre du pied sort du diamètre des cadrans, ou est trop près du bord du "
+            f"carton : son haut est à {window_reach():.1f} mm du rivet, pour "
+            f"{window_limit():.1f} mm au plus"
+        )
+        raise ValueError(message)
+
+
 def cut_foot(sheet: BuildSheet) -> None:
     """
     Découpe le pied dans le panneau arrière : un rectangle dont le bas est le pli.
 
-    Le pied est le milieu de son pli, à (`foot.x`, `foot.y`) du rivet. La découpe est un peu
-    plus longue que lui, car le pli en consomme une partie à plat.
+    Le pied est le milieu de son pli, à (`foot.x`, `foot.y`) du rivet. La découpe
+    est un peu plus longue que lui, car le pli en consomme une partie à plat. Son haut ne
+    doit pas sortir du diamètre des cadrans, sinon le trou se verrait depuis la face avant.
     """
-    foot = c.merit_profile.foot
-    height = foot_length() + foot_allowance()
+    check_window()
+    foot, pose = c.merit_profile.foot, foot_pose()
+    height = window_height()
     with BuildSketch(mode=Mode.PRIVATE) as window, Locations((foot.x, foot.y)):
         Rectangle(
             foot.width,
             height,
-            rotation=foot.rotation,
+            rotation=pose.rotation,
             align=(Align.CENTER, Align.MIN),
         )
     z = back_panel_z(sheet)
