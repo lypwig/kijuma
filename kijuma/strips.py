@@ -185,22 +185,42 @@ def top_arc_radius() -> float:
     return u.dial_radius + c.merit_profile.display_stand.top_arc_margin
 
 
+def top_extension() -> float:
+    """Retourne de combien le panneau arrière dépasse en haut, pour un arc sans coupure."""
+    return max(0, top_arc_radius() - u.base_half)
+
+
 def round_back_top(sheet: BuildSheet) -> None:
-    """Arrondit les coins hauts du panneau arrière, sur un arc centré sur le rivet."""
-    half = u.base_half
+    """
+    Arrondit le haut du panneau arrière, sur un arc centré sur le rivet, sans interruption.
+
+    Le panneau est plus haut que le carré du présentoir de `top_extension()`, pour que l'arc
+    le traverse d'un côté à l'autre : il n'y a pas de bord droit en haut, seulement les
+    côtés, qui rejoignent l'arc.
+    """
+    half, radius = u.base_half, top_arc_radius()
+    if radius < half:
+        msg = (
+            "merit_profile.display_stand.top_arc_margin "
+            f"({radius - u.dial_radius:.4g}) est trop petit : l'arc du haut doit couvrir "
+            f"la largeur du présentoir, soit {half - u.dial_radius:.4g} au moins"
+        )
+        raise ValueError(msg)
 
     # Ce qui dépasse du cercle, dans la moitié haute du panneau, et au-delà de ses bords
+    top = half + top_extension()
     with BuildSketch(mode=Mode.PRIVATE) as corners:
-        with Locations((0, half)):
-            Rectangle(4 * half, 2 * half)
-        Circle(top_arc_radius(), mode=Mode.SUBTRACT)
+        with Locations((0, top)):
+            Rectangle(4 * half, 2 * top)
+        Circle(radius, mode=Mode.SUBTRACT)
     u.sketch_on(sheet, Plane((0, 0, back_panel_z(sheet))), corners.sketch, Mode.SUBTRACT)
 
-    # Congés des quatre jonctions entre l'arc et les bords droits du panneau
-    reach, z = sqrt(top_arc_radius() ** 2 - half**2), back_panel_z(sheet)
-    for x, y in ((reach, half), (half, reach)):
+    # Congés des deux jonctions entre l'arc et les côtés droits du panneau, s'il y en a : à
+    # la tangente, il n'y a pas d'angle
+    reach, z = sqrt(radius**2 - half**2), back_panel_z(sheet)
+    if reach > u.min_gap:
         for side in (-1, 1):
-            vertex = sheet.vertices().sort_by_distance((side * x, y, z))[0]
+            vertex = sheet.vertices().sort_by_distance((side * half, reach, z))[0]
             fillet([vertex], c.construction.fillet.large)
 
 

@@ -12,7 +12,7 @@ from . import config as c
 from . import utils as u
 from .foot import fold_foot
 from .front import front_cutter, round_front
-from .layout import panel_gap
+from .layout import back_panel_z, panel_gap
 from .strips import (
     cut_back_window,
     cut_strip_window,
@@ -23,6 +23,7 @@ from .strips import (
     strip_fit,
     strip_length,
     strips,
+    top_extension,
 )
 from .wedge import fold_wedge
 
@@ -53,7 +54,10 @@ def base_sheet() -> tuple[Part, BuildSheet]:
             if spacing:  # deux pliages à 90° avec une paroi plane entre eux
                 flange(bottom, angle=-90, length=spacing)
                 bottom = sheet.rims().filter_by(Axis.X).sort_by(Axis.Z)[0]
-                flange(bottom, angle=-90, length=c.merit_profile.display_stand.size)
+
+                # Le panneau arrière dépasse en haut, pour un arc sans interruption
+                size = c.merit_profile.display_stand.size
+                flange(bottom, angle=-90, length=size + top_extension())
 
             # Le carré avant devient le rabat : découpe en V et disque, et rivet
             with BuildSketch(mode=Mode.SUBTRACT):
@@ -61,8 +65,12 @@ def base_sheet() -> tuple[Part, BuildSheet]:
             round_front(sheet)
             with BuildSketch(mode=Mode.SUBTRACT):
                 Circle(c.construction.rivets.diam / 2)
-            with Locations(Plane(sheet.flats().sort_by(Axis.Z)[0])):
-                Circle(c.construction.rivets.diam / 2, mode=Mode.SUBTRACT)
+            # Le trou du panneau arrière reste sur l'axe, malgré sa rallonge vers le haut
+            with BuildSketch(mode=Mode.PRIVATE) as hole:
+                Circle(c.construction.rivets.diam / 2)
+            u.sketch_on(
+                sheet, Plane((0, 0, back_panel_z(sheet))), hole.sketch, Mode.SUBTRACT,
+            )
             round_back_top(sheet)
             cut_back_window(sheet)
 

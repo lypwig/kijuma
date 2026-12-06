@@ -832,8 +832,8 @@ def back_face(body: Solid) -> Face:
     return max(faces, key=lambda f: f.area)
 
 
-def test_top_corners_follow_an_arc_around_the_rivet(body: Solid) -> None:
-    """Les coins hauts du panneau arrière suivent un arc centré sur le rivet."""
+def test_top_follows_a_single_arc_around_the_rivet(body: Solid) -> None:
+    """Le haut du panneau arrière est un seul arc centré sur le rivet, sans bord droit."""
     radius, half = top_arc_radius(), c.merit_profile.display_stand.size / 2
     assert radius == pytest.approx(
         u.dial_radius + c.merit_profile.display_stand.top_arc_margin,
@@ -845,29 +845,43 @@ def test_top_corners_follow_an_arc_around_the_rivet(body: Solid) -> None:
         if e.geom_type == GeomType.CIRCLE
         and e.radius > c.merit_profile.display_stand.size / 2
     ]
-    assert len(arcs) == 2  # noqa: PLR2004 - un par coin haut
-    for arc in arcs:
-        assert arc.radius == pytest.approx(radius, abs=TOLERANCE)
-        assert pytest.approx((0, 0), abs=TOLERANCE) == (arc.arc_center.X, arc.arc_center.Z)
-    # Aucun point du haut du panneau n'est hors du cercle, et le bord haut est droit entre
-    # les arcs : ils le quittent là où le cercle coupe la hauteur du panneau
+    assert len(arcs) == 1
+    assert arcs[0].radius == pytest.approx(radius, abs=TOLERANCE)
+    assert pytest.approx((0, 0), abs=TOLERANCE) == (
+        arcs[0].arc_center.X,
+        arcs[0].arc_center.Z,
+    )
+
+    # Le panneau monte jusqu'au sommet de l'arc, et aucun point n'est hors du cercle
+    box = face.bounding_box()
+    assert pytest.approx(radius, abs=TOLERANCE) == box.max.Z
+    assert pytest.approx(2 * half, abs=TOLERANCE) == box.size.X
     top = [v for v in face.vertices() if v.Z > 0]
     assert all(hypot(v.X, v.Z) <= radius + TOLERANCE for v in top)
-    # Les congés écartent chaque jonction de l'arc d'au plus 2 `construction.fillet.large`
-    # du coin vif
+
+    # Il n'y a plus de bord droit en haut : seuls les côtés montent, jusqu'à l'arc, que le
+    # congé écarte d'au plus 2 `construction.fillet.large` du coin vif
     reach = sqrt(radius**2 - half**2)
-    sides = [v for v in top if pytest.approx(half, abs=TOLERANCE) == v.Z]
-    assert (
-        reach - 2 * c.construction.fillet.large
-        <= max(v.X for v in sides)
-        <= reach + TOLERANCE
-    )
+    lines = [e for e in face.outer_wire().edges() if e.geom_type == GeomType.LINE]
+    assert all(reach + TOLERANCE >= e.bounding_box().max.Z for e in lines)
     uprights = [v for v in top if abs(v.X) == pytest.approx(half, abs=TOLERANCE)]
     assert (
         reach - 2 * c.construction.fillet.large
         <= max(v.Z for v in uprights)
-        <= reach + TOLERANCE
+        <= reach + 2 * c.construction.fillet.large
     )
+
+
+def test_top_arc_must_cover_the_width(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Un arc plus petit que le demi-côté du présentoir est refusé, avec le minimum."""
+    half = c.merit_profile.display_stand.size / 2
+    monkeypatch.setattr(
+        c.merit_profile.display_stand,
+        "top_arc_margin",
+        half - u.dial_radius - 1,
+    )
+    with pytest.raises(ValueError, match="top_arc_margin"):
+        base()
 
 
 def notch_area() -> float:
