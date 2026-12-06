@@ -126,7 +126,7 @@ def test_rivet_heads_rest_on_the_card_and_on_the_back_panel(parts: list[Shape]) 
     head_thickness = c.construction.rivets.head_thickness
     assert pytest.approx(-u.rivet_seat - head_thickness) == rivet_box.min.Y
     # Une colonne autour du rivet isole le panneau arrière, dont on prend la face arrière :
-    # elle s'arrête juste derrière lui, avant le pied, qui longe le dos à 1 mm
+    # elle s'arrête juste derrière lui, avant le cale-pied replié
     stop = u.base_back + u.min_gap
     column = Pos(0, (stop - 50) / 2, 0) * Box(
         2 * c.construction.rivets.head_diam,

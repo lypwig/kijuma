@@ -11,24 +11,20 @@ from kijuma import config as c
 from kijuma import utils as u
 from kijuma.base import base
 from kijuma.dial import tab_start
-from kijuma.foot import (
-    fold_angles,
-    foot_engraving,
-    foot_frame,
-    foot_inner_plane,
-    foot_notch_center,
-    foot_outer_plane,
-    foot_plane,
-    foot_planes,
-    foot_strokes,
-    foot_text,
-    wedge_hinge_z,
-    wedge_length,
-    wedge_plane,
-    wedge_tab_center,
-)
 from kijuma.layout import tab_line_start
 from kijuma.strips import Strip, strips, top_arc_radius
+from kijuma.wedge import (
+    wedge_angle,
+    wedge_engraving,
+    wedge_frame,
+    wedge_hinge_z,
+    wedge_inner_plane,
+    wedge_length,
+    wedge_outer_plane,
+    wedge_plane,
+    wedge_strokes,
+    wedge_text,
+)
 from kijuma.wrap import (
     back_arc,
     back_arc_engraving,
@@ -81,25 +77,6 @@ def corner_loss(radius: float) -> float:
     return radius**2 * (1 - pi / 4)
 
 
-def foot_area() -> float:
-    """Retourne l'aire attendue de la face extérieure du pied : un rectangle, percé."""
-    hole = pi * (c.merit_profile.foot.hole_diam / 2) ** 2
-    notch = (
-        c.merit_profile.foot.notch_width * c.merit_profile.foot.notch_height
-        - 4
-        * corner_loss(
-            c.construction.fillet.light,
-        )
-    )
-    ends = 2 * corner_loss(c.construction.fillet.large)
-    return (
-        c.merit_profile.foot.width * c.merit_profile.display_stand.size
-        - hole
-        - notch
-        - ends
-    )
-
-
 def leg_face(body: Solid, plane: Plane, minimum: float) -> Face:
     """Retourne la face extérieure du pied ou du cale-pied, de plan moyen `plane`."""
     outward = -plane.z_dir
@@ -115,135 +92,6 @@ def leg_face(body: Solid, plane: Plane, minimum: float) -> Face:
     ]
     assert len(faces) == 1, "face extérieure introuvable"
     return cast("Face", plane.to_local_coords(faces[0]))
-
-
-@pytest.fixture(scope="module")
-def foot(body: Solid) -> Face:
-    """Retourne la face extérieure du pied, dans son repère : x le long du pied."""
-    return leg_face(body, foot_plane(), foot_area() / 2)
-
-
-def test_foot_is_folded_from_the_top_edge(foot: Face) -> None:
-    """Le 1er pli du pied est en haut du panneau arrière, et part vers l'arrière."""
-    origin = foot_planes(fold_angles()[0])[0].origin
-    # Le pli finit au-dessus du bord haut, derrière le dos
-    assert (
-        pytest.approx(
-            c.merit_profile.display_stand.size / 2,
-            abs=c.construction.bend.radius + c.materials.cardboard.thickness,
-        )
-        == origin.Z
-    )
-    assert (
-        pytest.approx(
-            u.base_back + c.construction.bend.radius,
-            abs=c.construction.bend.radius + 1,
-        )
-        == origin.Y
-    )
-    assert pytest.approx(0, abs=TOLERANCE) == foot.bounding_box().min.X
-
-
-def test_foot_is_folded_twice_by_the_same_angle() -> None:
-    """Les 2 plis du pied sont égaux, et le pied est tourné du double du premier."""
-    bend = fold_angles()[0]
-    strip, foot_mid = foot_planes(bend)
-    back = Vector(0, 0, 1)  # le panneau arrière, vers le haut
-    assert back.get_angle(strip.x_dir) == pytest.approx(degrees(bend), abs=TOLERANCE)
-    assert strip.x_dir.get_angle(foot_mid.x_dir) == pytest.approx(
-        degrees(bend),
-        abs=TOLERANCE,
-    )
-    assert back.get_angle(foot_mid.x_dir) == pytest.approx(degrees(2 * bend), abs=TOLERANCE)
-
-
-def test_foot_folds_are_apart_by_the_strip(body: Solid) -> None:
-    """Une bande plane de `strip` sépare les 2 plis, aussi large que le pied."""
-    strip, _ = foot_planes(fold_angles()[0])
-    faces = [
-        f
-        for f in body.faces()
-        if f.geom_type == GeomType.PLANE
-        and f.normal_at().dot(-strip.z_dir) > FLAT_NORMAL
-        and pytest.approx(-c.materials.cardboard.thickness / 2, abs=TOLERANCE)
-        == cast("Vector", strip.to_local_coords(f.center())).Z
-    ]
-    assert len(faces) == 1, "bande introuvable"
-    box = cast("Face", strip.to_local_coords(faces[0])).bounding_box()
-    assert pytest.approx(c.merit_profile.foot.strip, abs=TOLERANCE) == box.size.X
-    assert pytest.approx(c.merit_profile.foot.width, abs=TOLERANCE) == box.size.Y
-
-
-def test_foot_is_as_long_as_the_display_is_high(foot: Face) -> None:
-    """Le pied mesure la hauteur du présentoir, de la fin de son pli à son bout."""
-    assert (
-        pytest.approx(c.merit_profile.display_stand.size, abs=TOLERANCE)
-        == foot.bounding_box().size.X
-    )
-
-
-def test_foot_is_centered_on_the_rivet(foot: Face) -> None:
-    """Le pied a la largeur voulue, centrée sur l'axe vertical du rivet."""
-    box = foot.bounding_box()
-    assert pytest.approx(c.merit_profile.foot.width, abs=TOLERANCE) == box.size.Y
-    assert pytest.approx(0, abs=TOLERANCE) == box.center().Y
-
-
-def test_foot_has_a_hole_at_the_rivet(foot: Face) -> None:
-    """Le pied est percé d'un trou circulaire, à mi-longueur, centré sur le rivet."""
-    holes = [
-        e
-        for e in foot.edges()
-        if e.geom_type == GeomType.CIRCLE
-        and pytest.approx(c.merit_profile.foot.hole_diam / 2, abs=TOLERANCE) == e.radius
-    ]
-    assert len(holes) == 1
-    assert holes[0].radius == pytest.approx(
-        c.merit_profile.foot.hole_diam / 2,
-        abs=TOLERANCE,
-    )
-    assert (
-        pytest.approx(c.merit_profile.display_stand.size / 2, abs=TOLERANCE)
-        == holes[0].arc_center.X
-    )
-    assert pytest.approx(0, abs=TOLERANCE) == holes[0].arc_center.Y
-
-
-def test_foot_has_a_horizontal_notch_near_its_end(foot: Face) -> None:
-    """Le pied a une encoche horizontale, large de 20 et épaisse de 5, près de son bout."""
-    notches = [w for w in foot.inner_wires() if len(w.edges()) == 8]  # noqa: PLR2004
-    assert len(notches) == 1
-    box = notches[0].bounding_box()
-    assert pytest.approx(c.merit_profile.foot.notch_width, abs=TOLERANCE) == box.size.Y
-    assert pytest.approx(c.merit_profile.foot.notch_height, abs=TOLERANCE) == box.size.X
-    assert pytest.approx(0, abs=TOLERANCE) == box.center().Y
-    # Elle est à `merit_profile.foot.notch_inset` du bout du pied
-    assert (
-        pytest.approx(
-            c.merit_profile.display_stand.size - c.merit_profile.foot.notch_inset,
-            abs=TOLERANCE,
-        )
-        == box.max.X
-    )
-    arcs = [e for e in notches[0].edges() if e.geom_type == GeomType.CIRCLE]
-    assert len(arcs) == 4  # noqa: PLR2004
-    for arc in arcs:
-        assert pytest.approx(c.construction.fillet.light, abs=TOLERANCE) == arc.radius
-
-
-def test_foot_end_corners_are_rounded(foot: Face) -> None:
-    """Les 2 coins du bout du pied sont arrondis, avec le rayon des angles."""
-    arcs = [
-        e
-        for e in foot.outer_wire().edges()
-        if e.geom_type == GeomType.CIRCLE
-        and c.merit_profile.display_stand.size - 2 * c.construction.fillet.large
-        < e.center().X
-    ]
-    assert len(arcs) == 2  # noqa: PLR2004
-    for arc in arcs:
-        assert pytest.approx(c.construction.fillet.large, abs=TOLERANCE) == arc.radius
-    assert pytest.approx(foot_area(), abs=0.1) == foot.area
 
 
 def wrap_outer_y() -> float:
@@ -837,124 +685,126 @@ def test_strip_head_widens_in_the_window_then_narrows_behind_the_panel(body: Sol
     assert strip_width_at(body, strip, tip) < window - 0.05
 
 
-def test_foot_text_gathers_the_project_values_and_the_date() -> None:
-    """Le texte du pied suit le gabarit : description, nom, version, date, adresse."""
+def test_wedge_text_gathers_the_project_values_and_the_date() -> None:
+    """Le texte du cale-pied suit le gabarit : description, nom, version, date, adresse."""
     version = u.project_info().version
     expected = f"Kit de jugement majoritaire\nKijuma v{version}\n"
     assert (
-        foot_text(date(2026, 12, 1)) == expected + "codeberg.org/lipwig/kijuma\n01/12/2026"
+        wedge_text(date(2026, 12, 1)) == expected + "codeberg.org/lipwig/kijuma\n01/12/2026"
     )
 
 
-def test_foot_text_follows_the_template(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_wedge_text_follows_the_template(monkeypatch: pytest.MonkeyPatch) -> None:
     """Le gabarit de config donne le texte : variables entre accolades, espaces tolérés."""
     info = u.project_info()
     template = "{{title}} / {{ name }} / {{homepage}} / {{title}}"
-    monkeypatch.setattr(c.merit_profile.foot_text, "template", template)
-    assert foot_text() == f"Kijuma / {info.name} / {info.homepage} / Kijuma"
+    monkeypatch.setattr(c.merit_profile.wedge_text, "template", template)
+    assert wedge_text() == f"Kijuma / {info.name} / {info.homepage} / Kijuma"
     # Sans variable, le texte est celui du gabarit
-    monkeypatch.setattr(c.merit_profile.foot_text, "template", "Rien à remplacer")
-    assert foot_text() == "Rien à remplacer"
+    monkeypatch.setattr(c.merit_profile.wedge_text, "template", "Rien à remplacer")
+    assert wedge_text() == "Rien à remplacer"
 
 
-def test_foot_text_can_have_several_lines(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Un retour à la ligne du gabarit grave 2 lignes, hors du trou du rivet."""
-    one = Compound(foot_strokes()).bounding_box()
+def test_wedge_text_can_have_several_lines(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Un retour à la ligne du gabarit grave 2 lignes, centrées sur le cale-pied."""
+    one = Compound(wedge_strokes()).bounding_box()
     monkeypatch.setattr(
-        c.merit_profile.foot_text,
+        c.merit_profile.wedge_text,
         "template",
         "{{title}} v{{version}}\n{{url}}",
     )
-    box = Compound(foot_strokes()).bounding_box()
-    # Les lignes se suivent le long du pied : 2 lignes sont moins hautes que 3
-    assert box.size.X + c.merit_profile.foot_text.spacing / 2 < one.size.X
-    # Elles restent centrées sur l'axe du pied, hors du trou du rivet, dans le pied
+    box = Compound(wedge_strokes()).bounding_box()
+    # Les lignes se suivent le long du cale-pied : 2 lignes sont moins hautes que 3
+    assert box.size.X + c.merit_profile.wedge_text.spacing / 2 < one.size.X
+    # Elles restent centrées sur l'axe du cale-pied, avant son tenon
     assert pytest.approx(0, abs=TOLERANCE) == box.center().Y
-    assert (
-        c.merit_profile.display_stand.size / 2 + c.merit_profile.foot.hole_diam / 2
-        < box.min.X
-    )
-    assert c.merit_profile.foot.width / 2 > box.max.Y
+    assert box.min.X > 0
+    assert c.merit_profile.wedge.height > box.max.X
+    assert c.merit_profile.wedge.width / 2 > box.max.Y
 
 
-def test_foot_text_must_fit_the_foot(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Un texte trop large, ou qui passe sur le trou du rivet, est refusé."""
+def test_wedge_text_must_fit_the_wedge(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Un texte trop large, ou qui passe sur le tenon, est refusé."""
     monkeypatch.setattr(
-        c.merit_profile.foot_text,
+        c.merit_profile.wedge_text,
         "template",
         "x" * 60,
-    )  # plus large que le pied
+    )  # plus large que le cale-pied
     with pytest.raises(ValueError, match="trop large"):
-        foot_strokes()
+        wedge_strokes()
     monkeypatch.undo()
-    monkeypatch.setattr(c.merit_profile.foot_text, "offset", 0)  # sur le trou
-    with pytest.raises(ValueError, match="trou"):
-        foot_strokes()
+    monkeypatch.setattr(
+        c.merit_profile.wedge_text,
+        "offset",
+        c.merit_profile.wedge.height,
+    )  # sur le tenon
+    with pytest.raises(ValueError, match="trop long"):
+        wedge_strokes()
 
 
-def test_foot_text_refuses_an_unknown_variable(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_wedge_text_refuses_an_unknown_variable(monkeypatch: pytest.MonkeyPatch) -> None:
     """Une variable inconnue du gabarit est une erreur, qui nomme la variable."""
-    monkeypatch.setattr(c.merit_profile.foot_text, "template", "{{title}} - {{auteur}}")
+    monkeypatch.setattr(c.merit_profile.wedge_text, "template", "{{title}} - {{auteur}}")
     with pytest.raises(ValueError, match="auteur"):
-        foot_text()
+        wedge_text()
 
 
-def test_foot_engraving_is_on_the_outer_face_of_the_foot() -> None:
-    """Le texte est gravé sur la face extérieure du pied, le long de lui, hors du trou."""
-    plane = foot_outer_plane()
-    engraving = foot_engraving()
+def test_wedge_engraving_is_on_the_outer_face_of_the_wedge() -> None:
+    """Le texte est gravé sur la face extérieure du cale-pied, en travers de lui."""
+    plane = wedge_outer_plane()
+    engraving = wedge_engraving()
     points = [
         cast("Vector", plane.to_local_coords(v.center())) for v in engraving.vertices()
     ]
     # Il est dans le plan de la face extérieure, qui regarde à l'opposé du panneau arrière
     assert all(pytest.approx(0, abs=TOLERANCE) == p.Z for p in points)
-    mid = foot_plane()
+    mid = wedge_plane()
     assert pytest.approx(-c.materials.cardboard.thickness / 2, abs=TOLERANCE) == (
         cast("Vector", mid.to_local_coords(plane.origin)).Z
     )
-    # Il est perpendiculaire au pied : plus large que le long du pied, et centré sur son
-    # axe, dans sa largeur
+    # Il est perpendiculaire au cale-pied : plus large que long, et centré sur son axe
     xs, ys = [p.X for p in points], [p.Y for p in points]
     assert max(ys) - min(ys) > max(xs) - min(xs)
     assert pytest.approx(0, abs=TOLERANCE) == (min(ys) + max(ys)) / 2
-    assert max(ys) < c.merit_profile.foot.width / 2
-    # Il est à `merit_profile.foot_text.offset` du milieu du pied, vers son bout, hors du
-    # trou
-    middle = c.merit_profile.display_stand.size / 2
+    assert max(ys) < c.merit_profile.wedge.width / 2
+    # Son milieu est à `merit_profile.wedge_text.offset` du pli, avant le tenon
     assert (min(xs) + max(xs)) / 2 == pytest.approx(
-        middle + c.merit_profile.foot_text.offset,
-        abs=c.merit_profile.foot_text.size,
+        c.merit_profile.wedge_text.offset,
+        abs=c.merit_profile.wedge_text.size,
     )
-    assert min(xs) > middle + c.merit_profile.foot.hole_diam / 2
-    assert max(xs) < c.merit_profile.display_stand.size
+    assert max(xs) < c.merit_profile.wedge.height
 
 
-def test_foot_text_reads_from_outside_the_foot() -> None:
+def test_wedge_text_reads_from_outside_the_wedge() -> None:
     """Le texte est lisible de l'extérieur, et son patron l'est de la face intérieure."""
-    plane = foot_outer_plane()
+    plane = wedge_outer_plane()
     # La face extérieure tourne le dos au centre du pliage, derrière le panneau arrière
-    center = Vector(
-        0,
-        u.base_back + c.construction.bend.radius,
-        c.merit_profile.display_stand.size / 2,
-    )
-    assert (center - plane.origin).dot(plane.z_dir) < 0
+    hinge = Vector(0, u.base_back + c.construction.bend.radius, wedge_hinge_z())
+    assert (hinge - plane.origin).dot(plane.z_dir) < 0
     # Les traits du patron sont ceux de la face intérieure, qui lui est opposée
-    inner = foot_inner_plane()
+    inner = wedge_inner_plane()
     assert inner.z_dir.dot(plane.z_dir) == pytest.approx(-1)
-    assert foot_frame().z_dir.dot(u.to_sheet(inner).z_dir) == pytest.approx(1)
-    assert len(foot_strokes()) == len(foot_engraving().wires())
+    assert wedge_frame().z_dir.dot(u.to_sheet(inner).z_dir) == pytest.approx(1)
+    assert len(wedge_strokes()) == len(wedge_engraving().wires())
     # Le texte extérieur est celui de l'intérieur, carton retourné autour de son axe : à la
     # même place, et lu dans le sens normal depuis l'autre face
-    mid = foot_plane()
-    turned = u.engrave(foot_strokes(), inner).rotate(Axis(mid.origin, mid.x_dir), 180)
+    mid = wedge_plane()
+    turned = u.engrave(wedge_strokes(), inner).rotate(Axis(mid.origin, mid.x_dir), 180)
     expected = sorted(
         (round(v.X, 3), round(v.Y, 3), round(v.Z, 3)) for v in turned.vertices()
     )
     got = sorted(
-        (round(v.X, 3), round(v.Y, 3), round(v.Z, 3)) for v in foot_engraving().vertices()
+        (round(v.X, 3), round(v.Y, 3), round(v.Z, 3)) for v in wedge_engraving().vertices()
     )
     assert got == expected
+
+
+def test_wedge_is_folded_by_its_angle() -> None:
+    """Le cale-pied est plié de `wedge.angle`, réglable."""
+    # À 0°, le cale-pied prolonge le panneau vers le haut ; à 90°, il part à l'horizontale
+    direction = wedge_plane().x_dir
+    angle = degrees(atan2(direction.Y, direction.Z))
+    assert angle == pytest.approx(c.merit_profile.wedge.angle, abs=TOLERANCE)
 
 
 def back_face(body: Solid) -> Face:
@@ -1076,54 +926,6 @@ def test_wedge_is_folded_backward(wedge: Face) -> None:
     )
 
 
-def test_tab_goes_through_the_notch_of_the_foot() -> None:
-    """Le milieu du tenon traverse le pied au centre de son encoche."""
-    notch = cast(
-        "Vector",
-        foot_plane().from_local_coords(Vector(foot_notch_center(), 0, 0)),
-    )
-    tab = cast("Vector", wedge_plane().from_local_coords(Vector(wedge_tab_center(), 0, 0)))
-    assert (notch - tab).length == pytest.approx(0, abs=TOLERANCE)
-
-
-@pytest.mark.parametrize("height", [60, 70, 80])
-def test_angles_adjust_to_the_wedge_height(
-    height: float,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Les angles du pied et du cale-pied suivent la hauteur du cale-pied."""
-    monkeypatch.setattr(c.merit_profile.wedge, "height", height)
-    bend, wedge_angle = fold_angles()
-    assert 0 < wedge_angle < pi
-    assert pi / 2 < 2 * bend < pi  # le pied pend derrière le dos
-    test_tab_goes_through_the_notch_of_the_foot()
-
-
-def test_tab_crosses_the_foot_only_through_its_notch() -> None:
-    """Le corps du cale-pied s'arrête avant le pied, et son tenon le traverse."""
-    plane = foot_plane()
-    near = cast(
-        "Vector",
-        wedge_plane().from_local_coords(Vector(c.merit_profile.wedge.height, 0, 0)),
-    )
-    tip = cast(
-        "Vector",
-        wedge_plane().from_local_coords(
-            Vector(c.merit_profile.wedge.height + c.merit_profile.wedge.tab_depth, 0, 0),
-        ),
-    )
-    # De part et d'autre du pied, l'épaisseur du carton comprise
-    assert (
-        c.materials.cardboard.thickness / 2 < cast("Vector", plane.to_local_coords(near)).Z
-    )
-    assert (
-        -c.materials.cardboard.thickness / 2 > cast("Vector", plane.to_local_coords(tip)).Z
-    )
-    # La largeur du tenon tient dans celle de l'encoche
-    assert c.merit_profile.wedge.tab_width <= c.merit_profile.foot.notch_width
-    assert c.merit_profile.wedge.tab_depth <= c.merit_profile.foot.notch_height
-
-
 def test_back_panel_cut_has_rounded_top_corners(body: Solid) -> None:
     """Les 2 coins du bord haut de la découpe sont arrondis : au côté, et sur le cercle."""
     half, r = c.merit_profile.display_stand.size / 2, c.construction.fillet.large
@@ -1208,7 +1010,7 @@ def test_strip_tips_have_light_rounded_corners(body: Solid) -> None:
 def test_wedge_cut_has_rounded_top_corners(body: Solid) -> None:
     """Les 2 coins du haut de la découpe en U du cale-pied, sur le panneau arrière."""
     r = c.construction.fillet.large
-    allowance = fold_angles()[1] * (
+    allowance = wedge_angle() * (
         c.construction.bend.radius + c.materials.cardboard.thickness / 2
     )
     top = wedge_hinge_z() + wedge_length() + allowance
@@ -1245,9 +1047,9 @@ def test_back_arc_engraving_is_on_the_face_of_the_back_panel_facing_the_dials() 
         assert hypot(vertex.X, vertex.Z) == pytest.approx(u.dial_radius)
 
 
-def test_stand_engraving_is_a_single_object_with_the_foot_text_and_the_arc() -> None:
-    """Le texte du pied et l'arc, sur la même face de la tôle dépliée, ne font qu'un."""
+def test_stand_engraving_is_a_single_object_with_the_wedge_text_and_the_arc() -> None:
+    """Le texte du cale-pied et l'arc, sur la même face dépliée, ne font qu'un."""
     engraving = stand_engraving()
     assert engraving.label == c.assembly.engraving.label
-    assert len(engraving.wires()) == len(foot_strokes()) + 1
+    assert len(engraving.wires()) == len(wedge_strokes()) + 1
     assert not engraving.solids()

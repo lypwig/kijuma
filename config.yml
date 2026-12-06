@@ -118,15 +118,6 @@ merit_profile:
     overhang: 1 # dépassement du bec derrière le panneau arrière
     notch_size: 0 # jeu horizontal entre le tenon et le fenêtre
 
-  # Pied (rabat servant à maintenir le profile de mérite debout)
-  foot:
-    width: 50
-    strip: 1 # écart entre les 2 plis
-    hole_diam: 10 # diamètre du trou pour le rivet
-    notch_width: 20 # largeur de l'encoche
-    notch_height: 5 # épaisseur de l'encoche
-    notch_inset: 10 # position de l'encoche à partir du bas
-
   # Cale-pied (découpe en U sur le panneau arrière)
   wedge:
     width: 40
@@ -134,11 +125,12 @@ merit_profile:
     inset: 20 # position à partir du bas
     tab_width: 20 # largeur du tenon
     tab_depth: 5 # profondeur du tenon
+    angle: 86 # angle du pli
 
-  # Texte gravé à l'intérieur du pied
-  foot_text:
+  # Texte gravé sur le cale-pied
+  wedge_text:
     size: 2.5
-    offset: 75 # position depuis le milieu du pied
+    offset: 35 # position du milieu du texte, depuis le pli du cale-pied
     template: "{{description}}\n{{title}} v{{version}}\n{{url}}\n{{date}}"
     date_format: "%d/%m/%Y"
     spacing: 5 # écart entre deux lignes

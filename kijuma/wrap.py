@@ -6,8 +6,8 @@ from build123d import *
 
 from . import config as c
 from . import utils as u
-from .foot import foot_engraving
 from .layout import tab_line_start
+from .wedge import wedge_engraving
 
 
 def wrap_slot_arc() -> Edge:
@@ -112,9 +112,9 @@ def back_arc_engraving() -> Compound:
 
 
 def stand_engraving() -> Compound:
-    """Construit la gravure du présentoir : le texte du pied et l'arc du panneau arrière."""
+    """Construit la gravure du présentoir : le texte du cale-pied et l'arc du dos."""
     # Elles sont sur la même face de la tôle dépliée, celle de l'export : un seul objet
-    strokes = [*foot_engraving().wires(), *back_arc_engraving().wires()]
+    strokes = [*wedge_engraving().wires(), *back_arc_engraving().wires()]
     return u.painted(
         Compound(strokes),
         c.assembly.engraving.label,

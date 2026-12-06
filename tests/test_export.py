@@ -28,7 +28,6 @@ from kijuma.export import (
     sheet_path,
 )
 from kijuma.flat import flat_piece, flat_placement, flipped
-from kijuma.foot import foot_strokes
 from kijuma.nest import (
     EXPORT_RESOLUTION,
     Piece,
@@ -51,6 +50,7 @@ from kijuma.pieces import (
 )
 from kijuma.smiley import mood, smiley_lines
 from kijuma.svg import export_svg, group_ids
+from kijuma.wedge import wedge_strokes
 
 EYES_AND_MOUTH = 3
 TOLERANCE = 1e-3  # mm
@@ -779,31 +779,25 @@ def test_check_config_rejects_a_negative_number_of_copies(
         check_config()
 
 
-def test_foot_text_is_engraved_on_the_foot_pattern() -> None:
-    """Le texte du pied est gravé sur son patron, en travers de lui, tout entier dedans."""
+def test_wedge_text_is_engraved_on_the_wedge_pattern() -> None:
+    """Le texte du cale-pied est gravé sur son patron, tout entier dedans, non déformé."""
     piece = flat_pieces()[0]
     # Le texte vient en premier, avant l'arc du panneau arrière
-    words = piece.engravings[: len(foot_strokes())]
+    words = piece.engravings[: len(wedge_strokes())]
     assert words
     box = Compound(words).bounding_box()
-    # Le pied est plié depuis le haut du patron, dans sa hauteur : le texte est en travers
-    assert box.size.X > box.size.Y
     for wire in words:
         for vertex in wire.vertices():
             assert piece.outline.is_inside(vertex.center(), tolerance=1e-3)
-    text = Compound(foot_strokes()).bounding_box()
-    assert pytest.approx(text.size.X, abs=1e-3) == box.size.Y
-    assert pytest.approx(text.size.Y, abs=1e-3) == box.size.X
-    # Le texte est à `merit_profile.foot_text.offset` du milieu du pied, et centré dans sa
-    # largeur
-    fold = max([*piece.folds, *piece.mountain_folds], key=lambda f: f.center().Y)
-    middle = box.center().Y - fold.center().Y
-    assert middle == pytest.approx(
-        c.merit_profile.display_stand.size / 2 + c.merit_profile.foot_text.offset,
-        abs=c.construction.bend.radius + 1,
+    # Le patron est une copie du texte, tournée ou non : mêmes dimensions
+    text = Compound(wedge_strokes()).bounding_box()
+    assert sorted([text.size.X, text.size.Y]) == pytest.approx(
+        sorted([box.size.X, box.size.Y]),
+        abs=1e-3,
     )
-    sideways = abs(box.center().X - fold.center().X)
-    assert sideways == pytest.approx(0, abs=c.merit_profile.foot_text.size)
+    # Il est dans le cale-pied : entre les 2 lignes de pli, dans sa largeur
+    assert c.merit_profile.wedge.width > box.size.X
+    assert c.merit_profile.wedge.height > box.size.Y
 
 
 def test_flipped_piece_is_mirrored_left_to_right_but_its_text_is_not() -> None:

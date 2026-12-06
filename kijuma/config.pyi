@@ -74,22 +74,15 @@ class _MeritProfileStrip:
     overhang: int
     notch_size: int
 
-class _MeritProfileFoot:
-    width: int
-    strip: int
-    hole_diam: int
-    notch_width: int
-    notch_height: int
-    notch_inset: int
-
 class _MeritProfileWedge:
     width: int
     height: int
     inset: int
     tab_width: int
     tab_depth: int
+    angle: int
 
-class _MeritProfileFootText:
+class _MeritProfileWedgeText:
     size: float
     offset: int
     template: str
@@ -253,9 +246,8 @@ class _MeritProfile:
     general: _MeritProfileGeneral
     display_stand: _MeritProfileDisplayStand
     strip: _MeritProfileStrip
-    foot: _MeritProfileFoot
     wedge: _MeritProfileWedge
-    foot_text: _MeritProfileFootText
+    wedge_text: _MeritProfileWedgeText
     proposal_slots: _MeritProfileProposalSlots
     dipstick_slots: _MeritProfileDipstickSlots
     dials: _MeritProfileDials

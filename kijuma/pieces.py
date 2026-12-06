@@ -18,7 +18,6 @@ from .card import (
 )
 from .dial import dial_angle, dial_sheet, engraving_marks
 from .flat import Panel, flat_piece, flipped
-from .foot import foot_frame, foot_strokes, is_foot_inner
 from .label import label_engraving, label_outline, proposal_texts
 from .layout import back_panel_z
 from .nest import (
@@ -26,6 +25,7 @@ from .nest import (
 )
 from .smiley import mood, smiley_lines
 from .text import text_strokes
+from .wedge import is_wedge_inner, wedge_frame, wedge_strokes
 from .wrap import back_arc, wrap_cuts
 
 logger = logging.getLogger(__name__)
@@ -176,11 +176,11 @@ def flat_pieces(booklets: int | None = None, profiles: int | None = None) -> lis
             sheet,
             panels=[
                 Panel(lambda f: abs(f.center().Z) < u.TOLERANCE, [], wrap_cuts()),
-                Panel(is_foot_inner, foot_strokes(), [], foot_frame()),
+                Panel(is_wedge_inner, wedge_strokes(), [], wedge_frame()),
                 Panel(back_face, [back_arc()], []),
             ],
         ),
-        text=len(foot_strokes()),
+        text=len(wedge_strokes()),
     )
     pieces = repeated(stand, merit_profiles_amount(profiles))
     logger.info("Construction de %s", c.booklet.cover.group_label)
