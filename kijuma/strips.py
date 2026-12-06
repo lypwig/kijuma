@@ -305,7 +305,7 @@ def cut_back_window(sheet: BuildSheet) -> None:
     # panneau. Son bord haut est horizontal : il laisse `window_margin` de matière sous le
     # bord de la découpe en V, au côté du panneau. Son bord bas est la découpe oblique,
     # radiale, du même angle des deux côtés : celle de gauche est le bord du tenon gauche.
-    reach = 2 * c.merit_profile.display_stand.size
+    reach = 2 * c.merit_profile.display_stand.width
     level = back_window_level()
     x, y = tab_line_start()
     scale = reach / hypot(x, y)

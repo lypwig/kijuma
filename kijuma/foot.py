@@ -208,13 +208,12 @@ def notch_play(base: float) -> float:
     biais. Les coins du tenon sont vifs, ceux de l'encoche arrondis du rayon `r`, et le jeu
     est le même sur la longueur et sur la largeur : le coin du tenon est dans l'arrondi dès
     que `jeu >= r * (1 - 1/√2)`. `r` dépend de la largeur, donc du jeu : on prend le plus
-    petit des 2 cas, où `r` est `fillet.light` ou `NOTCH_ROUND` fois la largeur. On y ajoute
-    `strip.notch_size`.
+    petit des 2 cas, où `r` est `fillet.light` ou `NOTCH_ROUND` fois la largeur.
     """
     corner = 1 - 1 / sqrt(2)
     wide = corner * c.construction.fillet.light
     narrow = NOTCH_ROUND * corner / (1 - 2 * NOTCH_ROUND * corner) * base
-    return min(wide, narrow) + c.merit_profile.strip.notch_size
+    return min(wide, narrow)
 
 
 def foot_points() -> tuple[list[tuple[float, float]], list[tuple[float, float]]]:

@@ -151,7 +151,7 @@ def export_cardboard(
 
 def color_size(rank: int) -> tuple[float, float]:
     """Retourne la largeur et la hauteur de la feuille de la couleur de rang `rank`."""
-    sheet = c.export.color_sheets.sizes[rank]
+    sheet = c.materials.colored_paper.sizes[rank]
     return sheet["width"], sheet["height"]
 
 
@@ -169,7 +169,8 @@ def export_paper(  # noqa: PLR0913, PLR0917
     Les platines de test sont sur la première feuille seulement. Avec
     `export.paper_sheet.by_color`, chaque couleur de cadran a ses feuilles, avec les pages
     du livret de cette couleur, dans un fichier à son nom, de la taille de
-    `export.color_sheets.sizes` : les autres pièces sont à part, sur `export.paper_sheet`.
+    `materials.colored_paper.sizes` : les autres pièces sont à part, sur
+    `export.paper_sheet`.
 
     Avec `export.paper_sheet.double_sided`, les jauges sont 2 par papier. Les feuilles de ce
     papier sont `-recto`, avec la gravure du recto et les découpes, et `-verso`, avec la
@@ -185,7 +186,7 @@ def export_paper(  # noqa: PLR0913, PLR0917
         sheets = nest(pieces, sheet=size, first_sheet=tests)
         return write(sheets, path, size, color=c.materials.paper.color)
     written: list[Sheet] = []
-    names = [*c.merit_profile.dials.labels, ""]
+    names = [*c.materials.colored_paper.labels, ""]
     for rank, name in enumerate(names):
         group = [p for p in pieces if p.color == name]
         if group:
@@ -196,7 +197,9 @@ def export_paper(  # noqa: PLR0913, PLR0917
                 fit = color_size(rank)
             sheets = nest(group, sheet=fit, first_sheet=tests if not written else ())
             # La feuille d'une couleur est de cette couleur, les autres de papier
-            color = c.merit_profile.dials.colors[rank] if name else c.materials.paper.color
+            color = (
+                c.materials.colored_paper.colors[rank] if name else c.materials.paper.color
+            )
             # Les pièces à 2 faces sont celles du papier, sans couleur
             write_group = write if not name else write_sheets
             written += write_group(sheets, path.with_stem(stem), fit, color=color)
@@ -225,10 +228,10 @@ def check_config() -> set[str]:
             "ou le papier (export.paper_sheet.enable)"
         )
         raise ValueError(msg)
-    if len(c.export.color_sheets.sizes) != len(c.merit_profile.dials.labels):
+    if len(c.materials.colored_paper.sizes) != len(c.materials.colored_paper.labels):
         msg = (
-            "export.color_sheets.sizes doit avoir une taille par couleur "
-            "(merit_profile.dials.labels)"
+            "materials.colored_paper.sizes doit avoir une taille par couleur "
+            "(materials.colored_paper.labels)"
         )
         raise ValueError(msg)
     amounts = {

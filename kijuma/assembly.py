@@ -119,7 +119,7 @@ def merit_profile() -> Compound:
     RigidJoint("seat", screw_part, Location((0, 0, 0)))
 
     dials = []
-    for i, color in enumerate(c.merit_profile.dials.colors):
+    for i, color in enumerate(c.materials.colored_paper.colors):
         dial_part = u.painted(dial(dial_angle(i)), c.materials.paper.label, color)
 
         # Rivet : pivot du cadran, sous la tête : jauge, rabat (le panneau avant), cadrans
@@ -143,7 +143,7 @@ def merit_profile() -> Compound:
         engraving_part.location = dial_part.location
         groups.append(
             Compound(
-                label=c.merit_profile.dials.labels[i],
+                label=c.materials.colored_paper.labels[i],
                 children=[dial_part, engraving_part],
             ),
         )
@@ -172,15 +172,15 @@ def merit_profile() -> Compound:
     right = -u.base_right
     floor = []
     if other_counts:
-        right -= c.viewer.positions.x_gap
+        right -= c.assembly.positions.x_gap
         floor += [floor_card(count, rank, right) for rank, count in enumerate(other_counts)]
         right -= card_width()
-    right -= c.viewer.positions.x_gap
+    right -= c.assembly.positions.x_gap
     floor += [floor_proposal(text, rank, right) for rank, text in enumerate(others)]
 
     # La platine de test est posée à plat, à gauche des libellés
     if others:
-        right -= c.accessories.proposal_sheets.width + c.viewer.positions.x_gap
+        right -= c.accessories.proposal_sheets.width + c.assembly.positions.x_gap
     floor.append(floor_test_board(right))
     return Compound(
         label=c.merit_profile.general.group_label,
@@ -211,13 +211,13 @@ def accessories() -> Compound:
     right = -u.base_right
     groups = []
     if other_counts:
-        right -= c.viewer.positions.x_gap
+        right -= c.assembly.positions.x_gap
         cards = [floor_card(count, rank, right) for rank, count in enumerate(other_counts)]
         groups.append(
             Compound(label=c.accessories.dipsticks.floor_group_label, children=cards),
         )
         right -= card_width()
-    right -= c.viewer.positions.x_gap
+    right -= c.assembly.positions.x_gap
     if others:
         sheets = [floor_proposal(text, rank, right) for rank, text in enumerate(others)]
         groups.append(
@@ -227,7 +227,7 @@ def accessories() -> Compound:
             ),
         )
         # La platine de test est à gauche des libellés
-        right -= c.accessories.proposal_sheets.width + c.viewer.positions.x_gap
+        right -= c.accessories.proposal_sheets.width + c.assembly.positions.x_gap
     groups.append(floor_test_board(right))
     return Compound(label=c.accessories.general.group_label, children=groups)
 

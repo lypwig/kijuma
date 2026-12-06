@@ -8,10 +8,10 @@ from .assembly import assembly
 
 show(assembly(), theme=c.viewer.ui.theme)
 
-scrutin = ",".join([str(v) for v in c.merit_profile.dials.votes])
-assert len(c.merit_profile.dials.votes) == len(c.merit_profile.dials.labels), (
+scrutin = ",".join([str(v) for v in c.viewer.animation.votes])
+assert len(c.viewer.animation.votes) == len(c.materials.colored_paper.labels), (
     f"Le scrutin ({scrutin}) est incompatible avec les "
-    f"{len(c.merit_profile.dials.labels)} cadrans."
+    f"{len(c.materials.colored_paper.labels)} cadrans."
 )
 
 anim = Animation()

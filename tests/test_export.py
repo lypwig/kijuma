@@ -59,7 +59,7 @@ ARC_TOLERANCE = 0.4  # mm, écart toléré entre l'arc gravé et le rayon de la 
 ROTATION_STEP = 90  # pas grossier, pour que le test reste rapide
 SHEET = (1000, 700)  # feuille assez grande pour tout ranger, quelle que soit la config
 # Les patrons des cadrans, puis du fond, sont les premiers du papier
-DIALS = len(c.merit_profile.dials.labels) + 1
+DIALS = len(c.materials.colored_paper.labels) + 1
 # Feuille où un cadran et le fond tiennent, mais pas tout le papier
 SMALL_SHEET = (260, 180)
 
@@ -88,10 +88,10 @@ def test_dials_are_cut_in_paper() -> None:
     """Chaque cadran, puis le fond, a son patron en papier, avant les libellés et jauges."""
     labels = [p.label for p in paper_pieces()]
     assert labels[:DIALS] == [
-        *c.merit_profile.dials.labels,
+        *c.materials.colored_paper.labels,
         c.merit_profile.backdrop.group_label,
     ]
-    assert not set(c.merit_profile.dials.labels) & {p.label for p in flat_pieces()}
+    assert not set(c.materials.colored_paper.labels) & {p.label for p in flat_pieces()}
 
 
 def test_pieces_stay_apart(placements: list[Placement]) -> None:
@@ -653,7 +653,9 @@ def test_cover_area_is_the_one_of_the_cover() -> None:
 def test_paper_pieces_have_the_booklet_pages() -> None:
     """Les pages du livret, une par cadran, ont leur patron sur le papier."""
     pages = [p for p in paper_pieces() if p.label.startswith(c.booklet.pages.group_label)]
-    assert [p.label.split(" ", 1)[1] for p in pages] == list(c.merit_profile.dials.labels)
+    assert [p.label.split(" ", 1)[1] for p in pages] == list(
+        c.materials.colored_paper.labels,
+    )
     for page in pages:
         assert len(page.cuts) == 2  # le contour et le trou du rivet  # noqa: PLR2004
 
@@ -671,14 +673,14 @@ def test_flat_placement_brings_the_sketch_onto_the_flat_pattern() -> None:
     )
 
 
-@pytest.mark.parametrize("rank", range(len(c.merit_profile.dials.labels)))
+@pytest.mark.parametrize("rank", range(len(c.materials.colored_paper.labels)))
 def test_dial_pattern_has_its_engraving(rank: int) -> None:
     """Le patron d'un cadran a son smiley sur l'onglet, et l'arc."""
     _, sheet = dial_sheet(dial_angle(rank))
     piece = flat_piece("Cadran", sheet, engraving_marks(rank))
     assert len(piece.engravings) == EYES_AND_MOUTH + 1
     hole = next(
-        w for w in piece.cuts if abs(w.length - pi * c.construction.rivets.diam) < TOLERANCE
+        w for w in piece.cuts if abs(w.length - pi * c.materials.rivets.diam) < TOLERANCE
     )
     center = hole.edges()[0].arc_center
     # Une rotation autour du rivet garde les distances
@@ -711,10 +713,10 @@ def test_engravings_are_single_lines() -> None:
 def test_engravings_have_the_dials_and_the_cover() -> None:
     """Les cadrans gravent smiley et arc, les pages leur smiley, et la couverture rien."""
     counts = {p.label: len(p.engravings) for p in [*flat_pieces(), *paper_pieces()]}
-    for label in c.merit_profile.dials.labels:
+    for label in c.materials.colored_paper.labels:
         assert counts[label] == EYES_AND_MOUTH + 1
     assert counts[c.booklet.cover.group_label] == 0
-    for label in c.merit_profile.dials.labels:
+    for label in c.materials.colored_paper.labels:
         assert counts[f"{c.booklet.pages.group_label} {label}"] == EYES_AND_MOUTH
     # Le texte du pied est gravé sur le présentoir
     assert counts[c.merit_profile.display_stand.group_label] > 0
@@ -730,7 +732,7 @@ def test_booklets_amount_gives_one_cover_and_one_set_of_pages_per_copy() -> None
     cover = c.booklet.cover.group_label
     assert labelled(flat_pieces(3), cover) == [f"{cover} {n}" for n in (1, 2, 3)]
     pages = labelled(paper_pieces(booklets=2), c.booklet.pages.group_label)
-    assert len(pages) == 2 * len(c.merit_profile.dials.labels)
+    assert len(pages) == 2 * len(c.materials.colored_paper.labels)
     assert len(set(pages)) == len(pages)  # les exemplaires sont numérotés
 
 
@@ -845,9 +847,9 @@ def test_display_stand_pattern_has_the_outer_faces_up() -> None:
             assert stand.outline.is_inside(vertex.center(), tolerance=1e-3)
     # Les plis de la paroi entre les panneaux, sur toute la largeur, sont des plis montagne
     assert any(
-        f.length > c.merit_profile.display_stand.size / 2 for f in stand.mountain_folds
+        f.length > c.merit_profile.display_stand.width / 2 for f in stand.mountain_folds
     )
-    assert all(f.length < c.merit_profile.display_stand.size / 2 for f in stand.folds)
+    assert all(f.length < c.merit_profile.display_stand.width / 2 for f in stand.folds)
     # Le patron reste calé sur l'origine : ses découpes sont toutes dans son cadre
     box = stand.outline.bounding_box()
     cut = Compound(stand.cuts).bounding_box()
@@ -896,7 +898,7 @@ def test_calibration_piece_is_a_folded_strip_with_zigzag_digits_smileys() -> Non
 def test_calibration_smileys_are_all_the_moods_between_the_folds() -> None:
     """Il y a un smiley par type : yeux et bouche, du sourire en haut à la colère en bas."""
     width, length = c.accessories.test_board.height, c.accessories.test_board.width
-    count = len(c.merit_profile.dials.labels)
+    count = len(c.materials.colored_paper.labels)
     wires = calibration_smileys(width / 2, length)
     expected = [
         smiley_lines((0, 0), mood(rank, count), c.booklet.pages.smiley_size)
@@ -996,11 +998,13 @@ def test_display_stand_pattern_has_no_arc_engraved_on_the_back_panel() -> None:
 def test_paper_pieces_of_a_dial_share_its_color() -> None:
     """Le cadran et ses pages du livret portent sa couleur, les autres pièces aucune."""
     pieces = paper_pieces(booklets=2)
-    for label in c.merit_profile.dials.labels:
+    for label in c.materials.colored_paper.labels:
         names = [p.label for p in pieces if p.color == label]
         assert names[0] == label
         assert len(names) == 1 + 2
-    assert all(p.color == "" for p in pieces if p.color not in c.merit_profile.dials.labels)
+    assert all(
+        p.color == "" for p in pieces if p.color not in c.materials.colored_paper.labels
+    )
     assert any(p.color == "" for p in pieces)
 
 
@@ -1014,7 +1018,7 @@ def test_paper_is_written_one_file_per_color(
     stems = sorted(f.stem for f in tmp_path.glob("*.svg"))
     expected = [
         f"papier-{label.lower().replace(' ', '-')}"
-        for label in c.merit_profile.dials.labels
+        for label in c.materials.colored_paper.labels
     ]
     assert stems == sorted([*expected, "papier"])
     assert len(sheets) == len(stems)
@@ -1029,11 +1033,11 @@ def test_color_sheets_have_their_own_size(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Chaque feuille de couleur a sa taille de `color_sheets.sizes`."""
-    labels = c.merit_profile.dials.labels
+    """Chaque feuille de couleur a sa taille de `colored_paper.sizes`."""
+    labels = c.materials.colored_paper.labels
     sizes = tuple({"width": 650 + 10 * i, "height": 480 + i} for i in range(len(labels)))
     monkeypatch.setattr(c.export.paper_sheet, "by_color", True)
-    monkeypatch.setattr(c.export.color_sheets, "sizes", sizes)
+    monkeypatch.setattr(c.materials.colored_paper, "sizes", sizes)
     monkeypatch.setattr(c.export.paper_sheet, "width", 700)
     monkeypatch.setattr(c.export.paper_sheet, "height", 500)
     expected = {
@@ -1049,8 +1053,12 @@ def test_check_config_wants_one_color_sheet_size_per_color(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Il faut une taille de feuille de couleur par couleur du profil."""
-    monkeypatch.setattr(c.export.color_sheets, "sizes", c.export.color_sheets.sizes[1:])
-    with pytest.raises(ValueError, match=r"color_sheets\.sizes"):
+    monkeypatch.setattr(
+        c.materials.colored_paper,
+        "sizes",
+        c.materials.colored_paper.sizes[1:],
+    )
+    with pytest.raises(ValueError, match=r"colored_paper\.sizes"):
         check_config()
 
 
@@ -1064,8 +1072,8 @@ def test_sheets_have_the_color_of_their_material(
     expected = {
         f"papier-{label.lower().replace(' ', '-')}": color
         for label, color in zip(
-            c.merit_profile.dials.labels,
-            c.merit_profile.dials.colors,
+            c.materials.colored_paper.labels,
+            c.materials.colored_paper.colors,
             strict=True,
         )
     }
@@ -1079,7 +1087,7 @@ def test_sheets_have_the_color_of_their_material(
 def test_merit_profiles_amount_repeats_the_stand_and_the_dials() -> None:
     """Chaque profil de mérite a son présentoir et ses cadrans, numérotés s'il y en a 2."""
     stand = c.merit_profile.display_stand.group_label
-    dials = c.merit_profile.dials.labels
+    dials = c.materials.colored_paper.labels
     pieces = [*flat_pieces(0, profiles=2), *paper_pieces(booklets=0, profiles=2)]
     labels = [p.label for p in pieces]
     assert [stand + " 1", stand + " 2"] == [x for x in labels if x.startswith(stand)]
@@ -1099,7 +1107,7 @@ def test_merit_profiles_amount_defaults_to_the_config() -> None:
             for p in flat_pieces(0)
             if p.label.startswith(c.merit_profile.display_stand.group_label)
         ]
-        dials = [p for p in dial_pieces() if p.color == c.merit_profile.dials.labels[0]]
+        dials = [p for p in dial_pieces() if p.color == c.materials.colored_paper.labels[0]]
     assert len(stands) == len(dials) == 2  # noqa: PLR2004
 
 

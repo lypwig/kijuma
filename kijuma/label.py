@@ -117,6 +117,6 @@ def floor_proposal(text: str, rank: int, right: float) -> Compound:
     # Tourner de -90° autour de X couche le libellé : sa face avant est vers le haut, et
     # son haut vers l'arrière. Il repose sur le sol, au niveau du bas du présentoir.
     x = right - width / 2
-    y = height / 2 + rank * (height + c.viewer.positions.y_gap)
+    y = height / 2 + rank * (height + c.assembly.positions.y_gap)
     group.locate(Location((x, y, -u.base_half_width), (-90, 0, 0)))
     return group

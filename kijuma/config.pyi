@@ -5,13 +5,11 @@ class _ViewerAnimation:
     step_pause: float
     final_pause: int
     end_pause: int
+    votes: tuple[int, ...]
+    booklet_pages_travel_angle: int
 
 class _ViewerUi:
     theme: str
-
-class _ViewerPositions:
-    x_gap: int
-    y_gap: int
 
 class _AssemblyGeneral:
     group_label: str
@@ -24,6 +22,10 @@ class _AssemblyEngraving:
     label: str
     color: str
 
+class _AssemblyPositions:
+    x_gap: int
+    y_gap: int
+
 class _MaterialsCardboard:
     thickness: int
     label: str
@@ -34,19 +36,24 @@ class _MaterialsPaper:
     label: str
     color: str
 
+class _MaterialsColoredPaper:
+    labels: tuple[str, ...]
+    colors: tuple[str, ...]
+    sizes: tuple[dict[str, int], ...]
+
+class _MaterialsRivets:
+    label: str
+    color: str
+    diam: int
+    head_diam: int
+    head_thickness: int
+
 class _ConstructionFillet:
     large: float
     light: float
 
 class _ConstructionBend:
     radius: float
-
-class _ConstructionRivets:
-    label: str
-    color: str
-    diam: int
-    head_diam: int
-    head_thickness: int
 
 class _MeritProfileGeneral:
     group_label: str
@@ -55,7 +62,7 @@ class _MeritProfileGeneral:
 
 class _MeritProfileDisplayStand:
     group_label: str
-    size: int
+    width: int
     window_margin: int
 
 class _MeritProfileStrip:
@@ -102,9 +109,6 @@ class _MeritProfileDipstickSlots:
 
 class _MeritProfileDials:
     group_label: str
-    labels: tuple[str, ...]
-    votes: tuple[int, ...]
-    colors: tuple[str, ...]
     travel: int
     diameter: int
     disc_diameter: int
@@ -118,7 +122,6 @@ class _MeritProfileDials:
 
 class _MeritProfileBackdrop:
     group_label: str
-    slot_play: int
     slot_margin: int
 
 class _BookletGeneral:
@@ -137,7 +140,6 @@ class _BookletPages:
     group_label: str
     smiley_size: int
     smiley_gap: int
-    animation_angle: int
 
 class _BookletTabs:
     height: float
@@ -190,9 +192,6 @@ class _ExportPaperSheet:
     by_color: bool
     double_sided: bool
 
-class _ExportColorSheets:
-    sizes: tuple[dict[str, int], ...]
-
 class _ExportPdf:
     enable: bool
     line_thickness: float
@@ -233,21 +232,22 @@ class _ExportEndLine:
 class _Viewer:
     animation: _ViewerAnimation
     ui: _ViewerUi
-    positions: _ViewerPositions
 
 class _Assembly:
     general: _AssemblyGeneral
     cut: _AssemblyCut
     engraving: _AssemblyEngraving
+    positions: _AssemblyPositions
 
 class _Materials:
     cardboard: _MaterialsCardboard
     paper: _MaterialsPaper
+    colored_paper: _MaterialsColoredPaper
+    rivets: _MaterialsRivets
 
 class _Construction:
     fillet: _ConstructionFillet
     bend: _ConstructionBend
-    rivets: _ConstructionRivets
 
 class _MeritProfile:
     general: _MeritProfileGeneral
@@ -276,7 +276,6 @@ class _Accessories:
 class _Export:
     cardboard_sheet: _ExportCardboardSheet
     paper_sheet: _ExportPaperSheet
-    color_sheets: _ExportColorSheets
     pdf: _ExportPdf
     nesting: _ExportNesting
     cut_line: _ExportCutLine

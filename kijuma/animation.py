@@ -15,7 +15,7 @@ def dial_moves() -> list[tuple[int, float]]:
     jusqu'à tous les cadrans. Les cadrans arrière bougent donc le plus, et le 1er finit sur
     le trait du maximum.
     """
-    votes, step = c.merit_profile.dials.votes, tick_step()
+    votes, step = c.viewer.animation.votes, tick_step()
     return [(i + 1, votes[i] * step) for i in range(len(votes))]
 
 
@@ -89,7 +89,7 @@ def dial_tracks() -> dict[str, Track]:
     moves = dial_moves()
     count = len(moves)
     tracks = {}
-    for i, label in enumerate(c.merit_profile.dials.labels):
+    for i, label in enumerate(c.materials.colored_paper.labels):
         track: Track = [0.0], [0.0]
 
         # Le dépliage : chaque déplacement entraîne les cadrans de rang inférieur à `moving`
@@ -130,7 +130,7 @@ def page_tracks() -> dict[str, Track]:
     pause entre deux feuillets. Ils se partagent la durée du dépliage du présentoir : les
     deux finissent donc ensemble. Ils ne bougent plus ensuite.
     """
-    count, pause = len(c.merit_profile.dials.labels), c.viewer.animation.step_pause
+    count, pause = len(c.materials.colored_paper.labels), c.viewer.animation.step_pause
 
     # Chaque feuillet a une part égale, pause suivante comprise ; le dernier n'en a pas
     period = (unfold_duration() + pause) / count
@@ -138,10 +138,10 @@ def page_tracks() -> dict[str, Track]:
     # Le feuillet s'ouvre, reste ouvert pendant la pause, puis se referme
     swing = (period - 2 * pause) / 2
     tracks = {}
-    for i, label in enumerate(c.merit_profile.dials.labels):
+    for i, label in enumerate(c.materials.colored_paper.labels):
         track: Track = [0.0], [0.0]
         start = i * period
-        move_to(track, start, start + swing, -c.booklet.pages.animation_angle)
+        move_to(track, start, start + swing, -c.viewer.animation.booklet_pages_travel_angle)
         move_to(track, start + swing + pause, start + 2 * swing + pause, 0.0)
         tracks[label] = track
     return tracks

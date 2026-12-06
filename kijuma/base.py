@@ -44,8 +44,8 @@ def base_sheet() -> tuple[Part, BuildSheet]:
         ) as sheet:
             with BuildSketch():
                 Rectangle(
-                    c.merit_profile.display_stand.size,
-                    c.merit_profile.display_stand.size,
+                    c.merit_profile.display_stand.width,
+                    c.merit_profile.display_stand.width,
                 )
             bottom = sheet.rims().group_by(Axis.Y)[0]
             if spacing:  # deux pliages à 90° avec une paroi plane entre eux
@@ -53,7 +53,7 @@ def base_sheet() -> tuple[Part, BuildSheet]:
                 bottom = sheet.rims().filter_by(Axis.X).sort_by(Axis.Z)[0]
 
                 # Le panneau arrière dépasse en haut, pour un arc sans interruption
-                size = c.merit_profile.display_stand.size
+                size = c.merit_profile.display_stand.width
                 flange(bottom, angle=-90, length=size)
 
             # Le carré avant devient le rabat : découpe en V et disque, et rivet
@@ -61,10 +61,10 @@ def base_sheet() -> tuple[Part, BuildSheet]:
                 insert(front_cutter())
             round_front(sheet)
             with BuildSketch(mode=Mode.SUBTRACT):
-                Circle(c.construction.rivets.diam / 2)
+                Circle(c.materials.rivets.diam / 2)
             # Le trou du panneau arrière reste sur l'axe, malgré sa rallonge vers le haut
             with BuildSketch(mode=Mode.PRIVATE) as hole:
-                Circle(c.construction.rivets.diam / 2)
+                Circle(c.materials.rivets.diam / 2)
             u.sketch_on(
                 sheet,
                 Plane((0, 0, back_panel_z(sheet))),

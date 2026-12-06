@@ -41,7 +41,7 @@ def notch_edges(shape: Face | Solid) -> list[Edge]:
         e
         for e in shape.edges()
         if e.geom_type == GeomType.CIRCLE
-        and pytest.approx(c.construction.rivets.diam / 2) == e.radius
+        and pytest.approx(c.materials.rivets.diam / 2) == e.radius
         # Les arrondis des angles ont le même rayon, mais pas le même centre
         and Vector(e.arc_center.X, 0, e.arc_center.Z).length == pytest.approx(0, abs=1e-6)
     ]
@@ -66,7 +66,7 @@ def test_card_is_a_half_disc_of_the_dials_disc_with_a_straight_bottom() -> None:
     segment = radius**2 / 2 * (angle - sin(angle))
     notch = (
         c.accessories.dipsticks.notch_width * depth / 2
-        + pi * (c.construction.rivets.diam / 2) ** 2 / 2
+        + pi * (c.materials.rivets.diam / 2) ** 2 / 2
     )
     expected = abs(shoelace) / 2 + segment - notch
     # Les arrondis des angles ôtent un peu de papier
@@ -75,7 +75,7 @@ def test_card_is_a_half_disc_of_the_dials_disc_with_a_straight_bottom() -> None:
 
 def test_notch_sides_are_tangent_to_the_rivet_hole() -> None:
     """Les côtés de l'encoche sont les tangentes du trou, qui finissent au coin du bas."""
-    radius, depth = c.construction.rivets.diam / 2, c.accessories.dipsticks.bottom_depth
+    radius, depth = c.materials.rivets.diam / 2, c.accessories.dipsticks.bottom_depth
     corner_left, touch_left, touch_right, corner_right = card_notch()
     assert corner_right == (c.accessories.dipsticks.notch_width / 2, -depth)
     assert corner_left == (-corner_right[0], -depth)
@@ -127,7 +127,7 @@ def test_card_center_is_cut_for_the_rivet_stem() -> None:
     # Le centre est un sommet du secteur : le trou y est une encoche, et non un trou fermé
     notch = notch_edges(card_outline())
     assert len(notch) == 1
-    assert pytest.approx(c.construction.rivets.diam / 2) == notch[0].radius
+    assert pytest.approx(c.materials.rivets.diam / 2) == notch[0].radius
 
 
 def test_card_notch_is_centered_on_the_rivet() -> None:
@@ -359,7 +359,7 @@ def test_card_of_a_given_count_leaves_the_default_untouched() -> None:
 def test_other_cards_lie_flat_on_the_floor_left_of_the_display() -> None:
     """Une jauge au sol est à plat, sur le niveau du bas du présentoir, vers sa gauche."""
     floor = -u.base_half_width
-    right = -u.base_right - c.viewer.positions.x_gap
+    right = -u.base_right - c.assembly.positions.x_gap
     outline = card_outline().bounding_box()
     for rank in range(3):
         group = floor_card(8, rank, right)
@@ -372,5 +372,5 @@ def test_other_cards_lie_flat_on_the_floor_left_of_the_display() -> None:
         assert pytest.approx(outline.size.Y) == box.size.Y
         # Elles se suivent vers l'arrière, depuis le plan avant du présentoir
         assert (
-            pytest.approx(rank * (outline.size.Y + c.viewer.positions.y_gap)) == box.min.Y
+            pytest.approx(rank * (outline.size.Y + c.assembly.positions.y_gap)) == box.min.Y
         )

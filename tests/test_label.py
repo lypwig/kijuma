@@ -53,7 +53,8 @@ def test_label_is_centered_on_slots(paper: Solid) -> None:
     # En hauteur, il est centré sur les fentes verticales
     assert (
         pytest.approx(
-            -c.merit_profile.display_stand.size / 2 + c.merit_profile.proposal_slots.height,
+            -c.merit_profile.display_stand.width / 2
+            + c.merit_profile.proposal_slots.height,
         )
         == center.Z
     )
@@ -70,7 +71,7 @@ def test_label_rests_against_wrap(paper: Solid) -> None:
 def test_label_stays_on_wrap(paper: Solid) -> None:
     """Le libellé ne déborde du rabat ni côté droit ni côté gauche."""
     box = paper.bounding_box()
-    half = c.merit_profile.display_stand.size / 2
+    half = c.merit_profile.display_stand.width / 2
     assert -half <= box.min.X
     assert half >= box.max.X
 
@@ -125,7 +126,7 @@ def test_other_proposals_lie_flat_on_the_floor_left_of_the_display() -> None:
         c.accessories.proposal_sheets.height,
     )
     floor = -u.base_half_width
-    right = -u.base_right - c.viewer.positions.x_gap
+    right = -u.base_right - c.assembly.positions.x_gap
     for rank in range(3):
         group = floor_proposal("B", rank, right)
         assert group.label == f"{c.accessories.proposal_sheets.group_label} B"
@@ -136,9 +137,9 @@ def test_other_proposals_lie_flat_on_the_floor_left_of_the_display() -> None:
         assert pytest.approx(right) == box.max.X
         assert pytest.approx(width) == box.size.X
         assert pytest.approx(height) == box.size.Y
-        # Ils se suivent vers l'arrière, à `viewer.positions.y_gap`, depuis le plan
+        # Ils se suivent vers l'arrière, à `assembly.positions.y_gap`, depuis le plan
         # avant
-        assert pytest.approx(rank * (height + c.viewer.positions.y_gap)) == box.min.Y
+        assert pytest.approx(rank * (height + c.assembly.positions.y_gap)) == box.min.Y
         # Sa gravure est sur la face du dessus, lisible d'en haut
         engraving = group.children[1].moved(group.location)
         assert pytest.approx(box.max.Z) == engraving.bounding_box().max.Z

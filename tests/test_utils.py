@@ -40,10 +40,10 @@ def test_polar_vertices_are_found_at_the_polar_points() -> None:
 def test_painted_gives_the_label_and_the_color() -> None:
     """La pièce peinte a le label et la couleur du style, et c'est la même pièce."""
     part = Part(Box(1, 1, 1))
-    assert u.painted(part, c.construction.rivets.label, c.construction.rivets.color) is part
-    assert part.label == c.construction.rivets.label
+    assert u.painted(part, c.materials.rivets.label, c.materials.rivets.color) is part
+    assert part.label == c.materials.rivets.label
     assert part.color is not None
-    assert tuple(part.color) == tuple(u.rgb(c.construction.rivets.color))
+    assert tuple(part.color) == tuple(u.rgb(c.materials.rivets.color))
 
 
 def test_paper_sheet_is_thin_paper_in_front_of_the_xz_plane() -> None:
@@ -117,7 +117,7 @@ def test_dials_labels_and_colors_must_have_the_same_size() -> None:
     """Des labels et des couleurs de cadrans en nombres différents sont refusés."""
     code = (
         "from kijuma import options\n"
-        "options.set_overrides({'merit_profile_dials_labels': ('A',)})\n"
+        "options.set_overrides({'materials_colored_paper_labels': ('A',)})\n"
         "import kijuma.utils"
     )
     result = subprocess.run(  # noqa: S603
@@ -128,5 +128,6 @@ def test_dials_labels_and_colors_must_have_the_same_size() -> None:
     )
     assert result.returncode != 0
     assert (
-        "merit_profile_dials_labels (1) et merit_profile_dials_colors (5)" in result.stderr
+        "materials_colored_paper_labels (1) et materials_colored_paper_colors (5)"
+        in result.stderr
     )

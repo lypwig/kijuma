@@ -2,7 +2,7 @@
 Lecture de la config : `config.yml`, et un fichier de config donné avec `--config`.
 
 Le fichier a 3 niveaux : section, groupe puis valeur (`merit_profile:`, `display_stand:`,
-`size:` donne `merit_profile.display_stand.size`).
+`size:` donne `merit_profile.display_stand.width`).
 """
 
 import sys
@@ -61,7 +61,7 @@ def read_options(source: str, filename: str) -> list[Option]:
 
     Le texte est du YAML à 3 niveaux, section, groupe puis valeur : la valeur `size` du
     groupe `display_stand` de la section `merit_profile` s'appelle
-    `merit_profile.display_stand.size`. Une valeur peut être écrite sur plusieurs lignes.
+    `merit_profile.display_stand.width`. Une valeur peut être écrite sur plusieurs lignes.
     Lève ValueError, avec `filename` et la ligne, si le texte est invalide ou si une
     valeur n'est pas au 3e niveau.
     """

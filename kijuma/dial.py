@@ -81,7 +81,7 @@ def dial_sheet(tab_angle: float) -> tuple[Part, BuildSheet]:
                 rounded_corners(sketch.vertices(), tab_angle),
                 c.construction.fillet.large,
             )
-            Circle(c.construction.rivets.diam / 2, mode=Mode.SUBTRACT)
+            Circle(c.materials.rivets.diam / 2, mode=Mode.SUBTRACT)
             insert(window_face(), mode=Mode.SUBTRACT)
         thicken()
     return builder.part, sheet
@@ -130,7 +130,7 @@ def smiley_lines(rank: int) -> list[Wire]:
     center, angle = smiley_placement(rank)
     return smiley_lines_at(
         center,
-        mood(rank, len(c.merit_profile.dials.labels)),
+        mood(rank, len(c.materials.colored_paper.labels)),
         c.merit_profile.dials.smiley_size,
         angle,
     )

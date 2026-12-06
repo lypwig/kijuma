@@ -14,10 +14,10 @@ from PIL import ImageColor
 
 from . import config as c
 
-if len(c.merit_profile.dials.labels) != len(c.merit_profile.dials.colors):
+if len(c.materials.colored_paper.labels) != len(c.materials.colored_paper.colors):
     msg = (
-        f"merit_profile_dials_labels ({len(c.merit_profile.dials.labels)}) et "
-        f"merit_profile_dials_colors ({len(c.merit_profile.dials.colors)}) "
+        f"materials_colored_paper_labels ({len(c.materials.colored_paper.labels)}) et "
+        f"materials_colored_paper_colors ({len(c.materials.colored_paper.colors)}) "
         "doivent avoir la même taille"
     )
     raise ValueError(msg)
@@ -42,14 +42,14 @@ base_right_strip_pos = (
 ) / 4
 
 # Demi-côté du présentoir : de son axe, celui des cadrans, à chacun de ses bords
-base_half = c.merit_profile.display_stand.size / 2
+base_half = c.merit_profile.display_stand.width / 2
 
 # Distance du bas du présentoir à l'axe des cadrans, l'épaisseur du pli comprise
 base_half_width = base_half + c.materials.cardboard.thickness + c.construction.bend.radius
 # Bord droit du présentoir, à droite de l'axe des cadrans
 base_right = base_half
 # Papiers empilés entre les deux panneaux : les cadrans, puis le fond, fixe, derrière
-layers = len(c.merit_profile.dials.labels) + 1
+layers = len(c.materials.colored_paper.labels) + 1
 # Dos du présentoir : la face arrière du panneau arrière, les deux panneaux étant écartés
 # des cadrans (un carton chacun), et le panneau avant étant à y = 0
 base_back = layers * dial_thickness + 2 * c.materials.cardboard.thickness
@@ -65,7 +65,7 @@ travel_margin = (
 # `cut_angle` sous l'horizontale : il se trouve à `travel_margin` de la fin du dernier
 # onglet, ce qui fixe le pas des onglets
 tab_step_angle = (c.merit_profile.dials.cut_angle + travel_margin) / len(
-    c.merit_profile.dials.labels,
+    c.materials.colored_paper.labels,
 )  # pas des onglets, en °
 rest_angle = 180 - travel_margin  # angle du 0 de la jauge et de repos des cadrans, en °
 cut_slope = tan(radians(travel_margin))  # pente des bords de la découpe en V du présentoir

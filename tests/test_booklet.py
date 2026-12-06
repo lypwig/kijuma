@@ -69,7 +69,7 @@ def engraving() -> Shape:
 @pytest.fixture(scope="module")
 def pin() -> Shape:
     """Retourne le rivet du livret."""
-    return next(p for p in booklet().children if p.label == c.construction.rivets.label)
+    return next(p for p in booklet().children if p.label == c.materials.rivets.label)
 
 
 def fold_top() -> float:
@@ -141,10 +141,10 @@ def test_booklet_has_a_single_cover_around_the_pages(
 ) -> None:
     """Le livret a une couverture en carton d'un seul morceau, et une page par cadran."""
     assert len(cover.solids()) == 1
-    assert len(pages) == len(c.merit_profile.dials.labels)
+    assert len(pages) == len(c.materials.colored_paper.labels)
     thicknesses = [p.bounding_box().size.Y for p in pages]
     assert thicknesses == pytest.approx(
-        [u.PAPER_THICKNESS] * len(c.merit_profile.dials.labels),
+        [u.PAPER_THICKNESS] * len(c.materials.colored_paper.labels),
         abs=TOLERANCE,
     )
     assert pytest.approx(stack_thickness(), abs=TOLERANCE) == cover.bounding_box().size.Y
@@ -153,14 +153,16 @@ def test_booklet_has_a_single_cover_around_the_pages(
 def test_pages_are_squarish_with_rounded_corners(pages: list[Shape]) -> None:
     """Les pages sont à coins ronds, de la `size` du livret, et reposent sur le pli."""
     height = c.booklet.general.height - fold_top()
-    hole = pi * (c.construction.rivets.diam / 2) ** 2
+    hole = pi * (c.materials.rivets.diam / 2) ** 2
     light = c.construction.fillet.light
     # Les coins haut droit et bas droit sont arrondis, et le haut gauche autour du rivet.
     # Les autres coins de l'onglet se compensent, convexes comme concaves
     area = booklet_width() * height - hole - 2 * corners(c.construction.fillet.large)
     area -= corners(c.booklet.general.rivet_inset)
     # Sur la longueur des onglets, il ne reste que l'onglet sur leur profondeur
-    area -= (len(c.merit_profile.dials.labels) - 1) * tab_pitch() * c.booklet.tabs.height
+    area -= (
+        (len(c.materials.colored_paper.labels) - 1) * tab_pitch() * c.booklet.tabs.height
+    )
     for slot, page in enumerate(pages):
         box = page.bounding_box()
         assert pytest.approx(booklet_width(), abs=TOLERANCE) == box.size.X
@@ -192,7 +194,7 @@ def test_pages_turn_without_touching_the_cover(cover: Shape, pages: list[Shape])
     steps = 9
     for page in (pages[0], pages[-1]):
         for step in range(steps + 1):
-            angle = -c.booklet.pages.animation_angle * step / steps
+            angle = -c.viewer.animation.booklet_pages_travel_angle * step / steps
             turned = page.rotate(axis, angle)
             assert volume(turned & cover) < VOLUME_TOLERANCE, f"{page.label} à {angle}°"
 
@@ -202,14 +204,16 @@ def test_cover_is_two_flaps_joined_by_a_fold(cover: Shape) -> None:
     box = cover.bounding_box()
     assert pytest.approx(booklet_width(), abs=TOLERANCE) == box.size.X
     assert pytest.approx(c.booklet.general.height, abs=TOLERANCE) == box.size.Z
-    hole = pi * (c.construction.rivets.diam / 2) ** 2
+    hole = pi * (c.materials.rivets.diam / 2) ** 2
     # Les deux côtés ont les coins haut gauche et droit arrondis, et leur bas se prolonge
     # par le pli. Chacun a une encoche en demi-cercle par onglet
     notch = pi * notch_radius() ** 2 / 2
     back = booklet_width() * (c.booklet.general.height - fold_top()) - hole
     back -= corners(c.construction.fillet.large) + corners(c.booklet.general.rivet_inset)
     # Les entrées des encoches sont arrondies, 2 par encoche
-    flap = back - len(c.merit_profile.dials.labels) * (notch + 2 * corners(mouth_radius()))
+    flap = back - len(c.materials.colored_paper.labels) * (
+        notch + 2 * corners(mouth_radius())
+    )
     reach = c.construction.bend.radius + c.materials.cardboard.thickness
     bends = pi / 2 * (reach**2 - c.construction.bend.radius**2)  # 2 quarts de tube
     fold = (bends + spine_width() * c.materials.cardboard.thickness) * booklet_width()
@@ -275,7 +279,7 @@ def test_flaps_are_notched_on_the_left_to_show_the_pages(
         box.max.Y - c.materials.cardboard.thickness / 2,
         box.min.Y + c.materials.cardboard.thickness / 2,
     )
-    for rank in range(len(c.merit_profile.dials.labels)):
+    for rank in range(len(c.materials.colored_paper.labels)):
         for y in flaps:
             assert not inside(cover, x, y, tab_z(rank)), f"encoche {rank}"
             # Plus profond que l'encoche, la couverture est entière
@@ -314,7 +318,7 @@ def test_notches_are_only_arcs_down_to_the_fold(cover: Shape) -> None:
     ]
     # 2 côtés, 2 faces : un arc entre deux encoches (ses deux arrondis se touchent), et un
     # à chaque bout, sous le 1er onglet et au pli
-    assert len(mouths) == 4 * (len(c.merit_profile.dials.labels) + 1)
+    assert len(mouths) == 4 * (len(c.materials.colored_paper.labels) + 1)
 
 
 def test_pages_have_tabs_spread_over_the_left_edge(
@@ -355,7 +359,7 @@ def test_pages_fill_the_cover(
 
 def test_rivet_length_leaves_a_gap_behind_the_cover(cover: Shape, pin: Shape) -> None:
     """La tête arrière du rivet est à `back_gap` du dos de la couverture."""
-    head = c.construction.rivets.head_thickness
+    head = c.materials.rivets.head_thickness
     assert pin.bounding_box().max.Y - head == pytest.approx(
         cover.bounding_box().max.Y + back_gap(),
         abs=TOLERANCE,
@@ -374,7 +378,7 @@ def test_booklet_is_beside_the_base_and_aligned_with_it(cover: Shape) -> None:
     """Le livret est à droite du présentoir, son bas et son dos alignés sur les siens."""
     box = cover.bounding_box()
     assert (
-        pytest.approx(u.base_right + c.viewer.positions.x_gap, abs=TOLERANCE) == box.min.X
+        pytest.approx(u.base_right + c.assembly.positions.x_gap, abs=TOLERANCE) == box.min.X
     )
     assert pytest.approx(-u.base_half_width, abs=TOLERANCE) == box.min.Z
     assert pytest.approx(u.base_back, abs=TOLERANCE) == box.max.Y
@@ -398,7 +402,7 @@ def test_rivet_is_in_the_top_left_corner(pin: Shape) -> None:
 
 def test_rivet_front_head_rests_against_the_cover(cover: Shape, pin: Shape) -> None:
     """La tête avant du rivet est contre la face extérieure de la couverture avant."""
-    head = c.construction.rivets.head_thickness
+    head = c.materials.rivets.head_thickness
     box, stack = pin.bounding_box(), cover.bounding_box()
     assert box.min.Y + head == pytest.approx(stack.min.Y, abs=TOLERANCE)
 
@@ -423,7 +427,7 @@ def test_booklet_is_apart_from_the_base_by_the_distance() -> None:
     gap = children[c.booklet.general.group_label].distance_to(
         profile[c.merit_profile.display_stand.group_label].children[0],
     )
-    assert gap == pytest.approx(c.viewer.positions.x_gap, abs=TOLERANCE)
+    assert gap == pytest.approx(c.assembly.positions.x_gap, abs=TOLERANCE)
 
 
 def box_faces(part: Shape) -> list[Face]:
@@ -439,7 +443,9 @@ def test_base_edges_match_the_derived_values() -> None:
     # Le dos est celui du panneau arrière, seule face tournée vers l'arrière aussi grande
     # (le pied dépasse derrière, plus petit)
     panel = [
-        f for f in box_faces(base()) if f.area > 0.8 * c.merit_profile.display_stand.size**2
+        f
+        for f in box_faces(base())
+        if f.area > 0.8 * c.merit_profile.display_stand.width**2
     ]
     assert max(f.center().Y for f in panel) == pytest.approx(u.base_back, abs=TOLERANCE)
 
@@ -487,7 +493,7 @@ def test_cover_is_cardboard_colored_and_pages_have_the_dial_colors(
     """La couverture a la couleur du présentoir, et les pages celles des cadrans."""
     assert rgba(cover) == tuple(u.rgb(c.materials.cardboard.color))
     assert [rgba(p) for p in pages] == [
-        tuple(u.rgb(color)) for color in c.merit_profile.dials.colors
+        tuple(u.rgb(color)) for color in c.materials.colored_paper.colors
     ]
 
 
@@ -497,10 +503,10 @@ def test_pages_are_in_their_own_group() -> None:
     assert [p.label for p in children] == [
         c.booklet.cover.group_label,
         c.booklet.pages.group_label,
-        c.construction.rivets.label,
+        c.materials.rivets.label,
     ]
     assert [p.label for p in children[0].children] == [c.materials.cardboard.label]
-    assert len(children[1].children) == len(c.merit_profile.dials.labels)
+    assert len(children[1].children) == len(c.materials.colored_paper.labels)
     # Chaque page est un groupe : son papier, puis son smiley
     for group in children[1].children:
         assert [p.label for p in group.children] == [
@@ -513,7 +519,7 @@ def test_page_groups_are_named_like_the_dials_and_the_paper_is_not(
     pages: list[Shape],
 ) -> None:
     """Chaque groupe porte le label du cadran de même rang, sa feuille celui du papier."""
-    assert [g.label for g in page_groups()] == list(c.merit_profile.dials.labels)
+    assert [g.label for g in page_groups()] == list(c.materials.colored_paper.labels)
     assert {p.label for p in pages} == {c.materials.paper.label}
 
 
@@ -570,7 +576,7 @@ def test_smileys_are_engraved_on_the_front_of_their_page() -> None:
 def test_each_smiley_is_on_the_tab_seen_through_its_notch(engraving: Shape) -> None:
     """Chaque smiley est sur son onglet, à `smiley_gap` du bord, dans l'encoche."""
     left = center_x() - booklet_width() / 2
-    for rank in range(len(c.merit_profile.dials.labels)):
+    for rank in range(len(c.materials.colored_paper.labels)):
         wires = smiley_wires(engraving, rank)
         assert len(wires) == 3  # noqa: PLR2004 - 2 yeux, 1 bouche
         box = Compound(wires).bounding_box()
@@ -589,7 +595,7 @@ def test_each_smiley_is_on_the_tab_seen_through_its_notch(engraving: Shape) -> N
 def test_smiley_moods_go_from_big_smile_to_big_frown(engraving: Shape) -> None:
     """La bouche passe du grand sourire à la grande moue, en étant droite au milieu."""
     bends = []
-    for rank in range(len(c.merit_profile.dials.labels)):
+    for rank in range(len(c.materials.colored_paper.labels)):
         mouth = max(smiley_wires(engraving, rank), key=lambda w: w.bounding_box().size.X)
         # Le milieu d'un sourire est plus bas que les bouts, donc sa masse aussi
         bends.append(mouth.bounding_box().center().Z - mouth.center().Z)
@@ -602,7 +608,7 @@ def test_smiley_moods_go_from_big_smile_to_big_frown(engraving: Shape) -> None:
 def test_smiley_mouths_are_aligned_in_a_column(engraving: Shape) -> None:
     """Les bouches sont centrées sur la même abscisse, quelle que soit leur courbure."""
     abscissas = []
-    for rank in range(len(c.merit_profile.dials.labels)):
+    for rank in range(len(c.materials.colored_paper.labels)):
         mouth = max(smiley_wires(engraving, rank), key=lambda w: w.bounding_box().size.X)
         abscissas.append(mouth.bounding_box().center().X)
     assert abscissas == pytest.approx([abscissas[0]] * len(abscissas), abs=TOLERANCE)
@@ -610,7 +616,7 @@ def test_smiley_mouths_are_aligned_in_a_column(engraving: Shape) -> None:
 
 def test_smiley_eyes_are_vertical_lines_and_symmetric(engraving: Shape) -> None:
     """Les deux yeux sont de petits traits verticaux, à la même hauteur, symétriques."""
-    for rank in range(len(c.merit_profile.dials.labels)):
+    for rank in range(len(c.materials.colored_paper.labels)):
         wires = smiley_wires(engraving, rank)
         eyes = sorted(wires, key=lambda w: w.length)[:2]
         left, right = sorted(eyes, key=lambda w: w.center().X)
@@ -636,7 +642,7 @@ def test_page_groups_are_placed_on_the_rivet_axis() -> None:
             e
             for e in page.edges()
             if e.geom_type == GeomType.CIRCLE
-            and pytest.approx(pi * c.construction.rivets.diam, abs=TOLERANCE) == e.length
+            and pytest.approx(pi * c.materials.rivets.diam, abs=TOLERANCE) == e.length
         ]
         assert holes
         for hole in holes:
@@ -650,7 +656,7 @@ def test_unfolded_leaf_sticks_out_above_the_booklet(pages: list[Shape]) -> None:
     axis = Axis((x, 0, z), (0, 1, 0))
     top = center_z() + c.booklet.general.height / 2
     for page in (pages[0], pages[-1]):
-        turned = page.rotate(axis, -c.booklet.pages.animation_angle)
+        turned = page.rotate(axis, -c.viewer.animation.booklet_pages_travel_angle)
         above = turned & Pos(0, 0, top + 50) * Box(1000, 1000, 100)
         box = above.bounding_box()
         # La partie visible est haute de la largeur du livret, moins deux retraits du
@@ -667,7 +673,7 @@ def test_unfolded_leaf_sticks_out_above_the_booklet(pages: list[Shape]) -> None:
 def is_hole(edge: Edge) -> bool:
     """Indique si l'arête est le bord du trou du rivet."""
     return edge.geom_type == GeomType.CIRCLE and edge.radius == pytest.approx(
-        c.construction.rivets.diam / 2,
+        c.materials.rivets.diam / 2,
         abs=TOLERANCE,
     )
 
@@ -679,7 +685,7 @@ def test_page_has_no_step_where_the_cut_meets_the_rivet_arc() -> None:
     rise = (
         c.booklet.tabs.position - inset
     )  # entre le niveau du rivet et le haut de la coupe
-    for slot in range(1, len(c.merit_profile.dials.labels)):
+    for slot in range(1, len(c.materials.colored_paper.labels)):
         page = leaf(0, u.PAPER_THICKNESS, slot=slot)
         for edge in (e for e in page.edges() if not is_hole(e)):
             for i in range(11):
@@ -707,7 +713,7 @@ def test_rivet_arc_meets_the_cut_with_a_large_fillet() -> None:
     rivet_x, rivet_z = rivet_position()
     tabs_end = c.booklet.tabs.height - c.booklet.general.rivet_inset
     corner_z = rivet_z - sqrt(c.booklet.general.rivet_inset**2 - tabs_end**2)
-    for slot in range(1, len(c.merit_profile.dials.labels)):
+    for slot in range(1, len(c.materials.colored_paper.labels)):
         page = leaf(0, u.PAPER_THICKNESS, slot=slot)
         fillets = large_fillets_near(page, rivet_x + tabs_end, corner_z)
         assert len(fillets) == len(PAGE_FACES)
@@ -718,7 +724,7 @@ def test_tab_base_has_large_fillets_on_each_side() -> None:
     rivet_x, rivet_z = rivet_position()
     tabs_end = c.booklet.tabs.height - c.booklet.general.rivet_inset
     top = rivet_z + c.booklet.general.rivet_inset - c.booklet.tabs.position
-    last = len(c.merit_profile.dials.labels) - 1
+    last = len(c.materials.colored_paper.labels) - 1
     for slot in range(last + 1):
         page = leaf(0, u.PAPER_THICKNESS, slot=slot)
         # L'onglet du haut n'a pas de bord au-dessus, celui du bas n'en a pas dessous

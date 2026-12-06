@@ -73,7 +73,7 @@ def front_cutter() -> Sketch:
         insert(band.sketch_local)
 
     # Sous les bords de la découpe en V : le secteur de la course, sauf le disque central
-    reach = 2 * c.merit_profile.display_stand.size
+    reach = 2 * c.merit_profile.display_stand.width
     x, y = u.polar_point(reach, u.travel_margin)
     with BuildSketch(mode=Mode.PRIVATE) as cut:
         Polygon((0, 0), (x, y), (x, reach), (-x, reach), (-x, y), align=None)
@@ -89,8 +89,8 @@ def front_cutter() -> Sketch:
 
     with BuildSketch() as sketch:
         Rectangle(
-            4 * c.merit_profile.display_stand.size,
-            4 * c.merit_profile.display_stand.size,
+            4 * c.merit_profile.display_stand.width,
+            4 * c.merit_profile.display_stand.width,
         )
         insert(keep.sketch_local, mode=Mode.SUBTRACT)
         insert(cut.sketch_local)

@@ -25,11 +25,11 @@ def backdrop_slot() -> Slot:
 
     Le tenon plie vers l'arrière depuis le bord libre du panneau avant, sous le bord de la
     découpe en V : son mur est un carton qui traverse la pile, derrière le dernier cadran,
-    avant le panneau arrière. La fente le reçoit, avec `merit_profile.backdrop.slot_play`
+    avant le panneau arrière. La fente le reçoit, avec `merit_profile.strip.notch_size`
     de jeu de chaque côté.
     """
     thickness, radius = c.materials.cardboard.thickness, c.construction.bend.radius
-    play = c.merit_profile.backdrop.slot_play
+    play = c.merit_profile.strip.notch_size
     strip = strips()[0]
 
     # Le mur est à `rayon + demi-épaisseur` du bord libre, vers le bord de la découpe
@@ -75,7 +75,7 @@ def backdrop_outline() -> Face:
     passe par le bord du disque, à `slot_margin` sous la fente.
     """
     radius, margin = u.tab_base_radius, c.merit_profile.backdrop.slot_margin
-    ring = c.construction.rivets.diam / 2 + margin
+    ring = c.materials.rivets.diam / 2 + margin
     level = back_window_level()
     edge = -sqrt(radius**2 - level**2), level
     low = min(level, slot_lowest() - margin)
@@ -124,7 +124,7 @@ def backdrop_face() -> Face:
     """
     slot = backdrop_slot()
     with BuildSketch(mode=Mode.PRIVATE) as hole:
-        Circle(c.construction.rivets.diam / 2)
+        Circle(c.materials.rivets.diam / 2)
     with BuildSketch(mode=Mode.PRIVATE) as window:
         with Locations(slot.center):
             Rectangle(slot.length, slot.width, rotation=slot.angle)

@@ -70,14 +70,14 @@ def flat_placement(flat: Shape, faces: FaceMap[UnfoldedFace]) -> Location:
         f
         for f in flat.faces()
         if any(
-            abs(w.length - pi * c.construction.rivets.diam) < TOLERANCE
+            abs(w.length - pi * c.materials.rivets.diam) < TOLERANCE
             for w in f.inner_wires()
         )
     )
     hole_wire = next(
         w
         for w in flat_face.inner_wires()
-        if abs(w.length - pi * c.construction.rivets.diam) < TOLERANCE
+        if abs(w.length - pi * c.materials.rivets.diam) < TOLERANCE
     )
     hole = hole_wire.edges()[0].arc_center
     sketch = faces[flat_face].sheet_face.center()

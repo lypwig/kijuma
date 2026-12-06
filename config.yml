@@ -15,15 +15,12 @@ viewer:
     step_pause: 0.5 # pause entre deux étapes de l'animation
     final_pause: 2 # pause en position finale, avant le retour des cadrans
     end_pause: 2 # toute dernière pause, à la fin de l'animation
+    votes: [5, 5, 5, 5, 5] # nombre de votes par mention, proposés sur le rendu
+    booklet_pages_travel_angle: 90 # course des feuillets du livret sur le rendu
 
   # Interface du viewer
   ui:
     theme: "dark" # "light", "dark" ou "browser"
-
-  # Placement des modèles sur la vue
-  positions:
-    x_gap: 30 # écart horizontal entre les éléments (libellés, jauges, présentoir, livret)
-    y_gap: 10 # écart vers l'arrière entre les éléments (entre deux jauges ou deux libellés)
 
 # ==================
 # === Assemblage ===
@@ -44,6 +41,11 @@ assembly:
     label: "Gravure"
     color: "555"
 
+  # Placement des modèles sur la vue
+  positions:
+    x_gap: 30 # écart horizontal entre les éléments (libellés, jauges, présentoir, livret)
+    y_gap: 10 # écart vers l'arrière entre les éléments (entre deux jauges ou deux libellés)
+
 # =================
 # === Matériaux ===
 # =================
@@ -61,6 +63,25 @@ materials:
     label: "Papier"
     color: "ffd"
 
+  # Papier de couleur : un par mention des cadrans, dans l'ordre
+  colored_paper:
+    labels: ["Excellent", "Bien", "Passable", "Mauvais", "À rejeter"] # labels
+    colors: ["061", "8c4", "fe1", "f80", "d11"] # couleurs
+    sizes: # taille de la feuille de chaque couleur, avec `export.paper_sheet.by_color`
+      - { width: 297, height: 210 } # Excellent
+      - { width: 297, height: 210 } # Bien
+      - { width: 297, height: 210 } # Passable
+      - { width: 297, height: 210 } # Mauvais
+      - { width: 297, height: 210 } # À rejeter
+
+  # Rivets
+  rivets:
+    label: "Rivet" # label des rivets
+    color: "444" # couleur des rivets
+    diam: 5 # diamètre de la tige des rivets, et des trous qui la reçoivent
+    head_diam: 8 # diamètre de la tête des rivets
+    head_thickness: 1 # épaisseur de la tête des rivets
+
 # ====================
 # === Construction ===
 # ====================
@@ -74,14 +95,6 @@ construction:
   # Pliage
   bend:
     radius: 0.5 # rayon de courbure intérieur
-
-  # Rivets
-  rivets:
-    label: "Rivet" # label des rivets
-    color: "444" # couleur des rivets
-    diam: 5 # diamètre de la tige des rivets, et des trous qui la reçoivent
-    head_diam: 8 # diamètre de la tête des rivets
-    head_thickness: 1 # épaisseur de la tête des rivets
 
 # ========================
 # === Profil de mérite ===
@@ -97,29 +110,8 @@ merit_profile:
   # Présentoir (pièce principale du profil de mérite)
   display_stand:
     group_label: "Présentoir"
-    size: 210 # largeur et hauteur
-    window_margin: 5 # matière sous le bord de la découpe en V, à gauche du panneau arrière
-
-  # Tenons (fixation traversant un panneau via une fenêtre)
-  strip:
-    right_width: 35 # largeur du tenon droit
-    left_width: 25 # largeur du tenon gauche
-    left_offset: 7 # écart du tenon gauche à la découpe oblique, parallèlement à elle
-    stop: 2.5 # largeur des butées des tenons, de part et d'autre du bec
-    barb: 1 # élargissement du bec dans la fenêtre, puis rétrécissement derrière
-    overhang: 1 # dépassement du bec derrière le panneau arrière
-    notch_size: 0 # jeu horizontal entre les tenons et leur fenêtre
-    corner_window: 15 # largeur de la fenêtre du tenon arrière de droite
-    corner_play: 1 # jeu entre cette fenêtre et le diamètre extérieur des cadrans
-    corner_gap: 15 # écart de cette fenêtre au coin entre l'arc et la découpe oblique
-
-  # Cale-pied (découpe en U sur le panneau arrière, avec une encoche à son extrémité)
-  wedge:
-    width: 30
-    height: 50
-    inset: 15 # position à partir du bas
-    angle: 100 # angle du pli
-    notch_position: 40 # distance du centre de l'encoche au pli du cale-pied, sur son axe
+    width: 210 # largeur et hauteur
+    window_margin: 5 # taille de la butée derrière l'onglet du haut
 
   # Pied (fenêtre à rabat sur le panneau arrière, dont le tenon entre dans le cale-pied)
   # Sa longueur est celle qui amène son tenon dans l'encoche du cale-pied, de même que
@@ -132,6 +124,47 @@ merit_profile:
     y: 25 # écart du pied au rivet, vers le bas
     # Son orientation et l'angle de son pli sont déduits de sa position et de celle de
     # l'encoche : le tenon doit y tomber
+
+  # Cale-pied (découpe en U sur le panneau arrière, avec une encoche à son extrémité)
+  wedge:
+    width: 30
+    height: 50
+    inset: 15 # position à partir du bas
+    angle: 100 # angle du pli
+    notch_position: 40 # distance du centre de l'encoche au pli du cale-pied, sur son axe
+
+  # Cadrans
+  dials:
+    group_label: "Cadrans"
+    travel: 175 # angle de la course des cadrans
+    diameter: 205 # diamètre extérieur
+    disc_diameter: 100 # diamètre du disque central
+    cut_angle: 38 # angle sous l'horizontale du bord oblique en bas à gauche du présentoir
+    tab_height: 5 # largeur des onglets des cadrans
+    smiley_size: 5 # taille des smileys gravés sur les onglets
+    outer_angle: 183 # angle de l'arc extérieur des cadrans, au-delà du bord plat
+    window_width: 15 # largeur de la fenêtre circulaire du disque central
+    window_angle: 130 # angle de la fenêtre, centrée vers le demi-cercle extérieur
+    window_margin: 5 # écart entre la fenêtre et le bord du disque central
+
+  # Cadran de fond : un demi-disque de papier fixe derrière les cadrans, qui masque la fenêtre
+  # du pied et que le tenon droit empêche de tourner, par une fente
+  backdrop:
+    group_label: "Fond"
+    slot_margin: 15 # matière de papier autour de la fente et du rivet
+
+  # Tenons (fixation traversant un panneau via une fenêtre)
+  strip:
+    right_width: 35 # largeur du tenon droit
+    left_width: 25 # largeur du tenon gauche
+    left_offset: 7 # écart du tenon gauche à la découpe oblique, parallèlement à elle
+    stop: 2.5 # largeur des butées des tenons, de part et d'autre du bec
+    barb: 1 # élargissement du bec dans la fenêtre, puis rétrécissement derrière
+    overhang: 1 # dépassement du bec derrière le panneau arrière
+    notch_size: 0 # jeu horizontal entre les tenons et leur fenêtre, et dans la fente du fond
+    corner_window: 15 # largeur du tenon bas-droite
+    corner_play: 1 # jeu entre le tenon bas-droite et le diamètre extérieur des cadrans
+    corner_gap: 15 # écart entre le tenon bas-droite et la découpe oblique
 
   # Texte gravé sur la face extérieure du panneau arrière, en haut du présentoir
   back_text:
@@ -151,30 +184,6 @@ merit_profile:
   dipstick_slots:
     diameter: 50
     tail: 10 # longueur des prolongements verticaux
-
-  # Cadrans
-  dials:
-    group_label: "Cadrans"
-    labels: ["Excellent", "Bien", "Passable", "Mauvais", "À rejeter"] # labels
-    votes: [5, 5, 5, 5, 5] # nombre de votes par mention, proposés sur le rendu
-    colors: ["061", "8c4", "fe1", "f80", "d11"] # couleurs
-    travel: 175 # angle de la course des cadrans
-    diameter: 205 # diamètre extérieur
-    disc_diameter: 100 # diamètre du disque central
-    cut_angle: 38 # angle sous l'horizontale du bord oblique en bas à gauche du présentoir
-    tab_height: 5 # largeur des onglets des cadrans
-    smiley_size: 5 # taille des smileys gravés sur les onglets
-    window_width: 15 # largeur de la fenêtre circulaire du disque central
-    outer_angle: 183 # angle de l'arc extérieur des cadrans, au-delà du bord plat
-    window_angle: 130 # angle de la fenêtre, centrée vers le demi-cercle extérieur
-    window_margin: 5 # écart entre la fenêtre et le bord du disque central
-
-  # Cadran de fond : un demi-disque de papier fixe derrière les cadrans, qui masque la fenêtre
-  # du pied et que le tenon droit empêche de tourner, par une fente
-  backdrop:
-    group_label: "Fond"
-    slot_play: 0 # jeu de chaque côté du tenon droit, dans la fente
-    slot_margin: 15 # matière de papier autour de la fente et du rivet
 
 # ==============
 # === Livret ===
@@ -200,7 +209,6 @@ booklet:
     group_label: "Feuillets"
     smiley_size: 5 # taille des smileys
     smiley_gap: 0 # écart entre le bord de l'onglet et son smiley
-    animation_angle: 90 # course des feuillets du livret sur le rendu
 
   # Onglets
   tabs:
@@ -221,17 +229,17 @@ accessories:
     group_label: "Jauge"
     floor_group_label: "Jauges" # groupe des jauges au sol
     participants: [5, 10, 11, 12] # nombre de participants mentionnés sur les jauges
+    ear_length: 2.5 # avancée des excroissances de part et d'autre de la jauge
+    bottom_depth: 5 # distance entre le centre du rivet et le bas de la jauge
+    notch_width: 10 # largeur de l'encoche en bas de la jauge
     tick_length: 1.5 # longueur des petits traits
     digit_size: 3.5 # hauteur des chiffres
     digit_gap: 1.5 # distance entre le bout intérieur des traits et les chiffres
     digit_step_from: 21 # nombre de participants dès lequel un chiffre sur 2 est gravé
-    ear_length: 2.5 # avancée des excroissances de part et d'autre de la jauge
-    bottom_depth: 5 # distance entre le centre du rivet et le bas de la jauge
-    notch_width: 10 # largeur de l'encoche en bas de la jauge
 
   # Feuilles de proposition
   proposal_sheets:
-    group_label: "Proposition"
+    group_label: "Prop."
     floor_group_label: "Propositions" # groupe des propositions au sol
     propositions: ["Pizza", "Burger", "Sushis"] # propositions affichées sur le rendu
     width: 150
@@ -269,16 +277,6 @@ export:
     height: 500
     by_color: true # une feuille par couleur (cadrans et feuillets)
     double_sided: true # jauges gravées recto et verso (2 par feuille), feuille retournée haut-bas
-
-  # Feuilles de papier de couleur, avec `paper_sheet.by_color`
-  color_sheets:
-    # Une taille par couleur, dans l'ordre de `merit_profile.dials.labels`
-    sizes:
-      - { width: 297, height: 210 } # Excellent
-      - { width: 297, height: 210 } # Bien
-      - { width: 297, height: 210 } # Passable
-      - { width: 297, height: 210 } # Mauvais
-      - { width: 297, height: 210 } # À rejeter
 
   # Document PDF de prévisualisation
   pdf:

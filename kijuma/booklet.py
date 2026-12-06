@@ -20,7 +20,7 @@ def stack_thickness() -> float:
 
 def center_x() -> float:
     """Retourne l'abscisse du centre du livret, à `x_gap` du présentoir."""
-    return u.base_right + c.viewer.positions.x_gap + width() / 2
+    return u.base_right + c.assembly.positions.x_gap + width() / 2
 
 
 def center_z() -> float:
@@ -38,7 +38,7 @@ def rivet_position() -> tuple[float, float]:
 
 def pages_thickness() -> float:
     """Retourne l'épaisseur de la pile de pages."""
-    return len(c.merit_profile.dials.labels) * u.PAPER_THICKNESS
+    return len(c.materials.colored_paper.labels) * u.PAPER_THICKNESS
 
 
 def inner_gap() -> float:
@@ -112,7 +112,7 @@ def mouth_radius() -> float:
 
 def tab_pitch() -> float:
     """Retourne la hauteur d'un onglet : la longueur des onglets, divisée par page."""
-    return tabs_length() / len(c.merit_profile.dials.labels)
+    return tabs_length() / len(c.materials.colored_paper.labels)
 
 
 def spine_width() -> float:
@@ -258,13 +258,13 @@ def leaf(
 
             if notched:
                 # Une encoche en demi-cercle devant chaque onglet, sur le bord gauche
-                for rank in range(len(c.merit_profile.dials.labels)):
+                for rank in range(len(c.materials.colored_paper.labels)):
                     with Locations((left, tabs_top - (rank + 0.5) * pitch)):
                         Circle(notch_radius(), mode=Mode.SUBTRACT)
 
             edges = {"left": left, "top": top, "right": right, "bottom": bottom}
             round_corners(sketch, edges, slot)
-            Circle(c.construction.rivets.diam / 2, mode=Mode.SUBTRACT)
+            Circle(c.materials.rivets.diam / 2, mode=Mode.SUBTRACT)
         extrude(amount=thickness)
 
     part = builder.part
@@ -334,7 +334,7 @@ def smiley_center(rank: int) -> tuple[float, float]:
 
 def smiley_wires(rank: int) -> list[Wire]:
     """Retourne les lignes du smiley de la page n° `rank`, dans le plan (X, Z)."""
-    mood_of_rank = mood(rank, len(c.merit_profile.dials.labels))
+    mood_of_rank = mood(rank, len(c.materials.colored_paper.labels))
     return smiley_lines(smiley_center(rank), mood_of_rank, c.booklet.pages.smiley_size)
 
 
@@ -391,7 +391,7 @@ def booklet() -> Compound:
     Construit le livret, à droite du présentoir, aligné sur lui par le bas et par le dos.
 
     Son dos est dans le plan du dos du présentoir, son bas à la hauteur du bas du
-    présentoir, et son bord gauche à `viewer.positions.x_gap` du bord droit du
+    présentoir, et son bord gauche à `assembly.positions.x_gap` du bord droit du
     présentoir. Sa couverture, pliée en bas et dont les deux côtés sont encochés à gauche
     devant chaque onglet, enferme les pages, une par cadran et du même nom. Le rivet est
     dans le coin haut gauche, tête avant contre la couverture avant. Les pages remplissent
@@ -408,8 +408,8 @@ def booklet() -> Compound:
     pivot = Location((x, 0, z))
     pages = []
     for label, color in zip(
-        c.merit_profile.dials.labels,
-        c.merit_profile.dials.colors,
+        c.materials.colored_paper.labels,
+        c.materials.colored_paper.colors,
         strict=True,
     ):
         rank = len(pages)

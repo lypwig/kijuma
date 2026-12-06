@@ -86,26 +86,26 @@ def test_type_stub_is_up_to_date() -> None:
 def test_overrides_replace_the_loaded_config() -> None:
     """Les valeurs données remplacent celles de la config, et un rechargement les garde."""
     set_overrides(
-        {"merit_profile_display_stand_size": c.merit_profile.display_stand.size + 10},
+        {"merit_profile_display_stand_width": c.merit_profile.display_stand.width + 10},
     )
     assert (
-        c.merit_profile.display_stand.size
-        == options.OVERRIDES["merit_profile_display_stand_size"]
+        c.merit_profile.display_stand.width
+        == options.OVERRIDES["merit_profile_display_stand_width"]
     )
-    c.merit_profile.display_stand.size = 0
+    c.merit_profile.display_stand.width = 0
     importlib.reload(c)
     assert (
-        c.merit_profile.display_stand.size
-        == options.OVERRIDES["merit_profile_display_stand_size"]
+        c.merit_profile.display_stand.width
+        == options.OVERRIDES["merit_profile_display_stand_width"]
     )
 
 
 def test_overrides_given_again_replace_the_previous_ones() -> None:
     """Ce qui n'est plus donné revient à la valeur du fichier."""
-    before = c.merit_profile.display_stand.size
-    set_overrides({"merit_profile_display_stand_size": before + 10})
+    before = c.merit_profile.display_stand.width
+    set_overrides({"merit_profile_display_stand_width": before + 10})
     set_overrides({})
-    assert c.merit_profile.display_stand.size == before
+    assert c.merit_profile.display_stand.width == before
 
 
 def write(tmp_path: Path, text: str) -> Path:
@@ -119,13 +119,13 @@ def test_load_file_gives_only_the_values_it_has(tmp_path: Path) -> None:
     """Le fichier donne les valeurs à changer, avec leurs listes en tuples."""
     file = write(
         tmp_path,
-        "construction:\n  rivets:\n    diam: 7\n    head_diam: 9\n"
-        "merit_profile:\n  display_stand:\n    size: 150\n",
+        "materials:\n  rivets:\n    diam: 7\n    head_diam: 9\n"
+        "merit_profile:\n  display_stand:\n    width: 150\n",
     )
     assert load_file(file) == {
-        "construction_rivets_diam": 7,
-        "construction_rivets_head_diam": 9,
-        "merit_profile_display_stand_size": 150,
+        "materials_rivets_diam": 7,
+        "materials_rivets_head_diam": 9,
+        "merit_profile_display_stand_width": 150,
     }
 
 
@@ -139,18 +139,18 @@ def test_load_file_accepts_the_default_config(tmp_path: Path) -> None:
     ("text", "message"),
     [
         (
-            "construction:\n  rivets:\n    inconnue: 1\n",
-            "valeur inconnue 'construction_rivets_inconnue'",
+            "materials:\n  rivets:\n    inconnue: 1\n",
+            "valeur inconnue 'materials_rivets_inconnue'",
         ),
         (
-            "construction:\n  rivets:\n    diam: grand\n",
-            "construction_rivets_diam doit être de type nombre",
+            "materials:\n  rivets:\n    diam: grand\n",
+            "materials_rivets_diam doit être de type nombre",
         ),
         (
-            "construction:\n  rivets:\n    head_diam: [1, 2]\n",
-            "construction_rivets_head_diam doit être de type nombre",
+            "materials:\n  rivets:\n    head_diam: [1, 2]\n",
+            "materials_rivets_head_diam doit être de type nombre",
         ),
-        ("construction:\n  rivets:\n    diam: [1\n", "ligne 3"),
+        ("materials:\n  rivets:\n    diam: [1\n", "ligne 3"),
     ],
 )
 def test_load_file_is_checked(tmp_path: Path, text: str, message: str) -> None:
@@ -161,8 +161,8 @@ def test_load_file_is_checked(tmp_path: Path, text: str, message: str) -> None:
 
 def test_load_file_accepts_any_length_for_a_list(tmp_path: Path) -> None:
     """Une liste a n'importe quelle taille."""
-    file = write(tmp_path, "merit_profile:\n  dials:\n    votes: [1, 2, 3]\n")
-    assert load_file(file) == {"merit_profile_dials_votes": (1, 2, 3)}
+    file = write(tmp_path, "viewer:\n  animation:\n    votes: [1, 2, 3]\n")
+    assert load_file(file) == {"viewer_animation_votes": (1, 2, 3)}
 
 
 def test_load_file_refuses_a_missing_file(tmp_path: Path) -> None:

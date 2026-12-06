@@ -239,10 +239,10 @@ def test_kijuma_yml_of_the_current_folder_is_used_without_option(
     monkeypatch.chdir(tmp_path)
     cli.main(["show"])
     assert options.USER_CONFIG is None
-    (tmp_path / "kijuma.yml").write_text("construction:\n  rivets:\n    diam: 7\n")
+    (tmp_path / "kijuma.yml").write_text("materials:\n  rivets:\n    diam: 7\n")
     cli.main(["show"])
     assert Path("kijuma.yml") == options.USER_CONFIG
-    assert options.OVERRIDES == {"construction_rivets_diam": 7}
+    assert options.OVERRIDES == {"materials_rivets_diam": 7}
 
 
 def test_config_option_replaces_the_kijuma_yml_of_the_current_folder(
@@ -252,11 +252,11 @@ def test_config_option_replaces_the_kijuma_yml_of_the_current_folder(
     """Avec `--config`, `./kijuma.yml` est ignoré."""
     monkeypatch.setattr(cli, "show", lambda *_, **__: None)
     monkeypatch.chdir(tmp_path)
-    (tmp_path / "kijuma.yml").write_text("construction:\n  rivets:\n    diam: 7\n")
+    (tmp_path / "kijuma.yml").write_text("materials:\n  rivets:\n    diam: 7\n")
     other = tmp_path / "autre.yml"
-    other.write_text("construction:\n  rivets:\n    diam: 8\n")
+    other.write_text("materials:\n  rivets:\n    diam: 8\n")
     cli.main(["--config", str(other), "show"])
-    assert options.OVERRIDES == {"construction_rivets_diam": 8}
+    assert options.OVERRIDES == {"materials_rivets_diam": 8}
 
 
 def test_config_command_does_not_read_kijuma_yml(
@@ -278,14 +278,14 @@ def test_config_file_gives_its_values(
     monkeypatch.setattr(cli, "show", lambda *_, **__: None)
     file = tmp_path / "kijuma.yml"
     file.write_text(
-        "construction:\n  rivets:\n    diam: 7\n    head_diam: 9\n"
-        "merit_profile:\n  display_stand:\n    size: 150\n",
+        "materials:\n  rivets:\n    diam: 7\n    head_diam: 9\n"
+        "merit_profile:\n  display_stand:\n    width: 150\n",
     )
     cli.main(["--config", str(file), "show"])
     assert options.OVERRIDES == {
-        "construction_rivets_diam": 7,
-        "construction_rivets_head_diam": 9,
-        "merit_profile_display_stand_size": 150,
+        "materials_rivets_diam": 7,
+        "materials_rivets_head_diam": 9,
+        "merit_profile_display_stand_width": 150,
     }
 
 
@@ -293,14 +293,14 @@ def test_config_file_gives_its_values(
     ("text", "message"),
     [
         (
-            "construction:\n  rivets:\n    inconnue: 1\n",
-            "valeur inconnue 'construction_rivets_inconnue'",
+            "materials:\n  rivets:\n    inconnue: 1\n",
+            "valeur inconnue 'materials_rivets_inconnue'",
         ),
         (
-            "construction:\n  rivets:\n    diam: grand\n",
-            "construction_rivets_diam doit être de type nombre",
+            "materials:\n  rivets:\n    diam: grand\n",
+            "materials_rivets_diam doit être de type nombre",
         ),
-        ("construction:\n  rivets:\n    diam: [1\n", "ligne 3"),
+        ("materials:\n  rivets:\n    diam: [1\n", "ligne 3"),
     ],
 )
 def test_config_file_is_checked(
@@ -335,7 +335,7 @@ def test_show_uses_the_config_file_and_watches_it(
     from kijuma import watcher  # noqa: PLC0415
 
     file = tmp_path / "kijuma.conf"
-    file.write_text("construction:\n  rivets:\n    diam: 7\n")
+    file.write_text("materials:\n  rivets:\n    diam: 7\n")
     seen: list[tuple[Path, ...]] = []
     monkeypatch.setattr(cli, "start_viewer", lambda _: None)
     monkeypatch.setattr(

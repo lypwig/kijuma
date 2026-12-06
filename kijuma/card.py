@@ -13,7 +13,7 @@ from . import utils as u
 from .text import text_strokes
 
 PARTICIPANTS_AMOUNT = sum(
-    c.merit_profile.dials.votes,
+    c.viewer.animation.votes,
 )  # nombre de participants sur la jauge
 
 
@@ -60,7 +60,7 @@ def card_notch() -> list[tuple[float, float]]:
     depth, half, radius = (
         c.accessories.dipsticks.bottom_depth,
         c.accessories.dipsticks.notch_width / 2,
-        c.construction.rivets.diam / 2,
+        c.materials.rivets.diam / 2,
     )
 
     # La tangente du côté droit touche le trou à l'angle du coin, élargi de l'écart acos
@@ -98,7 +98,7 @@ def card_outline() -> Face:
             )
 
             # Le trou du rivet est contourné par le haut, entre les deux tangentes
-            ThreePointArc(touch_left, (0, c.construction.rivets.diam / 2), touch_right)
+            ThreePointArc(touch_left, (0, c.materials.rivets.diam / 2), touch_right)
             Polyline(
                 touch_right,
                 corner_right,
@@ -308,7 +308,7 @@ def floor_card(count: int, rank: int, right: float) -> Compound:
     Construit la jauge de `count` participants posée à plat au sol, du côté du présentoir.
 
     Son bord gauche est à `right`, et les jauges du rang `rank` (de 0) se suivent vers
-    l'arrière, `viewer.positions.y_gap` entre elles, la 1ère partant du plan avant
+    l'arrière, `assembly.positions.y_gap` entre elles, la 1ère partant du plan avant
     du présentoir. Elle se lit d'en haut, depuis l'avant.
     """
     group = card(count)
@@ -318,6 +318,6 @@ def floor_card(count: int, rank: int, right: float) -> Compound:
     # Tourner de -90° autour de X couche la jauge : sa face avant est vers le haut, et son
     # haut vers l'arrière. Elle repose sur le sol, au niveau du bas du présentoir.
     x = right - box.size.X / 2
-    y = -box.min.Y + rank * (box.size.Y + c.viewer.positions.y_gap)
+    y = -box.min.Y + rank * (box.size.Y + c.assembly.positions.y_gap)
     group.locate(Location((x, y, -u.base_half_width), (-90, 0, 0)))
     return group

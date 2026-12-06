@@ -7,7 +7,7 @@ from build123d import *
 from . import config as c
 from . import utils as u
 
-base_view_angle = len(c.merit_profile.dials.labels) * u.tab_step_angle
+base_view_angle = len(c.materials.colored_paper.labels) * u.tab_step_angle
 
 
 def back_panel_z(sheet: BuildSheet) -> float:

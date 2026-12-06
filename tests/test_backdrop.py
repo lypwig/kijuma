@@ -29,19 +29,17 @@ def test_backdrop_is_a_half_disc_with_a_hole_and_a_slot(outline: Face) -> None:
     assert pytest.approx(u.tab_base_radius, abs=TOLERANCE) == box.max.Y
     assert pytest.approx(u.tab_base_radius, abs=0.1) == box.max.X
     # Il s'arrête sous la fente, loin du haut : ce n'est qu'un demi-disque
-    assert -c.merit_profile.backdrop.slot_margin - c.construction.rivets.diam < box.min.Y
+    assert -c.merit_profile.backdrop.slot_margin - c.materials.rivets.diam < box.min.Y
     assert pi * u.tab_base_radius**2 / 2 < outline.area < 0.65 * pi * u.tab_base_radius**2
     lengths = sorted(w.length for w in outline.inner_wires())
     assert len(lengths) == 2  # noqa: PLR2004 - le rivet, et la fente
-    assert pytest.approx(pi * c.construction.rivets.diam, abs=TOLERANCE) == lengths[0]
+    assert pytest.approx(pi * c.materials.rivets.diam, abs=TOLERANCE) == lengths[0]
 
 
 def test_backdrop_surrounds_the_rivet_and_the_slot(outline: Face) -> None:
     """Le papier entoure le rivet et la fente de `slot_margin` au moins."""
     margin = c.merit_profile.backdrop.slot_margin
-    assert (
-        -c.construction.rivets.diam / 2 - margin + TOLERANCE > outline.bounding_box().min.Y
-    )
+    assert -c.materials.rivets.diam / 2 - margin + TOLERANCE > outline.bounding_box().min.Y
     assert slot_lowest() - margin < 0  # le bord du bas est sous le niveau du rivet
     # Au-delà du bout de la fente, il reste du papier
     slot = backdrop_slot()
@@ -66,7 +64,7 @@ def test_backdrop_leaves_the_left_cut_of_the_back_panel_free(outline: Face) -> N
 
 def test_bottom_edges_are_tangent_to_the_ring_around_the_rivet(outline: Face) -> None:
     """Les bords du bas rejoignent l'anneau du rivet sans angle : ils lui sont tangents."""
-    ring = c.construction.rivets.diam / 2 + c.merit_profile.backdrop.slot_margin
+    ring = c.materials.rivets.diam / 2 + c.merit_profile.backdrop.slot_margin
     wire = outline.outer_wire()
     joints = [
         v for v in wire.vertices() if hypot(v.X, v.Y) == pytest.approx(ring, abs=TOLERANCE)
@@ -100,7 +98,7 @@ def test_backdrop_hides_the_foot_window(outline: Face) -> None:
 def test_slot_receives_the_wall_of_the_right_tab() -> None:
     """La fente est centrée sur le mur du tenon droit, plus longue et plus large que lui."""
     slot, strip = backdrop_slot(), strips()[0]
-    play = c.merit_profile.backdrop.slot_play
+    play = c.merit_profile.strip.notch_size
     assert slot.length == pytest.approx(strip.width + 2 * play)
     assert slot.width == pytest.approx(c.materials.cardboard.thickness + 2 * play)
     assert slot.angle == pytest.approx(strip.angle)
