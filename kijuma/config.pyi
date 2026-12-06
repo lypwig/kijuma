@@ -114,7 +114,7 @@ class _MeritProfileDials:
     travel: int
     diameter: int
     disc_diameter: int
-    tab_step: int
+    cut_angle: float
     tab_height: int
     smiley_size: int
     window_width: int
@@ -124,8 +124,8 @@ class _MeritProfileDials:
 
 class _MeritProfileBackdrop:
     group_label: str
-    slot_play: float
-    slot_margin: float
+    slot_play: int
+    slot_margin: int
 
 class _BookletGeneral:
     group_label: str

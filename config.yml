@@ -168,7 +168,7 @@ merit_profile:
     travel: 175 # angle de la course des cadrans
     diameter: 205 # diamètre extérieur
     disc_diameter: 100 # diamètre du disque central
-    tab_step: 15 # espace entre les onglets en périphérie du cadran
+    cut_angle: 38 # angle sous l'horizontale du bord oblique en bas à gauche du présentoir
     tab_height: 5 # largeur des onglets des cadrans
     smiley_size: 5 # taille des smileys gravés sur les onglets
     window_width: 15 # largeur de la fenêtre circulaire du disque central

@@ -4,7 +4,7 @@ import re
 import tomllib
 from collections.abc import Iterable as Itr
 from functools import cache
-from math import cos, degrees, hypot, radians, sin, tan
+from math import cos, hypot, radians, sin, tan
 from pathlib import Path
 from typing import NamedTuple, cast
 
@@ -34,9 +34,6 @@ dial_radius = c.merit_profile.dials.diameter / 2  # rayon extérieur du cadran
 tab_base_radius = (
     dial_radius - c.merit_profile.dials.tab_height
 )  # rayon de la base des onglets
-tab_step_angle = degrees(
-    c.merit_profile.dials.tab_step / dial_radius,
-)  # pas des onglets, en °
 
 # Distance du tenon de droite au rivet, le long du bord de la découpe : centrée entre le
 # disque central et le cadran
@@ -64,6 +61,12 @@ back_front = base_back - c.materials.cardboard.thickness
 travel_margin = (
     180 - c.merit_profile.dials.travel
 ) / 2  # marge de chaque côté de la course, en °
+# Le bord oblique en bas à gauche du présentoir passe par le centre des cadrans, à
+# `cut_angle` sous l'horizontale : il se trouve à `travel_margin` de la fin du dernier
+# onglet, ce qui fixe le pas des onglets
+tab_step_angle = (c.merit_profile.dials.cut_angle + travel_margin) / len(
+    c.merit_profile.dials.labels,
+)  # pas des onglets, en °
 rest_angle = 180 - travel_margin  # angle du 0 de la jauge et de repos des cadrans, en °
 cut_slope = tan(radians(travel_margin))  # pente des bords de la découpe en V du présentoir
 
