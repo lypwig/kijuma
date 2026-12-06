@@ -15,9 +15,9 @@ from .rivet import rivet
 from .wrap import stand_engraving, wrap_lines
 
 
-def bend_about[S: Shape](shape: S, x: float, angle: float) -> S:
-    """Relève la pièce de `angle` autour du pli, parallèle à Y, à l'abscisse `x`."""
-    return shape.rotate(Axis((x, 0, 0), (0, 1, 0)), -angle)
+def bend_about[S: Shape](shape: S, x: float, angle: float, z: float = 0) -> S:
+    """Relève la pièce de `angle` autour du pli, parallèle à Y, en (`x`, `z`)."""
+    return shape.rotate(Axis((x, 0, z), (0, 1, 0)), -angle)
 
 
 def bent_test_board() -> Compound:
@@ -25,9 +25,12 @@ def bent_test_board() -> Compound:
     Construit la platine de test pliée, à l'origine de son repère.
 
     C'est la pièce de l'export, en carton, gravée sur sa face du dessus : un côté porte le
-    zigzag, l'autre les chiffres, et la tranche, entre les 2 traits, les smileys. Elle reste
-    à plat ; chaque côté est plié de `test_board.fold_angle` autour de son trait : celui du
-    zigzag vers le bas (pli vallée), celui des chiffres vers le haut (pli montagne).
+    zigzag, l'autre les chiffres, et la tranche, entre les 2 traits, les smileys. C'est une
+    tôle d'une seule pièce, comme le présentoir : la tranche reste à plat et chaque côté est
+    plié de `test_board.fold_angle` par un pli arrondi, celui du zigzag vers le bas (pli
+    vallée), celui des chiffres vers le haut (pli montagne). Les côtés sont aussi longs que
+    ceux de la pièce à plat, mesurés depuis les traits de pliage, au niveau de la face du
+    dessus.
     """
     piece = calibration_piece()
     thickness, angle = c.materials.cardboard.thickness, c.accessories.test_board.fold_angle
@@ -35,47 +38,60 @@ def bent_test_board() -> Compound:
         fold.center().X for fold in [*piece.folds, *piece.mountain_folds]
     )
     reach = piece.outline.bounding_box()
-    length = reach.size.Y
 
-    # Les 3 parties de la platine : le côté du zigzag, la tranche entre les plis, et le
-    # côté des chiffres, taillés dans la pièce épaissie
-    slab = extrude(piece.outline, amount=thickness)
-    parts = []
-    for start, end in (
-        (reach.min.X - 1, first),
-        (first, second),
-        (second, reach.max.X + 1),
-    ):
-        window = Pos(start, reach.min.Y - 1, -1) * Box(
-            end - start,
-            length + 2,
-            thickness + 2,
-            align=Align.MIN,
-        )
-        parts.append(slab & window)
-    side, strip, digits = parts
+    # La tranche est la tôle de départ, sous la face du dessus, au niveau des gravures.
+    # Chaque côté est un rabat de la longueur de celui de la pièce à plat. Le coin vif de
+    # la face du dessus est sur le trait de pliage : à l'extérieur du pli pour le pli
+    # vallée, à l'intérieur pour le pli montagne.
+    with BuildPart() as builder:
+        with BuildSheet(
+            Plane.XY.offset(thickness),
+            thickness=thickness,
+            bend_radius=c.construction.bend.radius,
+        ) as sheet:
+            with BuildSketch(), Locations(((first + second) / 2, reach.center().Y)):
+                Rectangle(second - first, reach.size.Y)
+            left, right = sheet.rims().filter_by(Axis.Y).sort_by(Axis.X)
+            flange(
+                left,
+                first - reach.min.X,
+                -angle,
+                position=BendPosition.MATERIAL_OUTSIDE,
+                length_from=LengthFrom.OUTER_SHARP,
+            )
+            flange(
+                right,
+                reach.max.X - second,
+                angle,
+                position=BendPosition.MATERIAL_INSIDE,
+                length_from=LengthFrom.INNER_SHARP,
+            )
+            tips = sheet.vertices().sort_by(Axis.X)
+            fillet([*tips[:2], *tips[-2:]], c.construction.fillet.large)
+        thicken()
+    board = u.painted(
+        builder.part,
+        c.materials.cardboard.label,
+        c.materials.cardboard.color,
+    )
 
-    # La tranche reste à plat. Le côté du zigzag se plie vers le bas, autour du pli vallée,
-    # et le côté des chiffres vers le haut, autour du pli montagne
-    side = bend_about(side, first, angle)
-    digits = bend_about(digits, second, angle)
+    # Les gravures, tracées à plat sur la face du dessus, suivent le côté où elles sont
     zigzag, *others = piece.engravings
     numbers = [w for w in others if second < w.bounding_box().center().X]
     smileys = [w for w in others if first < w.bounding_box().center().X < second]
     top = Location((0, 0, thickness))
     lines = u.engrave(
         [
-            bend_about(zigzag.moved(top), first, angle),
-            *(bend_about(number.moved(top), second, angle) for number in numbers),
+            bend_about(zigzag.moved(top), first, angle, thickness),
+            *(
+                bend_about(number.moved(top), second, angle, thickness)
+                for number in numbers
+            ),
             *(smiley.moved(top) for smiley in smileys),
         ],
         Plane.XY,
     )
-    boards = [
-        u.painted(part, c.materials.cardboard.label, c.materials.cardboard.color)
-        for part in (side, strip, digits)
-    ]
-    return Compound(label=piece.label, children=[*boards, lines])
+    return Compound(label=piece.label, children=[board, lines])
 
 
 def floor_test_board(right: float) -> Compound:

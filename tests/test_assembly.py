@@ -262,6 +262,10 @@ def test_test_board_is_folded_on_the_floor_left_of_the_proposals(
     thickness = c.materials.cardboard.thickness
     rise = 2 * side * sin(angle) + thickness * cos(angle)
     assert pytest.approx(rise, abs=0.05) == box.size.Z
+    # Un seul carton : une tôle d'une pièce, comme le présentoir, avec ses plis arrondis
+    cardboards = [ch for ch in board.children if ch.label == c.materials.cardboard.label]
+    assert len(cardboards) == 1
+    assert len(cardboards[0].solids()) == 1
     # La platine est plus courte que la pièce à plat, qui est pliée
     assert c.accessories.test_board.height > box.size.X
 
