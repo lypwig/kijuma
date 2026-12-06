@@ -175,7 +175,7 @@ merit_profile:
   # Fentes horizontales (permettant de maintenir la feuille de proposition)
   proposal_slots:
     spacing: 54 # écart entre les fentes horizontales, haute et basse
-    y: 46 # hauteur du milieu entre les fentes en partant du bas
+    y: 47 # hauteur du milieu entre les fentes en partant du bas
     width: 60 # largeur des fentes, indépendante de celle des feuilles de proposition
     arc_width: 30 # largeur de l'arc de cercle au milieu de chaque fente, vers le centre
     arc_offset: 10 # décalage du centre de l'arc vers l'extérieur
@@ -245,7 +245,7 @@ accessories:
     width: 150
     height: 52.5
     text_size: 12
-    corner_size: 10 # côté des traits gravés aux 4 coins de la feuille, sur le présentoir
+    corner_size: 10 # côté des traits gravés aux 2 coins du haut de la feuille, sur le présentoir
 
   # Platines de test
   test_board:

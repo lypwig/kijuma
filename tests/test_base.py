@@ -623,11 +623,11 @@ def test_back_text_is_engraved_on_the_outer_face_of_the_back_panel() -> None:
 
 
 def test_corner_marks_frame_the_proposal_sheet() -> None:
-    """Les 4 coins de la feuille sont des L arrondis, de `corner_size` de côté."""
+    """Les 2 coins du haut de la feuille sont des L arrondis, de `corner_size` de côté."""
     sheet = c.accessories.proposal_sheets
     middle = -c.merit_profile.display_stand.width / 2 + c.merit_profile.proposal_slots.y
     marks = wrap_corner_marks()
-    assert len(marks) == 4  # noqa: PLR2004
+    assert len(marks) == 2  # noqa: PLR2004
     corners = set()
     for mark in marks:
         box = mark.bounding_box()
@@ -643,9 +643,7 @@ def test_corner_marks_frame_the_proposal_sheet() -> None:
         y = box.max.Y if middle < box.center().Y else box.min.Y
         corners.add((round(x, 3), round(y - middle, 3)))
     half = (sheet.width / 2, sheet.height / 2)
-    assert corners == {
-        (round(sx * half[0], 3), round(sy * half[1], 3)) for sx in (-1, 1) for sy in (-1, 1)
-    }
+    assert corners == {(round(sx * half[0], 3), round(half[1], 3)) for sx in (-1, 1)}
 
 
 def test_corner_marks_are_engraved_on_the_front_face() -> None:

@@ -991,7 +991,7 @@ def test_wrap_slits_are_cut_lines_on_the_wrap() -> None:
 
 
 def test_wrap_corner_marks_are_engraved_on_the_wrap() -> None:
-    """Les 4 coins de la feuille de proposition sont gravés sur le rabat développé."""
+    """Les 2 coins du haut de la feuille de proposition sont gravés sur le rabat à plat."""
     piece = flat_pieces(0)[0]
     marks = [
         w
@@ -1004,7 +1004,7 @@ def test_wrap_corner_marks_are_engraved_on_the_wrap() -> None:
             abs=0.01,
         )
     ]
-    assert len(marks) == 4  # noqa: PLR2004
+    assert len(marks) == 2  # noqa: PLR2004
     assert all(piece.outline.is_inside(w.bounding_box().center()) for w in marks)
 
 

@@ -131,7 +131,7 @@ def wrap_lines() -> Compound:
 
 def wrap_corner_marks() -> list[Wire]:
     """
-    Retourne les traits gravés aux 4 coins de la feuille de proposition, sur le rabat.
+    Retourne les traits gravés aux 2 coins du haut de la feuille, sur le rabat.
 
     Chaque coin est un L de `accessories.proposal_sheets.corner_size` de côté, dont le coin
     est arrondi du rayon `construction.fillet.large`, comme celui de la feuille : il guide
@@ -148,7 +148,7 @@ def wrap_corner_marks() -> list[Wire]:
     middle = -u.base_half + c.merit_profile.proposal_slots.y
     marks = []
     for sx in (-1, 1):
-        for sy in (-1, 1):
+        for sy in (1,):
             # Le coin de la feuille, et le centre de son arrondi
             x, y = sx * sheet.width / 2, middle + sy * sheet.height / 2
             cx, cy = x - sx * radius, y - sy * radius
