@@ -169,6 +169,7 @@ class _AccessoriesProposalSheets:
     width: int
     height: float
     text_size: int
+    corner_size: int
 
 class _AccessoriesTestBoard:
     group_label: str

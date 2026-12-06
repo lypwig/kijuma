@@ -129,6 +129,47 @@ def wrap_lines() -> Compound:
     return u.painted(Compound(wires), c.assembly.cut.label, c.assembly.cut.color)
 
 
+def wrap_corner_marks() -> list[Wire]:
+    """
+    Retourne les traits gravés aux 4 coins de la feuille de proposition, sur le rabat.
+
+    Chaque coin est un L de `accessories.proposal_sheets.corner_size` de côté, dont le coin
+    est arrondi du rayon `construction.fillet.large`, comme celui de la feuille : il guide
+    sa mise en place. Ils sont donnés dans le repère de l'esquisse du rabat.
+    """
+    sheet = c.accessories.proposal_sheets
+    size, radius = sheet.corner_size, c.construction.fillet.large
+    if size <= radius:
+        message = (
+            f"accessories.proposal_sheets.corner_size ({size:.4g}) doit être supérieur au "
+            f"rayon des gros arrondis, construction.fillet.large ({radius:.4g})"
+        )
+        raise ValueError(message)
+    middle = -u.base_half + c.merit_profile.proposal_slots.y
+    marks = []
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            # Le coin de la feuille, et le centre de son arrondi
+            x, y = sx * sheet.width / 2, middle + sy * sheet.height / 2
+            cx, cy = x - sx * radius, y - sy * radius
+            middle_arc = (cx + sx * radius * sqrt(0.5), cy + sy * radius * sqrt(0.5))
+            marks.append(
+                Wire(
+                    [
+                        Edge.make_line((x - sx * size, y), (cx, y)),
+                        Edge.make_three_point_arc((cx, y), middle_arc, (x, cy)),
+                        Edge.make_line((x, cy), (x, y - sy * size)),
+                    ],
+                ),
+            )
+    return marks
+
+
+def front_engraving() -> Compound:
+    """Construit la gravure de la face avant du rabat : les coins de la feuille."""
+    return u.engrave(wrap_corner_marks(), Plane.XZ)
+
+
 def back_text(today: date | None = None) -> str:
     """
     Retourne le texte du dos, d'après le gabarit `merit_profile.back_text.template`.

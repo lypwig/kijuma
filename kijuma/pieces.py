@@ -26,7 +26,7 @@ from .nest import (
 )
 from .smiley import mood, smiley_lines
 from .text import text_strokes
-from .wrap import back_sheet_strokes, wrap_cuts
+from .wrap import back_sheet_strokes, wrap_corner_marks, wrap_cuts
 
 logger = logging.getLogger(__name__)
 
@@ -177,7 +177,11 @@ def flat_pieces(booklets: int | None = None, profiles: int | None = None) -> lis
             c.merit_profile.display_stand.group_label,
             sheet,
             panels=[
-                Panel(lambda f: abs(f.center().Z) < u.TOLERANCE, [], wrap_cuts()),
+                Panel(
+                    lambda f: abs(f.center().Z) < u.TOLERANCE,
+                    wrap_corner_marks(),
+                    wrap_cuts(),
+                ),
                 Panel(back_face, back_sheet_strokes(), []),
             ],
         ),

@@ -40,9 +40,11 @@ from kijuma.wrap import (
     back_sheet_strokes,
     back_strokes,
     back_text,
+    front_engraving,
     stand_engraving,
     wrap_arc_slit,
     wrap_arc_start,
+    wrap_corner_marks,
     wrap_lines,
     wrap_slits,
     wrap_tab_direction,
@@ -717,6 +719,50 @@ def test_back_text_is_engraved_on_the_outer_face_of_the_back_panel() -> None:
     assert pytest.approx(0, abs=TOLERANCE) == box.center().X
     assert pytest.approx(c.merit_profile.back_text.height, abs=TOLERANCE) == box.center().Z
     assert hypot(box.max.X, box.max.Z) < top_arc_radius()
+
+
+def test_corner_marks_frame_the_proposal_sheet() -> None:
+    """Les 4 coins de la feuille sont des L arrondis, de `corner_size` de côté."""
+    sheet = c.accessories.proposal_sheets
+    middle = -c.merit_profile.display_stand.width / 2 + c.merit_profile.proposal_slots.y
+    marks = wrap_corner_marks()
+    assert len(marks) == 4  # noqa: PLR2004
+    corners = set()
+    for mark in marks:
+        box = mark.bounding_box()
+        assert not mark.is_closed
+        assert pytest.approx(sheet.corner_size, abs=TOLERANCE) == box.size.X
+        assert pytest.approx(sheet.corner_size, abs=TOLERANCE) == box.size.Y
+        # 2 côtés droits, et un congé large entre eux, du coin de la feuille
+        (arc,) = mark.edges().filter_by(GeomType.CIRCLE)
+        assert arc.radius == pytest.approx(c.construction.fillet.large)
+        assert len(mark.edges().filter_by(GeomType.LINE)) == 2  # noqa: PLR2004
+        # Le coin est celui de la feuille, côté extérieur
+        x = box.max.X if box.center().X > 0 else box.min.X
+        y = box.max.Y if middle < box.center().Y else box.min.Y
+        corners.add((round(x, 3), round(y - middle, 3)))
+    half = (sheet.width / 2, sheet.height / 2)
+    assert corners == {
+        (round(sx * half[0], 3), round(sy * half[1], 3)) for sx in (-1, 1) for sy in (-1, 1)
+    }
+
+
+def test_corner_marks_are_engraved_on_the_front_face() -> None:
+    """Les coins sont gravés sur la face avant du rabat, à y = 0, sans épaisseur."""
+    engraving = front_engraving()
+    assert engraving.label == c.assembly.engraving.label
+    assert not engraving.solids()
+    assert len(engraving.wires()) == len(wrap_corner_marks())
+    assert all(pytest.approx(0, abs=TOLERANCE) == v.Y for v in engraving.vertices())
+
+
+def test_corner_marks_must_be_longer_than_the_fillet(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Un côté plus court que le congé est refusé."""
+    monkeypatch.setattr(c.accessories.proposal_sheets, "corner_size", 2)
+    with pytest.raises(ValueError, match="corner_size"):
+        wrap_corner_marks()
 
 
 def test_back_text_reads_from_behind() -> None:

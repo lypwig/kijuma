@@ -13,7 +13,7 @@ from .dial import dial, dial_angle, engraving
 from .label import floor_proposal, proposal, proposal_texts
 from .pieces import calibration_piece
 from .rivet import rivet
-from .wrap import stand_engraving, wrap_lines
+from .wrap import front_engraving, stand_engraving, wrap_lines
 
 
 def bend_about[S: Shape](shape: S, x: float, angle: float, z: float = 0) -> S:
@@ -187,7 +187,7 @@ def merit_profile() -> Compound:
         children=[
             Compound(
                 label=c.merit_profile.display_stand.group_label,
-                children=[base_part, stand_engraving(), wrap_lines()],
+                children=[base_part, stand_engraving(), front_engraving(), wrap_lines()],
             ),
             screw_part,
             dials_group,

@@ -51,7 +51,7 @@ from kijuma.pieces import (
 )
 from kijuma.smiley import mood, smiley_lines
 from kijuma.svg import export_svg, group_ids
-from kijuma.wrap import back_strokes
+from kijuma.wrap import back_strokes, wrap_corner_marks
 
 EYES_AND_MOUTH = 3
 TOLERANCE = 1e-3  # mm
@@ -790,10 +790,12 @@ def test_check_config_rejects_a_negative_number_of_copies(
 def test_back_text_is_engraved_on_the_back_panel_of_the_pattern() -> None:
     """Le texte est gravé en haut du panneau arrière du patron, centré, et lisible."""
     piece = flat_pieces()[0]
-    # Le patron n'a que le texte : l'arc du panneau arrière n'est plus gravé
-    assert len(piece.engravings) == len(back_strokes())
-    box = Compound(piece.engravings).bounding_box()
-    for wire in piece.engravings:
+    # Après les coins de la feuille, sur le rabat, le patron n'a que le texte : l'arc du
+    # panneau arrière n'est plus gravé
+    texts = piece.engravings[len(wrap_corner_marks()) :]
+    assert len(texts) == len(back_strokes())
+    box = Compound(texts).bounding_box()
+    for wire in texts:
         for vertex in wire.vertices():
             assert piece.outline.is_inside(vertex.center(), tolerance=1e-3)
     # C'est une copie du texte, non retournée : mêmes dimensions
@@ -813,7 +815,7 @@ def test_back_text_is_engraved_on_the_back_panel_of_the_pattern() -> None:
     assert pytest.approx(along(outline.center()), abs=1e-3) == along(box.center())
     assert pytest.approx(top - radius + height, abs=1e-3) == up(box.center())
     # Lu de l'extérieur, le texte va de gauche à droite sur le patron, comme à l'origine
-    for wire, stroke in zip(piece.engravings, back_strokes(), strict=True):
+    for wire, stroke in zip(texts, back_strokes(), strict=True):
         shift = along(wire.bounding_box().center()) - along(outline.center())
         assert shift == pytest.approx(stroke.bounding_box().center().X, abs=1e-3)
 
@@ -986,6 +988,24 @@ def test_wrap_slits_are_cut_lines_on_the_wrap() -> None:
         ),
         abs=0.01,
     )
+
+
+def test_wrap_corner_marks_are_engraved_on_the_wrap() -> None:
+    """Les 4 coins de la feuille de proposition sont gravés sur le rabat développé."""
+    piece = flat_pieces(0)[0]
+    marks = [
+        w
+        for w in piece.engravings
+        if len(w.edges()) == 3  # noqa: PLR2004 - 2 côtés et un congé
+        and w.length
+        == pytest.approx(
+            2 * (c.accessories.proposal_sheets.corner_size - c.construction.fillet.large)
+            + pi * c.construction.fillet.large / 2,
+            abs=0.01,
+        )
+    ]
+    assert len(marks) == 4  # noqa: PLR2004
+    assert all(piece.outline.is_inside(w.bounding_box().center()) for w in marks)
 
 
 def test_display_stand_pattern_has_no_arc_engraved_on_the_back_panel() -> None:
