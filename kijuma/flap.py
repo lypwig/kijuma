@@ -1,16 +1,16 @@
-"""Le rabat du haut du dos : une fenêtre du panneau arrière, qui se plie vers le haut."""
+"""Le rabat du dos : une fenêtre du panneau arrière, dont le rabat se plie vers le bas."""
 
-from math import degrees, hypot, radians
+from math import cos, degrees, hypot, radians
 
 from build123d import *
 
 from . import config as c
 from . import utils as u
 from .layout import back_panel_z, pick_vertex, top_arc_radius
-from .wedge import fold_plane
+from .wedge import bend_plane
 
 EDGE_MARGIN = 3  # mm, matière entre le haut de la fenêtre (le pli) et le bord du carton
-TEXT_MARGIN = 3  # mm, matière entre la fenêtre et le texte du dos
+TEXT_MARGIN = 3  # mm, matière entre le rabat plié et le texte du dos
 
 
 def flap_angle() -> float:
@@ -28,15 +28,25 @@ def window_height() -> float:
     return c.merit_profile.flap.height + flap_allowance()
 
 
-def window_bottom() -> float:
-    """Retourne la hauteur du bas de la fenêtre, au-dessus du rivet."""
-    return c.merit_profile.flap.y - window_height()
+def window_top() -> float:
+    """Retourne la hauteur du haut de la fenêtre, au-dessus du rivet."""
+    return c.merit_profile.flap.y + window_height()
+
+
+def flap_bottom() -> float:
+    """
+    Retourne la hauteur du point le plus bas du rabat plié, au-dessus du rivet.
+
+    À 180°, le rabat se couche vers le bas sur le dos : son bout est à `flap.height` sous
+    le pli. Il ne peut pas être plus haut que le pli.
+    """
+    flap = c.merit_profile.flap
+    return min(flap.y, flap.y + flap.height * cos(flap_angle()))
 
 
 def flap_plane() -> Plane:
     """Retourne le plan moyen du rabat : x le long du rabat, y horizontal."""
-    center = u.base_back + c.construction.bend.radius, c.merit_profile.flap.y
-    return fold_plane(center, flap_angle(), down=True)
+    return bend_plane(c.merit_profile.flap.y, flap_angle())
 
 
 def window_limit() -> float:
@@ -44,8 +54,7 @@ def window_limit() -> float:
     Retourne la distance du rivet que le haut de la fenêtre ne doit pas dépasser.
 
     Elle est à `EDGE_MARGIN` avant le bord du carton, sinon il resterait trop peu de
-    matière au pli, et au plus au bord des cadrans, sinon le trou se verrait de face. Le
-    rabat plié, lui, peut dépasser du haut du présentoir.
+    matière, et au plus au bord des cadrans, sinon le trou se verrait de face.
     """
     return min(u.dial_radius, top_arc_radius() - EDGE_MARGIN)
 
@@ -53,7 +62,7 @@ def window_limit() -> float:
 def check_flap() -> None:
     """Vérifie que le haut de la fenêtre du rabat reste à sa place, loin du bord."""
     flap = c.merit_profile.flap
-    reach = hypot(flap.width / 2, flap.y)
+    reach = hypot(flap.width / 2, window_top())
     if reach > window_limit():
         message = (
             "La fenêtre du rabat sort du diamètre des cadrans, ou est trop près du bord du "
@@ -73,20 +82,20 @@ def check_flap() -> None:
 
 
 def cut_flap(sheet: BuildSheet) -> None:
-    """Découpe la fenêtre du rabat dans le panneau arrière : son pli en est le haut."""
+    """Découpe la fenêtre du rabat dans le panneau arrière : son pli en est le bas."""
     check_flap()
     width, height = c.merit_profile.flap.width, window_height()
     with (
         BuildSketch(mode=Mode.PRIVATE) as window,
-        Locations((0, c.merit_profile.flap.y - height / 2)),
+        Locations((0, c.merit_profile.flap.y + height / 2)),
     ):
         Rectangle(width, height)
     z = back_panel_z(sheet)
     u.sketch_on(sheet, Plane((0, 0, z)), window.sketch, Mode.SUBTRACT)
 
-    # Congés des 2 coins du bas de la fenêtre, au bout du rabat
+    # Congés des 2 coins du haut de la fenêtre, au bout du rabat
     for side in (-1, 1):
-        point = side * width / 2, window_bottom(), z
+        point = side * width / 2, window_top(), z
         vertex = sheet.vertices().sort_by_distance(point)[0]
         fillet([vertex], c.construction.fillet.large)
 
@@ -120,7 +129,7 @@ def trim_flap(sheet: BuildSheet) -> None:
 
 
 def fold_flap(sheet: BuildSheet) -> None:
-    """Plie le rabat vers l'arrière, depuis le haut de la fenêtre."""
+    """Plie le rabat vers l'arrière, depuis le bas de la fenêtre."""
     cut_flap(sheet)
     target = 0, c.merit_profile.flap.y, back_panel_z(sheet)
     edge = sheet.rims().filter_by(Axis.X).sort_by_distance(target)[0]

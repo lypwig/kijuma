@@ -139,12 +139,12 @@ merit_profile:
     angle: 100 # angle du pli
     notch_position: 40 # distance du centre de l'encoche au pli du cale-pied, sur son axe
 
-  # Rabat (fenêtre en haut du panneau arrière, dont le rabat se plie vers le haut)
+  # Rabat (fenêtre sur le panneau arrière, dont le rabat se plie vers le bas, sur le dos)
   flap:
     width: 30 # largeur, centrée sur l'axe du présentoir
     height: 30 # hauteur du rabat
-    angle: 180 # angle du pli : à 180°, le rabat se couche sur le panneau, vers le haut
-    y: 88 # écart du pli (le haut de la fenêtre) au rivet, vers le haut
+    angle: 10 # angle du pli
+    y: 55 # écart du pli (le bas de la fenêtre) au rivet, vers le haut
     hole_diameter: 5 # diamètre du trou du rabat, centré
     hole_distance: 10 # écart du centre du trou au bout du rabat
 
@@ -182,7 +182,7 @@ merit_profile:
   # Texte gravé sur la face extérieure du panneau arrière, en haut du présentoir
   back_text:
     size: 3
-    y: 35 # écart du milieu du texte au rivet, vers le haut (sous la fenêtre du rabat)
+    y: 35 # écart du milieu du texte au rivet, vers le haut (sous le rabat plié)
     template: "{{description}}\n{{title}} v{{version}}\n{{url}}\n{{date}}"
     date_format: "%d/%m/%Y"
     spacing: 5 # écart entre deux lignes
