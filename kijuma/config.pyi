@@ -41,9 +41,9 @@ class _MaterialsPaper:
     color: str
 
 class _MaterialsColoredPaper:
-    labels: tuple[str, ...]
-    colors: tuple[str, ...]
-    sizes: tuple[dict[str, float], ...]
+    width: float
+    height: float
+    mentions: tuple[dict[str, str], ...]
 
 class _MaterialsRivets:
     label: str

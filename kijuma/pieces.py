@@ -84,7 +84,7 @@ def calibration_digits(x: float, length: float) -> list[Wire]:
 def calibration_smileys(x: float, length: float) -> list[Wire]:
     """Retourne les smileys de tous les types, de haut en bas, centrés sur `x`."""
     size, margin = c.booklet.pages.smiley_size, c.accessories.test_board.margin
-    count = len(c.materials.colored_paper.labels)
+    count = len(c.materials.colored_paper.mentions)
     pitch = (length - 2 * margin - size) / (count - 1) if count > 1 else 0
     return [
         wire
@@ -242,7 +242,7 @@ def dial_pieces(profiles: int | None = None) -> list[Piece]:
     """Retourne les patrons des cadrans, avec leur gravure, pour `profiles` profils."""
     amount = merit_profiles_amount(profiles)
     pieces = []
-    for i, label in enumerate(c.materials.colored_paper.labels):
+    for i, label in enumerate(u.dial_labels()):
         logger.info("Construction de %s", label)
         _, sheet = dial_sheet(dial_angle(i))
         piece = replace(flat_piece(label, sheet, engraving_marks(i)), color=label)
@@ -300,7 +300,7 @@ def paper_pieces(
         ]
 
     # Les pages du livret, une par cadran, sont découpées avec leur trou de rivet
-    for i, label in enumerate(c.materials.colored_paper.labels):
+    for i, label in enumerate(u.dial_labels()):
         if amount:
             page = flat_face(leaf(0, u.PAPER_THICKNESS, slot=i))
             name = f"{c.booklet.pages.group_label} {label}"

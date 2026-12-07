@@ -40,8 +40,20 @@ base_half = c.merit_profile.display_stand.width / 2
 base_half_width = base_half + c.materials.cardboard.thickness + c.construction.bend.radius
 # Bord droit du présentoir, à droite de l'axe des cadrans
 base_right = base_half
+
+
+def dial_labels() -> tuple[str, ...]:
+    """Retourne les labels des papiers de couleur, c'est-à-dire des cadrans."""
+    return tuple(paper["label"] for paper in c.materials.colored_paper.mentions)
+
+
+def dial_colors() -> tuple[str, ...]:
+    """Retourne les couleurs des papiers de couleur, c'est-à-dire des cadrans."""
+    return tuple(paper["color"] for paper in c.materials.colored_paper.mentions)
+
+
 # Papiers empilés entre les deux panneaux : les cadrans, puis le fond, fixe, derrière
-layers = len(c.materials.colored_paper.labels) + 1
+layers = len(c.materials.colored_paper.mentions) + 1
 # Dos du présentoir : la face arrière du panneau arrière, les deux panneaux étant écartés
 # des cadrans (un carton chacun), et le panneau avant étant à y = 0
 base_back = layers * dial_thickness + 2 * c.materials.cardboard.thickness
@@ -57,7 +69,7 @@ travel_margin = (
 # `cut_angle` sous l'horizontale : il se trouve à `travel_margin` de la fin du dernier
 # onglet, ce qui fixe le pas des onglets
 tab_step_angle = (c.merit_profile.dials.cut_angle + travel_margin) / len(
-    c.materials.colored_paper.labels,
+    c.materials.colored_paper.mentions,
 )  # pas des onglets, en °
 rest_angle = 180 - travel_margin  # angle du 0 de la jauge et de repos des cadrans, en °
 cut_slope = tan(radians(travel_margin))  # pente des bords de la découpe en V du présentoir

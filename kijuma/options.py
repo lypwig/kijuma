@@ -204,7 +204,8 @@ def type_of(value: object, key: str = "") -> str:
     if isinstance(value, tuple):
         return f"tuple[{type_of(value[0], key) if value else 'str'}, ...]"
     if isinstance(value, dict):
-        return f"dict[str, {type_of(next(iter(value.values())), key)}]"
+        types = {type_of(item, name) for name, item in value.items()}
+        return f"dict[str, {types.pop() if len(types) == 1 else 'Any'}]"
     if isinstance(value, int | float) and not isinstance(value, bool):
         return "int" if key in COUNTS and isinstance(value, int) else "float"
     return type(value).__name__
@@ -229,6 +230,8 @@ def stub_text() -> str:
         if len(path) > 1:  # le groupe est un attribut de sa section
             groups[path[:-1]].append(f"    {path[-1]}: {class_name(path)}")
     lines = ["# Types des valeurs de `config.yml`, générés par `uv run poe stub`"]
+    if any("Any" in line for text in groups.values() for line in text):
+        lines += ["", "from typing import Any"]
     for path in sorted(groups, key=lambda p: -len(p)):  # les groupes avant leur section
         lines += ["", f"class {class_name(path)}:", *groups[path]]
     lines += ["", *(f"{p[0]}: {class_name(p)}" for p in groups if len(p) == 1)]

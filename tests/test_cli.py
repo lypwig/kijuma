@@ -97,10 +97,10 @@ def test_show_refuses_an_invalid_config(
     shown: list[int] = []
     monkeypatch.setattr(cli, "show", lambda *_, **__: shown.append(1))
     file = tmp_path / "kijuma.yml"
-    file.write_text("materials:\n  colored_paper:\n    labels: [A]\n")
+    file.write_text("materials:\n  colored_paper:\n    mentions: [{ label: A }]\n")
     with pytest.raises(SystemExit):
         cli.main(["--config", str(file), "show"])
-    assert "même taille" in capsys.readouterr().err
+    assert "colored_paper" in capsys.readouterr().err
     assert not shown
 
 

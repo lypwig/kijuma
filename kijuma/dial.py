@@ -130,7 +130,7 @@ def smiley_lines(rank: int) -> list[Wire]:
     center, angle = smiley_placement(rank)
     return smiley_lines_at(
         center,
-        mood(rank, len(c.materials.colored_paper.labels)),
+        mood(rank, len(c.materials.colored_paper.mentions)),
         c.merit_profile.dials.smiley_size,
         angle,
     )

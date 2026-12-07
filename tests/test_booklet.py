@@ -142,10 +142,10 @@ def test_booklet_has_a_single_cover_around_the_pages(
 ) -> None:
     """Le livret a une couverture en carton d'un seul morceau, et une page par cadran."""
     assert len(cover.solids()) == 1
-    assert len(pages) == len(c.materials.colored_paper.labels)
+    assert len(pages) == len(c.materials.colored_paper.mentions)
     thicknesses = [p.bounding_box().size.Y for p in pages]
     assert thicknesses == pytest.approx(
-        [u.PAPER_THICKNESS] * len(c.materials.colored_paper.labels),
+        [u.PAPER_THICKNESS] * len(c.materials.colored_paper.mentions),
         abs=TOLERANCE,
     )
     assert pytest.approx(stack_thickness(), abs=TOLERANCE) == cover.bounding_box().size.Y
@@ -162,7 +162,7 @@ def test_pages_are_squarish_with_rounded_corners(pages: list[Shape]) -> None:
     area -= corners(c.booklet.general.rivet_inset)
     # Sur la longueur des onglets, il ne reste que l'onglet sur leur profondeur
     area -= (
-        (len(c.materials.colored_paper.labels) - 1) * tab_pitch() * c.booklet.tabs.height
+        (len(c.materials.colored_paper.mentions) - 1) * tab_pitch() * c.booklet.tabs.height
     )
     for slot, page in enumerate(pages):
         box = page.bounding_box()
@@ -212,7 +212,7 @@ def test_cover_is_two_flaps_joined_by_a_fold(cover: Shape) -> None:
     back = booklet_width() * (c.booklet.general.height - fold_top()) - hole
     back -= corners(c.construction.fillet.large) + corners(c.booklet.general.rivet_inset)
     # Les entrées des encoches sont arrondies, 2 par encoche
-    flap = back - len(c.materials.colored_paper.labels) * (
+    flap = back - len(c.materials.colored_paper.mentions) * (
         notch + 2 * corners(mouth_radius())
     )
     reach = c.construction.bend.radius + c.materials.cardboard.thickness
@@ -280,7 +280,7 @@ def test_flaps_are_notched_on_the_left_to_show_the_pages(
         box.max.Y - c.materials.cardboard.thickness / 2,
         box.min.Y + c.materials.cardboard.thickness / 2,
     )
-    for rank in range(len(c.materials.colored_paper.labels)):
+    for rank in range(len(c.materials.colored_paper.mentions)):
         for y in flaps:
             assert not inside(cover, x, y, tab_z(rank)), f"encoche {rank}"
             # Plus profond que l'encoche, la couverture est entière
@@ -319,7 +319,7 @@ def test_notches_are_only_arcs_down_to_the_fold(cover: Shape) -> None:
     ]
     # 2 côtés, 2 faces : un arc entre deux encoches (ses deux arrondis se touchent), et un
     # à chaque bout, sous le 1er onglet et au pli
-    assert len(mouths) == 4 * (len(c.materials.colored_paper.labels) + 1)
+    assert len(mouths) == 4 * (len(c.materials.colored_paper.mentions) + 1)
 
 
 def test_pages_have_tabs_spread_over_the_left_edge(
@@ -493,9 +493,7 @@ def test_cover_is_cardboard_colored_and_pages_have_the_dial_colors(
 ) -> None:
     """La couverture a la couleur du présentoir, et les pages celles des cadrans."""
     assert rgba(cover) == tuple(u.rgb(c.materials.cardboard.color))
-    assert [rgba(p) for p in pages] == [
-        tuple(u.rgb(color)) for color in c.materials.colored_paper.colors
-    ]
+    assert [rgba(p) for p in pages] == [tuple(u.rgb(color)) for color in u.dial_colors()]
 
 
 def test_pages_are_in_their_own_group() -> None:
@@ -507,7 +505,7 @@ def test_pages_are_in_their_own_group() -> None:
         c.materials.rivets.label,
     ]
     assert [p.label for p in children[0].children] == [c.materials.cardboard.label]
-    assert len(children[1].children) == len(c.materials.colored_paper.labels)
+    assert len(children[1].children) == len(c.materials.colored_paper.mentions)
     # Chaque page est un groupe : son papier, puis son smiley
     for group in children[1].children:
         assert [p.label for p in group.children] == [
@@ -520,7 +518,7 @@ def test_page_groups_are_named_like_the_dials_and_the_paper_is_not(
     pages: list[Shape],
 ) -> None:
     """Chaque groupe porte le label du cadran de même rang, sa feuille celui du papier."""
-    assert [g.label for g in page_groups()] == list(c.materials.colored_paper.labels)
+    assert [g.label for g in page_groups()] == list(u.dial_labels())
     assert {p.label for p in pages} == {c.materials.paper.label}
 
 
@@ -577,7 +575,7 @@ def test_smileys_are_engraved_on_the_front_of_their_page() -> None:
 def test_each_smiley_is_on_the_tab_seen_through_its_notch(engraving: Shape) -> None:
     """Chaque smiley est sur son onglet, à `smiley_gap` du bord, dans l'encoche."""
     left = center_x() - booklet_width() / 2
-    for rank in range(len(c.materials.colored_paper.labels)):
+    for rank in range(len(c.materials.colored_paper.mentions)):
         wires = smiley_wires(engraving, rank)
         assert len(wires) == 3
         box = Compound(wires).bounding_box()
@@ -596,7 +594,7 @@ def test_each_smiley_is_on_the_tab_seen_through_its_notch(engraving: Shape) -> N
 def test_smiley_moods_go_from_big_smile_to_big_frown(engraving: Shape) -> None:
     """La bouche passe du grand sourire à la grande moue, en étant droite au milieu."""
     bends = []
-    for rank in range(len(c.materials.colored_paper.labels)):
+    for rank in range(len(c.materials.colored_paper.mentions)):
         mouth = max(smiley_wires(engraving, rank), key=lambda w: w.bounding_box().size.X)
         # Le milieu d'un sourire est plus bas que les bouts, donc sa masse aussi
         bends.append(mouth.bounding_box().center().Z - mouth.center().Z)
@@ -609,7 +607,7 @@ def test_smiley_moods_go_from_big_smile_to_big_frown(engraving: Shape) -> None:
 def test_smiley_mouths_are_aligned_in_a_column(engraving: Shape) -> None:
     """Les bouches sont centrées sur la même abscisse, quelle que soit leur courbure."""
     abscissas = []
-    for rank in range(len(c.materials.colored_paper.labels)):
+    for rank in range(len(c.materials.colored_paper.mentions)):
         mouth = max(smiley_wires(engraving, rank), key=lambda w: w.bounding_box().size.X)
         abscissas.append(mouth.bounding_box().center().X)
     assert abscissas == pytest.approx([abscissas[0]] * len(abscissas), abs=TOLERANCE)
@@ -617,7 +615,7 @@ def test_smiley_mouths_are_aligned_in_a_column(engraving: Shape) -> None:
 
 def test_smiley_eyes_are_vertical_lines_and_symmetric(engraving: Shape) -> None:
     """Les deux yeux sont de petits traits verticaux, à la même hauteur, symétriques."""
-    for rank in range(len(c.materials.colored_paper.labels)):
+    for rank in range(len(c.materials.colored_paper.mentions)):
         wires = smiley_wires(engraving, rank)
         eyes = sorted(wires, key=lambda w: w.length)[:2]
         left, right = sorted(eyes, key=lambda w: w.center().X)
@@ -686,7 +684,7 @@ def test_page_has_no_step_where_the_cut_meets_the_rivet_arc() -> None:
     rise = (
         c.booklet.tabs.position - inset
     )  # entre le niveau du rivet et le haut de la coupe
-    for slot in range(1, len(c.materials.colored_paper.labels)):
+    for slot in range(1, len(c.materials.colored_paper.mentions)):
         page = leaf(0, u.PAPER_THICKNESS, slot=slot)
         for edge in (e for e in page.edges() if not is_hole(e)):
             for i in range(11):
@@ -714,7 +712,7 @@ def test_rivet_arc_meets_the_cut_with_a_large_fillet() -> None:
     rivet_x, rivet_z = rivet_position()
     tabs_end = c.booklet.tabs.height - c.booklet.general.rivet_inset
     corner_z = rivet_z - sqrt(c.booklet.general.rivet_inset**2 - tabs_end**2)
-    for slot in range(1, len(c.materials.colored_paper.labels)):
+    for slot in range(1, len(c.materials.colored_paper.mentions)):
         page = leaf(0, u.PAPER_THICKNESS, slot=slot)
         fillets = large_fillets_near(page, rivet_x + tabs_end, corner_z)
         assert len(fillets) == len(PAGE_FACES)
@@ -725,7 +723,7 @@ def test_tab_base_has_large_fillets_on_each_side() -> None:
     rivet_x, rivet_z = rivet_position()
     tabs_end = c.booklet.tabs.height - c.booklet.general.rivet_inset
     top = rivet_z + c.booklet.general.rivet_inset - c.booklet.tabs.position
-    last = len(c.materials.colored_paper.labels) - 1
+    last = len(c.materials.colored_paper.mentions) - 1
     for slot in range(last + 1):
         page = leaf(0, u.PAPER_THICKNESS, slot=slot)
         # L'onglet du haut n'a pas de bord au-dessus, celui du bas n'en a pas dessous

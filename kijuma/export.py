@@ -154,8 +154,11 @@ def export_cardboard(
 
 def color_size(rank: int) -> tuple[float, float]:
     """Retourne la largeur et la hauteur de la feuille de la couleur de rang `rank`."""
-    sheet = c.materials.colored_paper.sizes[rank]
-    return sheet["width"], sheet["height"]
+    paper = c.materials.colored_paper
+    mention = paper.mentions[rank]
+    return float(mention.get("width", paper.width)), float(
+        mention.get("height", paper.height),
+    )
 
 
 @dataclass
@@ -179,7 +182,7 @@ def paper_groups(
 
     Un seul groupe sans `export.paper_sheet.by_color`. Sinon un groupe par couleur de
     cadran, avec les pages du livret de cette couleur, dans un fichier à son nom, de la
-    taille de `materials.colored_paper.sizes` (sauf si `size` est donnée), puis le groupe
+    taille de `materials.colored_paper` (sauf si `size` est donnée), puis le groupe
     des pièces sans couleur : seul à avoir les jauges recto verso.
     """
     sheet = size or sheet_size("paper")
@@ -188,7 +191,7 @@ def paper_groups(
     if not c.export.paper_sheet.by_color:
         return [PaperGroup(pieces, path, sheet, paper, double_sided)]
     groups = []
-    names = [*c.materials.colored_paper.labels, ""]
+    names = [*(p["label"] for p in c.materials.colored_paper.mentions), ""]
     for rank, name in enumerate(names):
         group = [p for p in pieces if p.color == name]
         if not group:
@@ -198,7 +201,7 @@ def paper_groups(
             continue
         stem = f"{path.stem}-{name.lower().replace(' ', '-')}"
         fit = size or color_size(rank)
-        color = c.materials.colored_paper.colors[rank]
+        color = c.materials.colored_paper.mentions[rank]["color"]
         groups.append(
             PaperGroup(group, path.with_stem(stem), fit, color, double_sided=False),
         )
@@ -219,7 +222,7 @@ def export_paper(  # noqa: PLR0913, PLR0917
     Les platines de test sont sur la première feuille seulement. Avec
     `export.paper_sheet.by_color`, chaque couleur de cadran a ses feuilles, avec les pages
     du livret de cette couleur, dans un fichier à son nom, de la taille de
-    `materials.colored_paper.sizes` : les autres pièces sont à part, sur la feuille de
+    `materials.colored_paper` : les autres pièces sont à part, sur la feuille de
     `materials.paper`.
 
     Avec `export.paper_sheet.double_sided`, les jauges sont 2 par papier. Les feuilles de ce
@@ -262,19 +265,13 @@ def check_config() -> set[str]:
             "ou le papier (export.paper_sheet.enable)"
         )
         raise ValueError(msg)
-    labels, colors = c.materials.colored_paper.labels, c.materials.colored_paper.colors
-    if len(labels) != len(colors):
-        msg = (
-            f"materials.colored_paper.labels ({len(labels)}) et .colors ({len(colors)}) "
-            "doivent avoir la même taille"
-        )
-        raise ValueError(msg)
-    if len(c.materials.colored_paper.sizes) != len(labels):
-        msg = (
-            "materials.colored_paper.sizes doit avoir une taille par couleur "
-            "(materials.colored_paper.labels)"
-        )
-        raise ValueError(msg)
+    for rank, mention in enumerate(c.materials.colored_paper.mentions):
+        if not {"label", "color"} <= set(mention) <= {"label", "color", "width", "height"}:
+            msg = (
+                f"materials.colored_paper.mentions : la mention n°{rank + 1} doit avoir "
+                "un label et une color, et en option une width et une height"
+            )
+            raise ValueError(msg)
     amounts = {
         "merit_profile.general.amount": c.merit_profile.general.amount,
         "booklet.general.amount": c.booklet.general.amount,

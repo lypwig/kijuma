@@ -56,7 +56,7 @@ def mouth_and_eyes(rank: int) -> tuple[Wire, list[Wire]]:
     return wires[-1], wires[:-1]
 
 
-@pytest.mark.parametrize("rank", range(len(c.materials.colored_paper.labels)))
+@pytest.mark.parametrize("rank", range(len(c.materials.colored_paper.mentions)))
 def test_engraving_has_a_smiley_and_an_arc(rank: int) -> None:
     """La gravure est faite d'un smiley et d'un arc, en lignes."""
     assert len(lines(rank)) == EYES_AND_MOUTH + 1
@@ -64,7 +64,7 @@ def test_engraving_has_a_smiley_and_an_arc(rank: int) -> None:
     assert not engraving(rank).solids()
 
 
-@pytest.mark.parametrize("rank", range(len(c.materials.colored_paper.labels)))
+@pytest.mark.parametrize("rank", range(len(c.materials.colored_paper.mentions)))
 def test_smiley_is_inside_the_visible_tab(rank: int) -> None:
     """Le smiley est sur l'onglet : entre ses rayons, et dans le pas angulaire visible."""
     box_points = points_of(smiley_wires(rank))
@@ -79,7 +79,7 @@ def test_smiley_is_inside_the_visible_tab(rank: int) -> None:
     assert pytest.approx(tab_angle(rank), abs=0.5) == angle
 
 
-@pytest.mark.parametrize("rank", range(len(c.materials.colored_paper.labels)))
+@pytest.mark.parametrize("rank", range(len(c.materials.colored_paper.mentions)))
 def test_mouth_faces_the_rivet(rank: int) -> None:
     """Les yeux sont plus loin du rivet que la bouche : la bouche regarde le centre."""
     mouth, eyes = mouth_and_eyes(rank)
@@ -97,7 +97,7 @@ def test_smiley_moods_go_from_big_smile_to_big_frown() -> None:
     # Un sourire bombe vers le rivet : son centre de gravité est plus près de lui que le
     # milieu de sa corde (entre ses bouts), et inversement pour une moue
     bends = []
-    for rank in range(len(c.materials.colored_paper.labels)):
+    for rank in range(len(c.materials.colored_paper.mentions)):
         mouth, _ = mouth_and_eyes(rank)
         middle = (mouth.start_point() + mouth.end_point()) * 0.5
         bends.append(hypot(middle.X, middle.Z) - polar_of(mouth)[0])
@@ -105,7 +105,7 @@ def test_smiley_moods_go_from_big_smile_to_big_frown() -> None:
     assert bends[0] > 0 > bends[-1]
 
 
-@pytest.mark.parametrize("rank", range(len(c.materials.colored_paper.labels)))
+@pytest.mark.parametrize("rank", range(len(c.materials.colored_paper.mentions)))
 def test_arc_is_centered_on_the_rivet_at_the_base_of_the_tabs(rank: int) -> None:
     """L'arc est une ligne centrée sur le rivet, au rayon de la base des onglets."""
     arc, _ = arc_and_smiley(rank)
@@ -129,16 +129,16 @@ def test_smileys_follow_their_dial_and_rest_on_its_front_face() -> None:
     group = next(
         p for p in merit_profile().children if p.label == c.merit_profile.dials.group_label
     )
-    assert [g.label for g in group.children] == list(c.materials.colored_paper.labels)
+    assert [g.label for g in group.children] == list(u.dial_labels())
     for dial_group in group.children:
         dial_part, engraved = dial_group.children
         assert dial_part.label == c.materials.paper.label
         assert engraved.label == c.assembly.engraving.label
         # Le cadran n° i est à la profondeur du pivot n° (nombre de cadrans - i)
-        rank = list(c.materials.colored_paper.labels).index(dial_group.label)
+        rank = list(u.dial_labels()).index(dial_group.label)
         face = (
             c.materials.cardboard.thickness
-            + (len(c.materials.colored_paper.labels) - 1 - rank) * u.dial_thickness
+            + (len(c.materials.colored_paper.mentions) - 1 - rank) * u.dial_thickness
         )
         box = engraved.bounding_box()
         assert pytest.approx(face, abs=TOLERANCE) == box.max.Y

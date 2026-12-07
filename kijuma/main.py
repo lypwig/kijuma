@@ -9,9 +9,9 @@ from .assembly import assembly
 show(assembly(), theme=c.viewer.ui.theme)
 
 scrutin = ",".join([str(v) for v in c.viewer.animation.votes])
-assert len(c.viewer.animation.votes) == len(c.materials.colored_paper.labels), (
+assert len(c.viewer.animation.votes) == len(c.materials.colored_paper.mentions), (
     f"Le scrutin ({scrutin}) est incompatible avec les "
-    f"{len(c.materials.colored_paper.labels)} cadrans."
+    f"{len(c.materials.colored_paper.mentions)} cadrans."
 )
 
 anim = Animation()

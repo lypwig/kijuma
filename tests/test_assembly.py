@@ -27,7 +27,7 @@ VOLUME_TOLERANCE = 0.1  # mm³
 # un recouvrement.
 STACK = (
     2 * c.materials.cardboard.thickness
-    + (len(c.materials.colored_paper.labels) + 2) * u.PAPER_THICKNESS
+    + (len(c.materials.colored_paper.mentions) + 2) * u.PAPER_THICKNESS
 )
 
 
@@ -168,7 +168,7 @@ def test_every_engraving_is_labelled_the_same() -> None:
     # sur le rabat), la jauge, le libellé et la platine
     assert (
         labels.count(c.assembly.engraving.label)
-        == 2 * len(c.materials.colored_paper.labels) + 4
+        == 2 * len(c.materials.colored_paper.mentions) + 4
     )
     assert not {"Graduations", "Smileys", "Texte"} & set(labels)
 

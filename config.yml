@@ -69,14 +69,16 @@ materials:
 
   # Papier de couleur : un par mention des cadrans, dans l'ordre
   colored_paper:
-    labels: ["Excellent", "Bien", "Passable", "Mauvais", "À rejeter"]
-    colors: ["061", "8c4", "fe1", "f80", "d11"]
-    sizes: # taille de la feuille de chaque couleur, avec `export.paper_sheet.by_color`
-      - { width: 297, height: 210 } # Excellent
-      - { width: 297, height: 210 } # Bien
-      - { width: 297, height: 210 } # Passable
-      - { width: 297, height: 210 } # Mauvais
-      - { width: 297, height: 210 } # À rejeter
+    width: 297 # largeur par défaut de la feuille de chaque couleur
+    height: 210 # hauteur par défaut de la feuille de chaque couleur
+    # Une par mention (un cadran chacune) : son label et sa couleur, et si besoin la `width` et la `height` de
+    # sa feuille (avec `export.paper_sheet.by_color`), à la place de celles par défaut
+    mentions:
+      - { label: "Excellent", color: "061" }
+      - { label: "Bien", color: "8c4" }
+      - { label: "Passable", color: "fe1" }
+      - { label: "Mauvais", color: "f80" }
+      - { label: "À rejeter", color: "d11" }
 
   # Rivets
   rivets:

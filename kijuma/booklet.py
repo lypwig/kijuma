@@ -38,7 +38,7 @@ def rivet_position() -> tuple[float, float]:
 
 def pages_thickness() -> float:
     """Retourne l'épaisseur de la pile de pages."""
-    return len(c.materials.colored_paper.labels) * u.PAPER_THICKNESS
+    return len(c.materials.colored_paper.mentions) * u.PAPER_THICKNESS
 
 
 def inner_gap() -> float:
@@ -112,7 +112,7 @@ def mouth_radius() -> float:
 
 def tab_pitch() -> float:
     """Retourne la hauteur d'un onglet : la longueur des onglets, divisée par page."""
-    return tabs_length() / len(c.materials.colored_paper.labels)
+    return tabs_length() / len(c.materials.colored_paper.mentions)
 
 
 def spine_width() -> float:
@@ -258,7 +258,7 @@ def leaf(
 
             if notched:
                 # Une encoche en demi-cercle devant chaque onglet, sur le bord gauche
-                for rank in range(len(c.materials.colored_paper.labels)):
+                for rank in range(len(c.materials.colored_paper.mentions)):
                     with Locations((left, tabs_top - (rank + 0.5) * pitch)):
                         Circle(notch_radius(), mode=Mode.SUBTRACT)
 
@@ -334,7 +334,7 @@ def smiley_center(rank: int) -> tuple[float, float]:
 
 def smiley_wires(rank: int) -> list[Wire]:
     """Retourne les lignes du smiley de la page n° `rank`, dans le plan (X, Z)."""
-    mood_of_rank = mood(rank, len(c.materials.colored_paper.labels))
+    mood_of_rank = mood(rank, len(c.materials.colored_paper.mentions))
     return smiley_lines(smiley_center(rank), mood_of_rank, c.booklet.pages.smiley_size)
 
 
@@ -407,11 +407,8 @@ def booklet() -> Compound:
     # exprimées dans ce repère, et le groupe est placé sur le livret.
     pivot = Location((x, 0, z))
     pages = []
-    for label, color in zip(
-        c.materials.colored_paper.labels,
-        c.materials.colored_paper.colors,
-        strict=True,
-    ):
+    for paper in c.materials.colored_paper.mentions:
+        label, color = paper["label"], paper["color"]
         rank = len(pages)
         page = u.painted(
             leaf(depth, u.PAPER_THICKNESS, slot=rank),

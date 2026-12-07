@@ -1,6 +1,7 @@
 """Les pistes d'animation des cadrans et des feuillets du livret."""
 
 from . import config as c
+from . import utils as u
 from .card import tick_step
 
 Track = tuple[list[float], list[float]]  # instants et angles de rotation, en °
@@ -89,7 +90,7 @@ def dial_tracks() -> dict[str, Track]:
     moves = dial_moves()
     count = len(moves)
     tracks = {}
-    for i, label in enumerate(c.materials.colored_paper.labels):
+    for i, label in enumerate(u.dial_labels()):
         track: Track = [0.0], [0.0]
 
         # Le dépliage : chaque déplacement entraîne les cadrans de rang inférieur à `moving`
@@ -130,7 +131,7 @@ def page_tracks() -> dict[str, Track]:
     pause entre deux feuillets. Ils se partagent la durée du dépliage du présentoir : les
     deux finissent donc ensemble. Ils ne bougent plus ensuite.
     """
-    count, pause = len(c.materials.colored_paper.labels), c.viewer.animation.step_pause
+    count, pause = len(c.materials.colored_paper.mentions), c.viewer.animation.step_pause
 
     # Chaque feuillet a une part égale, pause suivante comprise ; le dernier n'en a pas
     period = (unfold_duration() + pause) / count
@@ -138,7 +139,7 @@ def page_tracks() -> dict[str, Track]:
     # Le feuillet s'ouvre, reste ouvert pendant la pause, puis se referme
     swing = (period - 2 * pause) / 2
     tracks = {}
-    for i, label in enumerate(c.materials.colored_paper.labels):
+    for i, label in enumerate(u.dial_labels()):
         track: Track = [0.0], [0.0]
         start = i * period
         move_to(track, start, start + swing, -c.viewer.animation.booklet_pages_travel_angle)

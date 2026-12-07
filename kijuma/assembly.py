@@ -119,8 +119,8 @@ def merit_profile() -> Compound:
     RigidJoint("seat", screw_part, Location((0, 0, 0)))
 
     dials = []
-    for i, color in enumerate(c.materials.colored_paper.colors):
-        dial_part = u.painted(dial(dial_angle(i)), c.materials.paper.label, color)
+    for i, paper in enumerate(c.materials.colored_paper.mentions):
+        dial_part = u.painted(dial(dial_angle(i)), c.materials.paper.label, paper["color"])
 
         # Rivet : pivot du cadran, sous la tête : jauge, rabat (le panneau avant), cadrans
         depth = u.rivet_seat + c.materials.cardboard.thickness + i * u.dial_thickness
@@ -143,7 +143,7 @@ def merit_profile() -> Compound:
         engraving_part.location = dial_part.location
         groups.append(
             Compound(
-                label=c.materials.colored_paper.labels[i],
+                label=c.materials.colored_paper.mentions[i]["label"],
                 children=[dial_part, engraving_part],
             ),
         )
