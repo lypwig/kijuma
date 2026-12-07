@@ -16,9 +16,12 @@ Un viewer permet de visualiser le modèle 3D afin d'observer les changements ava
 
 ### Matériaux nécessaires
 
-- feuille carton ~1mm ;
-- feuille papier ~300g ;
-- rivets M5 (vis chicago, rivets plastique ou attaches parisiennes).
+Quantités à titre indicatif pour 7 profils de mérites et 40 participants :
+
+- 5 feuilles de carton, en 65x50cm et ~1mm ;
+- 1 feuille de papier blanc, en 70x50cm et ~300g ;
+- 2 feuilles de papier coloré par mention, en 70x50cm et ~300g ;
+- 47 rivets M5 (vis chicago, rivets plastique ou attaches parisiennes).
 
 Valeurs recommandées. Si nécessaire, changez l'épaisseur des matériaux et la taille des trous du rivet dans le fichier de config.
 

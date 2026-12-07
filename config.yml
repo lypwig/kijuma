@@ -69,8 +69,8 @@ materials:
 
   # Papier de couleur : un par mention des cadrans, dans l'ordre
   colored_paper:
-    width: 297 # largeur par défaut de la feuille de chaque couleur
-    height: 210 # hauteur par défaut de la feuille de chaque couleur
+    width: 700 # largeur par défaut de la feuille de chaque couleur
+    height: 500 # hauteur par défaut de la feuille de chaque couleur
     # Une par mention (un cadran chacune) : son label et sa couleur, et si besoin la `width` et la `height` de
     # sa feuille (avec `export.paper_sheet.by_color`), à la place de celles par défaut
     mentions:
