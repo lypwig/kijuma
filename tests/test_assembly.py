@@ -142,7 +142,9 @@ def test_rivet_heads_rest_on_the_card_and_on_the_back_panel(parts: list[Shape]) 
         2 * c.materials.rivets.head_diam,
     )
     back = (parts[0] & column).bounding_box().max.Y
-    squeeze = max(0, STACK - c.merit_profile.general.rivet_length)
+    # Un rivet plus long que l'empilement (squeeze < 0) laisse sa tête arrière derrière le
+    # panneau, de la différence
+    squeeze = STACK - c.merit_profile.general.rivet_length
     expected = back - squeeze
     assert rivet_box.max.Y - head_thickness == pytest.approx(expected, abs=2 * u.min_gap)
 

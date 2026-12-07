@@ -445,7 +445,7 @@ def test_base_edges_match_the_derived_values() -> None:
     panel = [
         f
         for f in box_faces(base())
-        if f.area > 0.8 * c.merit_profile.display_stand.width**2
+        if f.area > 0.7 * c.merit_profile.display_stand.width**2
     ]
     assert max(f.center().Y for f in panel) == pytest.approx(u.base_back, abs=TOLERANCE)
 

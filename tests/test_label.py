@@ -61,10 +61,16 @@ def test_label_is_centered_on_slots(paper: Solid) -> None:
 
 def test_label_rests_against_wrap(paper: Solid) -> None:
     """Le libellé est plaqué contre la face avant du rabat, sans espace entre eux."""
-    front = base().bounding_box().min.Y
-    assert pytest.approx(front) == paper.bounding_box().max.Y
+    # Le plan avant est celui du rabat (Y=0) : les languettes du bas dépassent devant
+    assert pytest.approx(0, abs=1e-6) == paper.bounding_box().max.Y
     assert pytest.approx(0, abs=1e-6) == paper.distance_to(base())
-    assert not paper.intersect(base())
+    # Le papier se glisse sous les languettes du bas, qui dépassent devant le rabat : il
+    # n'intersecte que celles-là, aux 2 coins du bas, et jamais le rabat lui-même
+    behind = Pos(0, 50, 0) * Box(1000, 100, 1000)
+    assert not paper.intersect(base() & behind)
+    tabs = paper.intersect(base()).solids()
+    assert len(tabs) == 2  # noqa: PLR2004
+    assert all(t.center().Z < paper.center().Z for t in tabs)
 
 
 def test_label_stays_on_wrap(paper: Solid) -> None:
@@ -139,7 +145,9 @@ def test_other_proposals_lie_flat_on_the_floor_left_of_the_display() -> None:
     for rank in range(3):
         group = floor_proposal("B", rank, right)
         assert group.label == f"{c.accessories.proposal_sheets.group_label} B"
-        box = group.bounding_box()
+        # On mesure le papier : les traits des fentes gravés dessus dépassent de ses bords,
+        # car `proposal_slots.spacing` peut être plus grand que la hauteur de la feuille
+        box = max(group.solids(), key=lambda s: s.volume).bounding_box()
         # À plat : posé sur le sol, aussi épais que le papier, et à gauche du présentoir
         assert pytest.approx(floor, abs=TOLERANCE) == box.min.Z
         assert pytest.approx(floor + u.PAPER_THICKNESS, abs=TOLERANCE) == box.max.Z

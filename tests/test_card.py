@@ -142,7 +142,8 @@ def test_card_notch_is_centered_on_the_rivet() -> None:
 def test_card_rests_against_wrap_without_crossing_it() -> None:
     """La jauge est plaquée contre la face avant du rabat, et le libellé devant elle."""
     part, wrap = card_paper(), base()
-    assert pytest.approx(wrap.bounding_box().min.Y) == part.bounding_box().max.Y
+    # Le plan avant est celui du rabat (Y=0) : les languettes du bas dépassent devant
+    assert pytest.approx(0, abs=1e-6) == part.bounding_box().max.Y
     assert not part.intersect(wrap)
     paper = max(proposal().solids(), key=lambda s: s.volume)
     assert not paper.intersect(part)
