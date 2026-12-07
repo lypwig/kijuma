@@ -1,6 +1,6 @@
 """Vérifie le rabat du haut du dos, plié vers le haut depuis sa fenêtre."""
 
-from math import atan2, degrees, hypot
+from math import atan2, degrees, hypot, pi
 
 import pytest
 from build123d import *
@@ -19,6 +19,7 @@ from kijuma.flap import (
     window_limit,
 )
 from kijuma.layout import top_arc_radius
+from kijuma.pieces import flat_pieces
 from kijuma.wrap import back_strokes
 
 from .helpers import TOLERANCE, has_material
@@ -107,6 +108,40 @@ def test_flap_window_too_high_is_refused(monkeypatch: pytest.MonkeyPatch) -> Non
         check_flap()
     monkeypatch.setattr(c.merit_profile.flap, "y", u.dial_radius)
     with pytest.raises(ValueError, match="fenêtre du rabat"):
+        check_flap()
+
+
+def test_flap_has_a_round_hole_near_its_tip(body: Solid) -> None:
+    """Le rabat a un trou rond, centré, à `hole_distance` de son bout."""
+    flap = c.merit_profile.flap
+    face = max(flap_faces(body), key=lambda f: f.center().Y)
+    (wire,) = face.inner_wires()
+    box = wire.bounding_box()
+    assert pytest.approx(flap.hole_diameter, abs=TOLERANCE) == box.size.X
+    assert pytest.approx(flap.hole_diameter, abs=TOLERANCE) == box.size.Z
+    assert pytest.approx(0, abs=TOLERANCE) == box.center().X
+    tip = face.bounding_box().max.Z
+    assert pytest.approx(tip - flap.hole_distance, abs=TOLERANCE) == box.center().Z
+
+
+def test_flap_hole_is_on_the_flat_pattern() -> None:
+    """Le patron a le trou du rabat, en cercle."""
+    (stand,) = flat_pieces(booklets=0, profiles=1)
+    diameter = c.merit_profile.flap.hole_diameter
+    holes = [
+        w for w in stand.cuts if w.is_closed and abs(w.length - pi * diameter) < TOLERANCE
+    ]
+    assert len(holes) >= 3  # le rivet, sur les 2 panneaux, et le trou du rabat
+
+
+def test_flap_hole_must_fit_in_the_flap(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Un trou qui ne tient pas dans le rabat est refusé."""
+    monkeypatch.setattr(c.merit_profile.flap, "hole_distance", c.merit_profile.flap.height)
+    with pytest.raises(ValueError, match="trou du rabat"):
+        check_flap()
+    monkeypatch.undo()
+    monkeypatch.setattr(c.merit_profile.flap, "hole_distance", 1)  # trop près du bout
+    with pytest.raises(ValueError, match="trou du rabat"):
         check_flap()
 
 

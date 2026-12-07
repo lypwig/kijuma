@@ -61,6 +61,15 @@ def check_flap() -> None:
             f"{window_limit():.1f} mm au plus"
         )
         raise ValueError(message)
+    # Le trou est dans le rabat, sans toucher son pli
+    radius = flap.hole_diameter / 2
+    if flap.height - flap.hole_distance - radius <= 0 or flap.hole_distance < radius:
+        message = (
+            f"Le trou du rabat (diamètre {flap.hole_diameter:.4g}, centré à "
+            f"{flap.hole_distance:.4g} du bout) ne tient pas dans le rabat, haut de "
+            f"{flap.height:.4g}"
+        )
+        raise ValueError(message)
 
 
 def cut_flap(sheet: BuildSheet) -> None:
@@ -80,6 +89,19 @@ def cut_flap(sheet: BuildSheet) -> None:
         point = side * width / 2, window_bottom(), z
         vertex = sheet.vertices().sort_by_distance(point)[0]
         fillet([vertex], c.construction.fillet.large)
+
+
+def cut_hole(sheet: BuildSheet) -> None:
+    """Perce le trou du rabat, centré, à `merit_profile.flap.hole_distance` de son bout."""
+    flap = c.merit_profile.flap
+    with (
+        BuildSketch(mode=Mode.PRIVATE) as hole,
+        Locations(
+            (flap.height - flap.hole_distance, 0),
+        ),
+    ):
+        Circle(flap.hole_diameter / 2)
+    u.sketch_on(sheet, u.to_sheet(flap_plane()), hole.sketch, Mode.SUBTRACT)
 
 
 def trim_flap(sheet: BuildSheet) -> None:
@@ -111,3 +133,4 @@ def fold_flap(sheet: BuildSheet) -> None:
         length_from=LengthFrom.TANGENT,
     )
     trim_flap(sheet)
+    cut_hole(sheet)

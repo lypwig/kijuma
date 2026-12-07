@@ -142,9 +142,11 @@ merit_profile:
   # Rabat (fenêtre en haut du panneau arrière, dont le rabat se plie vers le haut)
   flap:
     width: 30 # largeur, centrée sur l'axe du présentoir
-    height: 25 # hauteur du rabat
+    height: 30 # hauteur du rabat
     angle: 180 # angle du pli : à 180°, le rabat se couche sur le panneau, vers le haut
-    y: 90 # écart du pli (le haut de la fenêtre) au rivet, vers le haut
+    y: 88 # écart du pli (le haut de la fenêtre) au rivet, vers le haut
+    hole_diameter: 5 # diamètre du trou du rabat, centré
+    hole_distance: 10 # écart du centre du trou au bout du rabat
 
   # Cadrans
   dials:

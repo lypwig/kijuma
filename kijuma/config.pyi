@@ -88,6 +88,8 @@ class _MeritProfileFlap:
     height: float
     angle: float
     y: float
+    hole_diameter: float
+    hole_distance: float
 
 class _MeritProfileDials:
     group_label: str
