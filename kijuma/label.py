@@ -5,7 +5,6 @@ from build123d import *
 from . import config as c
 from . import utils as u
 from .text import text_strokes
-from .wrap import wrap_slits
 
 
 def label_outline() -> Face:
@@ -59,28 +58,12 @@ def label_location() -> Location:
     )
 
 
-def label_slits() -> list[Wire]:
-    """
-    Retourne les traits qui épousent les fentes horizontales du rabat, centrés.
-
-    Ce sont les fentes elles-mêmes (trait horizontal et arc de cercle), ramenées dans le
-    repère du libellé : gravées sur le papier, elles montrent où il se tient.
-    """
-    shift = Location((0, -label_location().position.Z, 0))
-    return [slit.moved(shift) for slit in wrap_slits()]
-
-
-def label_engraving(text: str | None = None) -> list[Wire]:
-    """Retourne tous les traits gravés sur le libellé : son texte et les fentes."""
-    return [*label_text(text), *label_slits()]
-
-
 def proposal(text: str | None = None) -> Compound:
-    """Construit le libellé : le papier, son texte et les traits des fentes, devant."""
+    """Construit le libellé : le papier et son texte. Les fentes sont sur le carton."""
     paper = u.paper_sheet(label_outline())
 
     # Les traits sont lus depuis l'avant, tracés d'un seul trait, sans épaisseur
-    lines = u.engrave(label_engraving(text), Plane.XZ.offset(u.PAPER_THICKNESS))
+    lines = u.engrave(label_text(text), Plane.XZ.offset(u.PAPER_THICKNESS))
 
     group = Compound(
         label=c.accessories.proposal_sheets.group_label,

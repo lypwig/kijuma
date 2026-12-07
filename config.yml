@@ -39,7 +39,7 @@ assembly:
   # Traits de gravure
   engraving:
     label: "Gravure"
-    color: "555"
+    color: "789"
 
   # Placement des modèles sur la vue
   positions:

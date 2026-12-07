@@ -8,13 +8,12 @@ from kijuma import utils as u
 from kijuma.base import base
 from kijuma.label import (
     floor_proposal,
-    label_engraving,
     label_outline,
-    label_slits,
     label_text,
     proposal,
     proposal_texts,
 )
+from kijuma.wrap import wrap_slits
 
 TOLERANCE = 1e-6  # écart toléré sur les positions, en mm
 
@@ -81,41 +80,22 @@ def test_label_stays_on_wrap(paper: Solid) -> None:
     assert half >= box.max.X
 
 
-def test_label_engraves_the_slits_of_the_wrap() -> None:
-    """Les fentes horizontales, arc de cercle compris, sont gravées sur le libellé."""
-    slits = label_slits()
-    assert len(slits) == 2  # noqa: PLR2004 - bas et haut
-    slots = c.merit_profile.proposal_slots
-    for slit, side in zip(slits, (-1, 1), strict=True):
-        box = slit.bounding_box()
-        # Le trait horizontal est à la moitié de l'écart du centre
-        assert (box.max.Y if side > 0 else box.min.Y) == pytest.approx(
-            side * slots.spacing / 2,
-            abs=TOLERANCE,
-        )
-        assert pytest.approx(0, abs=TOLERANCE) == box.center().X
-        assert pytest.approx(slots.width, abs=TOLERANCE) == box.size.X
-        assert len(slit.edges().filter_by(GeomType.CIRCLE)) == 3  # noqa: PLR2004
-    # Ils encadrent le papier en hauteur
-    outline = label_outline().bounding_box()
-    assert Compound(slits).bounding_box().size.Y > outline.size.Y
+def test_label_is_engraved_with_its_text_only() -> None:
+    """Les fentes sont des découpes du carton : le papier ne grave que son texte."""
+    engraving = proposal("Pierre").children[1]
+    assert len(engraving.wires()) == len(label_text("Pierre"))
 
 
 def test_slit_width_is_independent_of_the_proposal_sheet_width(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Changer la largeur des feuilles ne change pas celle des fentes, et inversement."""
-    slits = Compound(label_slits()).bounding_box().size.X
+    slits = Compound(wrap_slits()).bounding_box().size.X
     monkeypatch.setattr(c.accessories.proposal_sheets, "width", 120)
-    assert pytest.approx(slits) == Compound(label_slits()).bounding_box().size.X
+    assert pytest.approx(slits) == Compound(wrap_slits()).bounding_box().size.X
     assert pytest.approx(120) == label_outline().bounding_box().size.X
     monkeypatch.setattr(c.merit_profile.proposal_slots, "width", 100)
-    assert pytest.approx(100) == Compound(label_slits()).bounding_box().size.X
-
-
-def test_label_proposal_holds_text_and_slit_lines() -> None:
-    """Le libellé a un seul jeu de traits gravés : le texte et les fentes."""
-    assert len(label_engraving()) == len(label_text()) + len(label_slits())
+    assert pytest.approx(100) == Compound(wrap_slits()).bounding_box().size.X
 
 
 def test_proposal_texts_come_from_the_tuple_config(
