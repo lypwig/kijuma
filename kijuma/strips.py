@@ -87,9 +87,9 @@ def corner_strip() -> Strip:
     angle = degrees(atan2(-normal[0], normal[1]))
 
     # À plat, le tenon couvre sa longueur plus ce que son pli consomme : l'évidement du
-    # panneau arrière est assez long pour qu'il ne le recouvre pas, d'un millimètre de plus
+    # panneau arrière est juste assez long pour qu'il ne le recouvre pas
     flat = strip_length() + pi / 2 * (radius + thickness / 2)
-    return Strip(center, angle, flat + 1, window + 2 * c.merit_profile.strip.stop)
+    return Strip(center, angle, flat + u.min_gap, window + 2 * c.merit_profile.strip.stop)
 
 
 def corner_strips() -> list[Strip]:

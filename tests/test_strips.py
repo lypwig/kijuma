@@ -148,10 +148,10 @@ def test_corner_strips_are_mirrored_and_both_cross_the_front_panel(body: Solid) 
 
 
 def test_corner_strip_hole_holds_the_flat_tab() -> None:
-    """L'évidement du panneau arrière est plus long que le tenon à plat."""
+    """L'évidement du panneau arrière est juste plus long que le tenon à plat."""
     radius = c.construction.bend.radius
     flat = strip_length() + pi / 2 * (radius + c.materials.cardboard.thickness / 2)
-    assert corner_strip().depth > flat
+    assert flat < corner_strip().depth <= flat + 2 * u.min_gap
 
 
 def test_notch_play_clears_the_square_corners_of_the_tab(
