@@ -3,11 +3,18 @@
 import importlib
 import sys
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
 from kijuma import options
-from kijuma.watcher import config_files, config_stamp, is_watched, run_module
+from kijuma.watcher import (
+    config_files,
+    config_stamp,
+    is_watched,
+    protected_modules,
+    run_module,
+)
 
 
 def test_run_module_reloads_modules_imported_with_from_import(
@@ -33,6 +40,18 @@ def test_run_module_reloads_modules_imported_with_from_import(
         for name in [n for n in sys.modules if n.startswith("pkg_reload")]:
             del sys.modules[name]
     assert capsys.readouterr().out.count("value 22") == 1
+
+
+def test_protected_modules_leave_the_model_to_the_reload(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Le modèle, même déjà importé, est rechargé : ni lui ni la config ne sont gardés."""
+    for name in ("kijuma.config", "kijuma.base", "kijuma.export", "kijuma.cli"):
+        monkeypatch.setitem(sys.modules, name, ModuleType(name))
+    protected = protected_modules()
+    assert not protected & {"kijuma.config", "kijuma.base", "kijuma.export"}
+    # Le reste est gardé : le paquet, les modules qui portent l'état, les autres paquets
+    assert {"kijuma", "kijuma.cli", "kijuma.options", "kijuma.watcher", "json"} <= protected
 
 
 def test_config_files_are_the_default_one_and_the_given_one(tmp_path: Path) -> None:

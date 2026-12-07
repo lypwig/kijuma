@@ -14,6 +14,25 @@ PACKAGE = Path(__file__).parent
 REFRESH_STEP = 500  # délai entre deux vérifications de `refresh`, en ms
 SETTLE_STEP = 500  # silence attendu après une modification avant de relancer, en ms
 SETTLE_MAX = 10_000  # durée maximale d'attente de ce silence, en ms
+KEPT = ("cli", "options", "watcher")  # modules du paquet que le rechargement ne touche pas
+
+
+def protected_modules() -> set[str]:
+    """
+    Retourne les modules que le rechargement garde : tout sauf le modèle.
+
+    Le modèle est ce qui est dans le paquet, hors `KEPT` : la config, le dessin des pièces,
+    l'export. Ils peuvent déjà être importés quand le watcher démarre, par exemple par la
+    vérification de la config de `kijuma show` : les garder les ferait ignorer toute
+    modification du code ou de la config.
+    """
+    package = __package__ or ""
+    model = {
+        name
+        for name in sys.modules
+        if name.startswith(f"{package}.") and name.removeprefix(f"{package}.") not in KEPT
+    }
+    return set(sys.modules) - model
 
 
 def run_module(module: str, protected: set[str]) -> None:
@@ -91,7 +110,7 @@ def watch_module(
     from watchfiles import watch  # noqa: PLC0415
 
     files = config_files()
-    protected = set(sys.modules)
+    protected = protected_modules()
     stamp = config_stamp(files)
     run_module(module, protected)
     # Sans modification, `watch` rend la main régulièrement : de quoi voir `refresh`. Les
