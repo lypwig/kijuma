@@ -1,6 +1,7 @@
 """Vérifie le rabat du dos, plié vers le bas depuis sa fenêtre."""
 
 from math import atan2, degrees, hypot, pi
+from typing import cast
 
 import pytest
 from build123d import *
@@ -32,16 +33,25 @@ def mid_panel() -> float:
 
 
 def flap_faces(body: Solid) -> list[Face]:
-    """Retourne les faces du rabat plié : à plat, derrière le panneau arrière."""
-    return [
-        f
-        for f in body.faces()
-        if f.geom_type == GeomType.PLANE
-        and abs(f.normal_at().Y) > 1 - TOLERANCE
-        and u.base_back + TOLERANCE < f.center().Y
-        and abs(f.center().X) < c.merit_profile.flap.width / 2
-        and flap_bottom() - TOLERANCE < f.center().Z < c.merit_profile.flap.y + TOLERANCE
-    ]
+    """Retourne les 2 faces du rabat plié, parallèles à son plan, dans son plan à lui."""
+    plane = flap_plane()
+    flap = c.merit_profile.flap
+    thickness = c.materials.cardboard.thickness
+    faces = []
+    for face in body.faces():
+        if face.geom_type != GeomType.PLANE:
+            continue
+        local = cast("Face", plane.to_local_coords(face))
+        center = local.center()
+        # Le rabat est entre son pli et son bout, de part et d'autre de son plan moyen
+        if (
+            abs(abs(local.normal_at().Z) - 1) < TOLERANCE
+            and abs(abs(center.Z) - thickness / 2) < TOLERANCE
+            and 0 < center.X < flap.height
+            and abs(center.Y) < flap.width / 2
+        ):
+            faces.append(local)
+    return faces
 
 
 def test_flap_is_folded_by_its_angle() -> None:
@@ -66,22 +76,22 @@ def test_back_has_a_window_above_the_fold(body: Solid) -> None:
     assert pytest.approx(flap.height + flap_allowance(), abs=TOLERANCE) == window_height()
 
 
-def test_flap_lies_on_the_back_pointing_down(body: Solid) -> None:
-    """À 180°, le rabat longe le dos du panneau, sous son pli."""
+def test_flap_is_as_big_as_configured(body: Solid) -> None:
+    """Le rabat plié a la largeur et la hauteur de la config, à partir de son pli."""
     flap = c.merit_profile.flap
     faces = flap_faces(body)
     assert len(faces) == 2  # ses 2 faces, avant et arrière
     for face in faces:
         box = face.bounding_box()
-        assert pytest.approx(flap.y - flap.height, abs=TOLERANCE) == box.min.Z
-        assert pytest.approx(flap.y, abs=TOLERANCE) == box.max.Z
-        assert pytest.approx(flap.width, abs=TOLERANCE) == box.size.X
-        assert pytest.approx(0, abs=TOLERANCE) == box.center().X
+        assert pytest.approx(0, abs=TOLERANCE) == box.min.X
+        assert pytest.approx(flap.height, abs=TOLERANCE) == box.max.X
+        assert pytest.approx(flap.width, abs=TOLERANCE) == box.size.Y
+        assert pytest.approx(0, abs=TOLERANCE) == box.center().Y
 
 
 def test_flap_tip_corners_are_rounded(body: Solid) -> None:
     """Les 2 coins du bout du rabat ont l'arrondi des angles."""
-    face = max(flap_faces(body), key=lambda f: f.center().Y)
+    face = flap_faces(body)[0]
     arcs = [e for e in face.outer_wire().edges() if e.geom_type == GeomType.CIRCLE]
     assert [round(e.radius, 3) for e in arcs] == [c.construction.fillet.large] * 2
 
@@ -107,14 +117,13 @@ def test_flap_window_too_high_is_refused(monkeypatch: pytest.MonkeyPatch) -> Non
 def test_flap_has_a_round_hole_near_its_tip(body: Solid) -> None:
     """Le rabat a un trou rond, centré, à `hole_distance` de son bout."""
     flap = c.merit_profile.flap
-    face = max(flap_faces(body), key=lambda f: f.center().Y)
+    face = flap_faces(body)[0]
     (wire,) = face.inner_wires()
     box = wire.bounding_box()
     assert pytest.approx(flap.hole_diameter, abs=TOLERANCE) == box.size.X
-    assert pytest.approx(flap.hole_diameter, abs=TOLERANCE) == box.size.Z
-    assert pytest.approx(0, abs=TOLERANCE) == box.center().X
-    tip = face.bounding_box().min.Z  # le bout du rabat est en bas
-    assert pytest.approx(tip + flap.hole_distance, abs=TOLERANCE) == box.center().Z
+    assert pytest.approx(flap.hole_diameter, abs=TOLERANCE) == box.size.Y
+    assert pytest.approx(0, abs=TOLERANCE) == box.center().Y
+    assert pytest.approx(flap.height - flap.hole_distance, abs=TOLERANCE) == box.center().X
 
 
 def test_flap_hole_is_on_the_flat_pattern() -> None:

@@ -161,7 +161,7 @@ def test_write_pdf_and_main_option(
     """`write_pdf` écrit le fichier, que l'export ajoute avec `pdf` dans la liste."""
     write_pdf([square_sheet("a")], tmp_path / "x.pdf")
     assert (tmp_path / "x.pdf").read_bytes().startswith(b"%PDF-")
-    config = {"accessories_dipsticks_participants": (5,)}
+    config = {"accessories_dipsticks_participants": "5"}
     export_to(tmp_path / "avec", export_cardboard_sheet_enable=False, **config)
     assert (tmp_path / "avec" / PDF_FILE).read_bytes().startswith(b"%PDF-")
     export_to(
