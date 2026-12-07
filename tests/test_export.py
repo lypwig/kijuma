@@ -27,6 +27,7 @@ from kijuma.export import (
     check_config,
     export_cardboard,
     export_paper,
+    paper_groups,
     setup_logging,
     sheet_path,
 )
@@ -1105,6 +1106,31 @@ def test_setup_logging_adds_its_handler_once() -> None:
         assert package.handlers.count(LOG_HANDLER) == 1
     finally:
         package.handlers[:] = before
+
+
+def test_paper_groups_are_one_per_color_then_the_plain_paper(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """Avec `by_color`, chaque couleur a son fichier et sa taille, les jauges le papier."""
+    monkeypatch.setattr(c.export.paper_sheet, "by_color", True)
+    monkeypatch.setattr(c.export.paper_sheet, "double_sided", True)
+    pieces = paper_pieces(["Pierre"], [5, 10], booklets=1, profiles=1)
+    groups = paper_groups(pieces, tmp_path / PAPER_FILE)
+    labels = c.materials.colored_paper.labels
+    assert [g.path.stem for g in groups[:-1]] == [
+        f"papier-{label.lower().replace(' ', '-')}" for label in labels
+    ]
+    assert groups[-1].path == tmp_path / PAPER_FILE
+    assert [g.double_sided for g in groups] == [False] * len(labels) + [True]
+    assert sum(len(g.pieces) for g in groups) == len(pieces)
+    # Une taille donnée l'emporte sur celles des couleurs
+    assert {g.size for g in paper_groups(pieces, tmp_path / PAPER_FILE, (100, 80))} == {
+        (100, 80),
+    }
+    monkeypatch.setattr(c.export.paper_sheet, "by_color", False)
+    (only,) = paper_groups(pieces, tmp_path / PAPER_FILE)
+    assert len(only.pieces) == len(pieces)
 
 
 def test_check_config_wants_as_many_colors_as_labels(

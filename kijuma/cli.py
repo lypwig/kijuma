@@ -117,8 +117,8 @@ def write_config(path: Path) -> None:
         file.write(CONFIG.read_text(encoding="utf-8"))
 
 
-def main(argv: Sequence[str] | None = None) -> None:
-    """Point d'entrée : `show`, `export [dossier]` ou `config [fichier]`."""
+def build_parser() -> argparse.ArgumentParser:
+    """Retourne le parser de la ligne de commande : `show`, `export` et `config`."""
     parser = argparse.ArgumentParser(prog="kijuma", description=__doc__)
     parser.add_argument(
         "--version",
@@ -169,7 +169,42 @@ def main(argv: Sequence[str] | None = None) -> None:
         default=CONFIG_FILE,
         help=f"fichier à écrire (défaut : {CONFIG_FILE})",
     )
+    return parser
 
+
+def command_export(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+    """Exécute `kijuma export` : la config est vérifiée par l'export, avant d'écrire."""
+    from .export import export  # noqa: PLC0415
+
+    try:
+        export(Path(args.folder))
+    except ValueError as error:
+        parser.error(f"config : {error}")
+
+
+def command_config(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+    """Exécute `kijuma config` : écrit le fichier de config par défaut."""
+    try:
+        write_config(Path(args.file))
+    except OSError as error:
+        parser.error(f"{error.strerror} : {args.file}")
+    print(f"Config écrite dans {args.file}")
+
+
+def command_show(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+    """Exécute `kijuma show` : vérifie la config comme l'export, puis lance le viewer."""
+    from .export import check_config  # noqa: PLC0415
+
+    try:
+        check_config()
+    except ValueError as error:
+        parser.error(f"config : {error}")
+    show(args.port, open_browser=args.open)
+
+
+def main(argv: Sequence[str] | None = None) -> None:
+    """Point d'entrée : `show`, `export [dossier]` ou `config [fichier]`."""
+    parser = build_parser()
     # Le fichier de config est retenu avant d'importer le modèle, qui en déduit des
     # constantes à son import
     args = parser.parse_args(argv)
@@ -180,28 +215,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         use_config_file(config)
     except ValueError as error:
         parser.error(str(error))
-    if args.command == "export":
-        from .export import export  # noqa: PLC0415
-
-        try:
-            export(Path(args.folder))  # qui vérifie la config d'abord
-        except ValueError as error:
-            parser.error(f"config : {error}")
-        return
-    if args.command == "config":
-        try:
-            write_config(Path(args.file))
-        except OSError as error:
-            parser.error(f"{error.strerror} : {args.file}")
-        print(f"Config écrite dans {args.file}")
-        return
-    from .export import check_config  # noqa: PLC0415
-
-    try:
-        check_config()
-    except ValueError as error:
-        parser.error(f"config : {error}")
-    show(args.port, open_browser=args.open)
+    commands = {"export": command_export, "config": command_config, "show": command_show}
+    commands[args.command](parser, args)
 
 
 if __name__ == "__main__":

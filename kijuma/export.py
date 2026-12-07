@@ -1,6 +1,7 @@
 """Exporte en SVG les patrons à plat de toutes les pièces, rangés sur une feuille."""
 
 import logging
+from dataclasses import dataclass
 from pathlib import Path
 
 from build123d import *
@@ -161,6 +162,53 @@ def color_size(rank: int) -> tuple[float, float]:
     return sheet["width"], sheet["height"]
 
 
+@dataclass
+class PaperGroup:
+    """Des pièces rangées ensemble : sur les feuilles d'un fichier, de cette taille."""
+
+    pieces: list[Piece]
+    path: Path
+    size: tuple[float, float]
+    color: str  # couleur du papier des feuilles
+    double_sided: bool  # jauges gravées recto et verso
+
+
+def paper_groups(
+    pieces: list[Piece],
+    path: Path,
+    size: tuple[float, float] | None = None,
+) -> list[PaperGroup]:
+    """
+    Retourne les groupes de pièces de papier qui se rangent ensemble.
+
+    Un seul groupe sans `export.paper_sheet.by_color`. Sinon un groupe par couleur de
+    cadran, avec les pages du livret de cette couleur, dans un fichier à son nom, de la
+    taille de `materials.colored_paper.sizes` (sauf si `size` est donnée), puis le groupe
+    des pièces sans couleur : seul à avoir les jauges recto verso.
+    """
+    sheet = size or sheet_size("paper")
+    paper = c.materials.paper.color
+    double_sided = c.export.paper_sheet.double_sided
+    if not c.export.paper_sheet.by_color:
+        return [PaperGroup(pieces, path, sheet, paper, double_sided)]
+    groups = []
+    names = [*c.materials.colored_paper.labels, ""]
+    for rank, name in enumerate(names):
+        group = [p for p in pieces if p.color == name]
+        if not group:
+            continue
+        if not name:  # les pièces sans couleur : papier ordinaire, à 2 faces si voulu
+            groups.append(PaperGroup(group, path, sheet, paper, double_sided))
+            continue
+        stem = f"{path.stem}-{name.lower().replace(' ', '-')}"
+        fit = size or color_size(rank)
+        color = c.materials.colored_paper.colors[rank]
+        groups.append(
+            PaperGroup(group, path.with_stem(stem), fit, color, double_sided=False),
+        )
+    return groups
+
+
 def export_paper(  # noqa: PLR0913, PLR0917
     path: Path,
     proposals: list[str] | None = None,
@@ -183,32 +231,15 @@ def export_paper(  # noqa: PLR0913, PLR0917
     seule gravure du verso, en miroir : on la grave après avoir retourné la feuille de haut
     en bas.
     """
-    given = size is not None
-    size = size or sheet_size("paper")
-    pieces = paper_pieces(proposals, cards, booklets)
     tests = calibration_pieces(test_pieces)
-    write = write_double_sided if c.export.paper_sheet.double_sided else write_sheets
-    if not c.export.paper_sheet.by_color:
-        sheets = nest(pieces, sheet=size, first_sheet=tests)
-        return write(sheets, path, size, color=c.materials.paper.color)
     written: list[Sheet] = []
-    names = [*c.materials.colored_paper.labels, ""]
-    for rank, name in enumerate(names):
-        group = [p for p in pieces if p.color == name]
-        if group:
-            stem = f"{path.stem}-{name.lower().replace(' ', '-')}" if name else path.stem
-            # Les platines de test sont sur la première feuille, la 1ère couleur
-            fit = size
-            if name and not given:
-                fit = color_size(rank)
-            sheets = nest(group, sheet=fit, first_sheet=tests if not written else ())
-            # La feuille d'une couleur est de cette couleur, les autres de papier
-            color = (
-                c.materials.colored_paper.colors[rank] if name else c.materials.paper.color
-            )
-            # Les pièces à 2 faces sont celles du papier, sans couleur
-            write_group = write if not name else write_sheets
-            written += write_group(sheets, path.with_stem(stem), fit, color=color)
+    groups = paper_groups(paper_pieces(proposals, cards, booklets), path, size)
+    for group in groups:
+        write = write_double_sided if group.double_sided else write_sheets
+        # Les platines de test sont sur la première feuille du premier groupe
+        first = tests if not written else ()
+        sheets = nest(group.pieces, sheet=group.size, first_sheet=first)
+        written += write(sheets, group.path, group.size, color=group.color)
     return written
 
 
