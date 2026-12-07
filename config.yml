@@ -243,7 +243,7 @@ accessories:
   dipsticks:
     group_label: "Jauge"
     floor_group_label: "Jauges" # groupe des jauges au sol
-    participants: [5, 20, 21, 40] # nombre de participants mentionnés sur les jauges
+    participants: "5, 20, 21, 40" # nombres de participants des jauges : "5, 20, 21-40" donne 5, 20, puis une jauge par nombre de 21 à 40 ("" : le total des votes)
     ear_length: 2.5 # avancée des excroissances de part et d'autre de la jauge
     bottom_depth: 8 # distance entre le centre du rivet et le bas de la jauge
     notch_width: 10 # largeur de l'encoche en bas de la jauge

@@ -1,5 +1,6 @@
 """La jauge, en papier fin, en arc de cercle, plaquée contre le rabat."""
 
+import re
 import sys
 from collections.abc import Generator
 from contextlib import contextmanager
@@ -17,9 +18,33 @@ PARTICIPANTS_AMOUNT = sum(
 )  # nombre de participants sur la jauge
 
 
+def parse_counts(text: str) -> list[int]:
+    """
+    Retourne les nombres de participants écrits dans `text`, sans doublon, dans l'ordre.
+
+    Ce sont des nombres ou des intervalles `a-b` (bornes comprises), séparés par des
+    virgules ou des espaces : `"5, 20, 21-23"` donne `[5, 20, 21, 22, 23]`.
+    """
+    counts: list[int] = []
+    for token in re.split(r"[,\s]+", re.sub(r"\s*-\s*", "-", text.strip())):
+        if not token:
+            continue
+        match = re.fullmatch(r"(\d+)(?:-(\d+))?", token)
+        if not match:
+            message = f"Nombre de participants invalide : {token!r} (attendu : 5 ou 5-40)"
+            raise ValueError(message)
+        first = int(match[1])
+        last = int(match[2]) if match[2] else first
+        if first < 1 or last < first:
+            message = f"Intervalle de participants invalide : {token!r}"
+            raise ValueError(message)
+        counts.extend(n for n in range(first, last + 1) if n not in counts)
+    return counts
+
+
 def card_counts() -> list[int]:
     """Retourne les nombres de participants des jauges, un par jauge."""
-    return list(c.accessories.dipsticks.participants) or [PARTICIPANTS_AMOUNT]
+    return parse_counts(c.accessories.dipsticks.participants) or [PARTICIPANTS_AMOUNT]
 
 
 @contextmanager

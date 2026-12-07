@@ -182,7 +182,7 @@ def test_floor_accessories_are_grouped_by_kind(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Les accessoires du sol forment un groupe : jauges, propositions et platine."""
-    monkeypatch.setattr(c.accessories.dipsticks, "participants", (5, 8, 9))
+    monkeypatch.setattr(c.accessories.dipsticks, "participants", "5, 8, 9")
     monkeypatch.setattr(c.accessories.proposal_sheets, "propositions", ("A", "B"))
     assert accessories().label == c.accessories.general.group_label
     assert list(floor_groups()) == [
@@ -201,7 +201,7 @@ def test_floor_accessories_are_grouped_by_kind(
 
 def test_empty_floor_groups_are_left_out(monkeypatch: pytest.MonkeyPatch) -> None:
     """Sans autre jauge ni proposition, seule la platine reste au sol."""
-    monkeypatch.setattr(c.accessories.dipsticks, "participants", (5,))
+    monkeypatch.setattr(c.accessories.dipsticks, "participants", "5")
     monkeypatch.setattr(c.accessories.proposal_sheets, "propositions", ("A",))
     assert list(floor_groups()) == [c.accessories.test_board.group_label]
 
@@ -221,7 +221,7 @@ def test_other_cards_are_between_the_display_and_the_proposals(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """La 1ère jauge est sur le rabat, les autres au sol, avant les libellés."""
-    monkeypatch.setattr(c.accessories.dipsticks, "participants", (5, 8, 9))
+    monkeypatch.setattr(c.accessories.dipsticks, "participants", "5, 8, 9")
     monkeypatch.setattr(c.accessories.proposal_sheets, "propositions", ("A", "B"))
     groups = floor_groups()
     cards = {p.label: p for p in groups[c.accessories.dipsticks.floor_group_label].children}
@@ -289,7 +289,7 @@ def test_test_board_follows_the_cards_when_there_are_no_other_proposals(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Sans libellé au sol, la platine est à `x_gap` de la dernière jauge au sol."""
-    monkeypatch.setattr(c.accessories.dipsticks, "participants", (5, 8))
+    monkeypatch.setattr(c.accessories.dipsticks, "participants", "5, 8")
     monkeypatch.setattr(c.accessories.proposal_sheets, "propositions", ("A",))
     groups = floor_groups()
     card = groups[c.accessories.dipsticks.floor_group_label].children[0]

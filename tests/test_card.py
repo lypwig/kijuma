@@ -23,6 +23,7 @@ from kijuma.card import (
     digit_step,
     floor_card,
     long_angles,
+    parse_counts,
     participants,
     tick_angles,
     tick_step,
@@ -343,8 +344,23 @@ def test_card_counts_come_from_the_config(
 ) -> None:
     """`dipsticks.participants` donne une jauge chacun, sinon le total des votes."""
     assert card_counts() == [card_module.PARTICIPANTS_AMOUNT]
-    monkeypatch.setattr(c.accessories.dipsticks, "participants", (5, 10, 11, 12, 25))
+    monkeypatch.setattr(c.accessories.dipsticks, "participants", "5, 10, 11, 12, 25")
     assert card_counts() == [5, 10, 11, 12, 25]
+
+
+def test_participants_accept_ranges() -> None:
+    """Un intervalle `a-b` donne une jauge par nombre, bornes comprises, sans doublon."""
+    assert parse_counts("5-8") == [5, 6, 7, 8]
+    assert parse_counts("5, 20, 21-23") == [5, 20, 21, 22, 23]
+    assert parse_counts(" 3 - 5  7 ,5") == [3, 4, 5, 7]
+    assert parse_counts("") == []
+
+
+@pytest.mark.parametrize("text", ["a", "5-", "8-5", "0", "5;6", "-3"])
+def test_invalid_participants_are_refused(text: str) -> None:
+    """Un nombre mal écrit, un intervalle à l'envers ou un zéro sont refusés."""
+    with pytest.raises(ValueError, match="participants"):
+        parse_counts(text)
 
 
 def test_card_of_a_given_count_leaves_the_default_untouched() -> None:

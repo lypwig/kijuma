@@ -163,7 +163,7 @@ class _AccessoriesGeneral:
 class _AccessoriesDipsticks:
     group_label: str
     floor_group_label: str
-    participants: tuple[int, ...]
+    participants: str
     ear_length: float
     bottom_depth: float
     notch_width: float

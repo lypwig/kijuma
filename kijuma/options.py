@@ -191,7 +191,7 @@ def reload_config_file() -> bool:
     return True
 
 
-COUNTS = {"amount", "participants", "votes", "digit_step_from"}  # valeurs entières
+COUNTS = {"amount", "votes", "digit_step_from"}  # valeurs entières
 
 
 def type_of(value: object, key: str = "") -> str:

@@ -456,7 +456,7 @@ def test_main_exports_what_the_config_says(
     export_to(
         tmp_path,
         export_cardboard_sheet_enable=False,
-        accessories_dipsticks_participants=(5,),
+        accessories_dipsticks_participants="5",
     )
     assert sorted(f.name for f in tmp_path.iterdir()) == sorted([PAPER_FILE, PDF_FILE])
 
@@ -617,7 +617,7 @@ def test_export_cards_add_cards(
         tmp_path,
         export_cardboard_sheet_enable=False,
         export_pdf_enable=False,
-        accessories_dipsticks_participants=(5, 8, 9),
+        accessories_dipsticks_participants="5, 8, 9",
     )
     root = ET.parse(tmp_path / PAPER_FILE).getroot()  # noqa: S314
     layers = svg_layers(root)
@@ -646,7 +646,7 @@ def test_main_writes_one_file_per_sheet(
         tmp_path,
         export_cardboard_sheet_enable=False,
         export_pdf_enable=False,
-        accessories_dipsticks_participants=(5, 8),
+        accessories_dipsticks_participants="5, 8",
     )
     names = sorted(f.name for f in tmp_path.iterdir())
     assert len(names) > 1
@@ -661,7 +661,7 @@ def test_export_paper_size_overrides_the_sheet(
     config = {
         "export_cardboard_sheet_enable": False,
         "export_pdf_enable": False,
-        "accessories_dipsticks_participants": (5, 8),
+        "accessories_dipsticks_participants": "5, 8",
     }
     export_to(
         tmp_path,
