@@ -7,6 +7,7 @@ from itertools import pairwise
 from math import ceil, hypot
 
 import numpy as np
+import numpy.typing as npt
 from build123d import *
 from build123d.topology import Shape
 
@@ -16,7 +17,8 @@ from . import utils as u
 logger = logging.getLogger(__name__)
 
 Point = tuple[float, float]
-Grid = np.ndarray  # tableau de booléens : vrai là où la grille est occupée
+Grid = npt.NDArray[np.bool_]  # vrai là où la grille est occupée
+Floats = npt.NDArray[np.float64]
 EXPORT_ROTATION_STEP = 15  # pas des rotations essayées pour ranger chaque pièce, en degrés
 QUARTER_TURNS = [0.0, 90.0, 180.0, 270.0]  # rotations des pièces gravées, en degrés
 EXPORT_RESOLUTION = 1  # taille des pixels de la grille de rangement
@@ -145,7 +147,11 @@ class Sheet:
 
 def used_length(placements: Iterable[Placement]) -> float:
     """Retourne la longueur utilisée de la feuille : où le dernier patron finit, en mm."""
-    return max((p.placed().outline.bounding_box().max.X for p in placements), default=0)
+    # Le patron est calé dans l'angle (0, 0) : sa place décale simplement son bord droit
+    return max(
+        (p.position[0] + p.piece.outline.bounding_box().max.X for p in placements),
+        default=0,
+    )
 
 
 def end_line(
@@ -233,7 +239,7 @@ def fast_length(length: int) -> int:
     return best
 
 
-def convolve(first: np.ndarray, second: np.ndarray) -> np.ndarray:
+def convolve(first: Floats, second: Floats) -> Floats:
     """Retourne la convolution complète de deux tableaux, par transformée de Fourier."""
     shape = [a + b - 1 for a, b in zip(first.shape, second.shape, strict=True)]
 
@@ -260,7 +266,7 @@ class Spectrum:
     """La grille occupée et sa transformée de Fourier, pour chercher où poser une pièce."""
 
     grid: Grid  # la grille occupée, coupée à droite : au-delà, tout est libre
-    fft: np.ndarray
+    fft: npt.NDArray[np.complex128]
     shape: tuple[int, int]  # taille de la transformée
     sheet: tuple[int, int]  # hauteur et largeur de la feuille entière
 
@@ -279,7 +285,7 @@ class Spectrum:
         shape = (fast_length(grid.shape[0]), fast_length(grid.shape[1]))
         return cls(grid, np.fft.rfft2(grid.astype(float), shape), shape, taken.shape)
 
-    def overlaps(self, piece: Grid) -> np.ndarray:
+    def overlaps(self, piece: Grid) -> Floats:
         """Retourne, pour chaque position du coin de `piece`, les pixels superposés."""
         # La corrélation est la convolution avec la grille de la pièce retournée
         flipped = piece[::-1, ::-1].astype(float)
@@ -308,9 +314,29 @@ def turned_outline(piece: Piece, angle: float) -> Face:
     return turned.moved(Location((-box.min.X, -box.min.Y, 0)))
 
 
-def best_spot(taken: Spectrum, piece: Piece, angle: float, margin: int) -> Spot | None:
-    """Retourne la place libre la plus à gauche pour le patron pivoté de `angle`."""
-    grid = rasterize(turned_outline(piece, angle), EXPORT_RESOLUTION)
+Rasters = dict[tuple[int, float], Grid]  # grille d'un patron (par `id`) et d'un angle
+
+
+def best_spot(
+    taken: Spectrum,
+    piece: Piece,
+    angle: float,
+    margin: int,
+    rasters: Rasters | None = None,
+) -> Spot | None:
+    """
+    Retourne la place libre la plus à gauche pour le patron pivoté de `angle`.
+
+    La grille du patron, longue à calculer, est prise dans `rasters` si elle y est, et
+    y est mise sinon : elle ne dépend pas de la feuille.
+    """
+    key = id(piece), angle
+    if rasters is None or key not in rasters:
+        grid = rasterize(turned_outline(piece, angle), EXPORT_RESOLUTION)
+        if rasters is not None:
+            rasters[key] = grid
+    else:
+        grid = rasters[key]
     height, width = taken.sheet
     rows, columns = grid.shape
     if rows > height - 2 * margin or columns > width - 2 * margin:
@@ -330,16 +356,17 @@ def best_spot(taken: Spectrum, piece: Piece, angle: float, margin: int) -> Spot 
     return Spot(column + columns, column, row, angle, grid)
 
 
-def find_spot(
+def find_spot(  # noqa: PLR0913, PLR0917
     taken: Grid,
     piece: Piece,
     angles: Iterable[float],
     span: int,
     margin: int,
+    rasters: Rasters | None = None,
 ) -> Spot | None:
     """Retourne la meilleure place du patron sur la grille, dans l'une des orientations."""
     spectrum = Spectrum.of(taken, span, margin)
-    spots = (best_spot(spectrum, piece, float(a), margin) for a in angles)
+    spots = (best_spot(spectrum, piece, float(a), margin, rasters) for a in angles)
     return min((s for s in spots if s), key=lambda s: s.key, default=None)
 
 
@@ -350,7 +377,13 @@ def commit(taken: Grid, piece: Piece, spot: Spot, reach: int) -> Placement:
     return Placement(piece.rotated(spot.angle), position)
 
 
-def find_piece_spot(taken: Grid, piece: Piece, step: float, border: int) -> Spot | None:
+def find_piece_spot(
+    taken: Grid,
+    piece: Piece,
+    step: float,
+    border: int,
+    rasters: Rasters | None = None,
+) -> Spot | None:
     """
     Retourne la meilleure place du patron sur la grille `taken`, ou `None`.
 
@@ -362,7 +395,7 @@ def find_piece_spot(taken: Grid, piece: Piece, step: float, border: int) -> Spot
     # Quel que soit son angle, le patron tient dans un carré de côté sa diagonale
     size = piece.outline.bounding_box().size
     span = ceil(hypot(size.X, size.Y) / EXPORT_RESOLUTION) + 1
-    return find_spot(taken, piece, angles, span, border)
+    return find_spot(taken, piece, angles, span, border, rasters)
 
 
 def hex_color(color: str) -> str:
@@ -423,6 +456,7 @@ def nest(  # noqa: PLR0913, PLR0917
     logger.info("Rangement de %d pièces, rotations de %g°", len(pieces), step)
     big = sorted(pieces, key=lambda p: -p.outline.area)
     reserved = {id(piece) for piece in first_sheet}
+    rasters: Rasters = {}  # les grilles des patrons, communes à toutes les feuilles
 
     def pack(ordered: list[Piece]) -> list[list[Placement]]:
         """Range les patrons dans cet ordre, ceux de `first_sheet` sur la 1ère feuille."""
@@ -437,7 +471,7 @@ def nest(  # noqa: PLR0913, PLR0917
                 (
                     (taken, placements, spot)
                     for taken, placements in candidates
-                    if (spot := find_piece_spot(taken, piece, step, border))
+                    if (spot := find_piece_spot(taken, piece, step, border, rasters))
                 ),
                 None,
             )
@@ -448,7 +482,7 @@ def nest(  # noqa: PLR0913, PLR0917
                     message = f"{piece.label} ne tient pas sur la première feuille"
                     raise ValueError(message)
                 taken, placements = np.zeros(shape, dtype=bool), []
-                spot = find_piece_spot(taken, piece, step, border)
+                spot = find_piece_spot(taken, piece, step, border, rasters)
                 if spot is None:
                     message = f"{piece.label} ne tient pas sur la feuille {sheet}"
                     raise ValueError(message)

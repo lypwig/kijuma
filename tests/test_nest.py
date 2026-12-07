@@ -7,7 +7,15 @@ import pytest
 from build123d import Face, Location
 
 from kijuma import config as c
-from kijuma.nest import Piece, Placement, Spectrum, convolve, end_line, fast_length
+from kijuma.nest import (
+    Piece,
+    Placement,
+    Spectrum,
+    convolve,
+    end_line,
+    fast_length,
+    rasterize,
+)
 from kijuma.nest import nest as nest_pieces
 
 MARGIN = 5  # marge fixe, pour que ces feuilles de 60 mm ne dépendent pas de la config
@@ -88,6 +96,22 @@ def test_nest_reads_the_config_at_each_call(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setattr(c.export.nesting, "margin", 40)
     with pytest.raises(ValueError, match="ne tient pas"):
         nest_pieces([square(10)], sheet=(60, 60), step=90)
+
+
+def test_nest_rasterizes_each_piece_and_angle_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Une pièce essayée sur plusieurs feuilles n'est pas rastérisée à chaque fois."""
+    calls: list[int] = []
+    original = rasterize
+
+    def counted(face: Face, resolution: float) -> np.ndarray:
+        calls.append(1)
+        return original(face, resolution)
+
+    monkeypatch.setattr("kijuma.nest.rasterize", counted)
+    pieces = [square(40), square(41), square(42)]
+    assert len(nest(pieces, sheet=(60, 60), step=90)) == len(pieces)
+    # 3 pièces, 4 angles : la 3e est essayée sur 2 feuilles, puis sur une vide
+    assert len(calls) == len(pieces) * 4
 
 
 def placed_square(size: float) -> Placement:
