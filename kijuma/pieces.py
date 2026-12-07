@@ -55,6 +55,7 @@ def cover_piece() -> Piece:
         [],
         [],
         mountain_folds=[fold.moved(shift) for fold in folds],
+        mountain_angles=[90.0] * len(folds),  # les 2 plis de la tranche sont à angle droit
     )
 
 
@@ -128,6 +129,8 @@ def calibration_piece() -> Piece:
         [valley],
         engravings,
         mountain_folds=[mountain],
+        fold_angles=[c.accessories.test_board.fold_angle],
+        mountain_angles=[c.accessories.test_board.fold_angle],
     )
 
 

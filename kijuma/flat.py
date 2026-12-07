@@ -2,7 +2,6 @@
 
 import logging
 from collections.abc import Callable, Sequence
-from dataclasses import replace
 from math import atan2, cos, degrees, hypot, pi, sin
 from typing import NamedTuple, cast
 
@@ -11,9 +10,7 @@ from build123d.sheet_utils import FaceMap, UnfoldedFace
 from build123d.topology import Shape
 
 from . import config as c
-from .nest import (
-    Piece,
-)
+from .nest import Piece, fold_line_count
 
 logger = logging.getLogger(__name__)
 
@@ -190,6 +187,10 @@ def flat_piece(
     # Un pli qui relève la feuille vers le dessus du patron est un pli montagne
     folds = [f.bend_line for f in bends if not f.up and f.bend_line]
     mountains = [f.bend_line for f in bends if f.up and f.bend_line]
+    fold_angles = [abs(f.angle) for f in bends if not f.up]
+    mountain_angles = [abs(f.angle) for f in bends if f.up]
+    for angle in (*fold_angles, *mountain_angles):
+        fold_line_count(angle)  # refuse tout de suite un pli de plus de 180°
     cuts = cut_lines(flat, fold_joints(flat, [*folds, *mountains]))
 
     # Les plats et les pliages, fusionnés en une seule surface, servent au rangement
@@ -217,6 +218,8 @@ def flat_piece(
         [wire_of(shape).moved(place) for shape in engravings or []]
         + [fit(w).moved(shift) for panel, fit in marks for w in panel.engravings],
         mountain_folds=[fold.moved(shift) for fold in mountains],
+        fold_angles=fold_angles,
+        mountain_angles=mountain_angles,
     )
 
 
@@ -228,4 +231,4 @@ def inverted(piece: Piece) -> Piece:
     dessus l'ouvre alors vers le dessous. Les tracés ne changent pas : ils sont donnés pour
     la face qu'on voit après avoir retourné la tôle.
     """
-    return replace(piece, folds=piece.mountain_folds, mountain_folds=piece.folds)
+    return piece.swapped()

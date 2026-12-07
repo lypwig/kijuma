@@ -24,21 +24,55 @@ Floats = npt.NDArray[np.float64]
 EXPORT_ROTATION_STEP = 15  # pas des rotations essayées pour ranger chaque pièce, en degrés
 QUARTER_TURNS = [0.0, 90.0, 180.0, 270.0]  # rotations des pièces gravées, en degrés
 EXPORT_RESOLUTION = 1  # taille des pixels de la grille de rangement
+FOLD_STEP = 45  # angle d'un pli par trait de pliage, en degrés
+MAX_FOLD_ANGLE = 180  # angle au-delà duquel un pli est refusé
+DEFAULT_FOLD_ANGLE = 90  # angle d'un pli dont on ne dit rien : 2 traits
+FOLD_EPSILON = 1e-6  # tolérance sur les angles des plis, en degrés
 THRESHOLD = 0.5  # seuil entre un pixel vide et un pixel occupé, après convolution
 
 
-def double_fold(fold: Edge, gap: float) -> list[Edge]:
-    """Retourne les deux lignes parallèles, écartées de `gap`, d'un pli."""
+def fold_line_count(angle: float) -> int:
+    """
+    Retourne le nombre de traits parallèles qui marquent un pli de `angle` degrés.
+
+    Un trait de plus tous les 45° : 1 jusqu'à 45°, 2 jusqu'à 90°, 3 jusqu'à 135° et 4
+    jusqu'à 180°. Au-delà, le pli est refusé.
+    """
+    if angle > MAX_FOLD_ANGLE + FOLD_EPSILON:
+        message = (
+            f"Pli de {angle:.1f}° : au-delà de {MAX_FOLD_ANGLE:.0f}°, il n'a pas de trait"
+        )
+        raise ValueError(message)
+    return max(1, ceil(angle / FOLD_STEP - FOLD_EPSILON))
+
+
+def parallel_folds(fold: Edge, gap: float, count: int) -> list[Edge]:
+    """Retourne `count` lignes parallèles, écartées de `gap`, centrées sur le pli."""
     direction = fold.tangent_at(0.5)
-    shift = Vector(-direction.Y, direction.X, 0) * (gap / 2)
-    return [fold.moved(Location(shift)), fold.moved(Location(-shift))]
+    normal = Vector(-direction.Y, direction.X, 0)
+    return [
+        fold.moved(Location(normal * ((index - (count - 1) / 2) * gap)))
+        for index in range(count)
+    ]
 
 
-def fold_lines(folds: list[Edge], gap: float) -> list[Edge]:
-    """Retourne les lignes des plis : deux parallèles, ou une seule si `gap` est nul."""
+def fold_lines(folds: list[Edge], gap: float, angles: Sequence[float] = ()) -> list[Edge]:
+    """
+    Retourne les lignes des plis, de `fold_line_count` chacun d'après son angle.
+
+    Un pli sans angle est un pli de `DEFAULT_FOLD_ANGLE`. Avec un `gap` nul, un seul trait.
+    """
     if not gap:
         return list(folds)
-    return [line for fold in folds for line in double_fold(fold, gap)]
+    return [
+        line
+        for index, fold in enumerate(folds)
+        for line in parallel_folds(
+            fold,
+            gap,
+            fold_line_count(angles[index] if index < len(angles) else DEFAULT_FOLD_ANGLE),
+        )
+    ]
 
 
 class ShapeMap(Protocol):
@@ -60,6 +94,8 @@ class Piece:
     engravings: list[Wire] = field(default_factory=list)  # textes à graver ou imprimer
     color: str = ""  # nom de la couleur de la feuille de papier, vide si aucune
     mountain_folds: list[Edge] = field(default_factory=list)  # plis montagne
+    fold_angles: list[float] = field(default_factory=list)  # angles des plis vallée
+    mountain_angles: list[float] = field(default_factory=list)  # angles des plis montagne
     back: list[Wire] = field(
         default_factory=list,
     )  # gravures de l'autre face, vues du recto
@@ -68,14 +104,15 @@ class Piece:
         """
         Retourne les lignes qui marquent les plis vallée sur le SVG et le PDF.
 
-        Chaque pli est deux lignes parallèles, ou une seule si `export.valley_line.gap` est
-        nul.
+        Chaque pli a un trait tous les 45° de son angle, ou un seul si l'écart
+        `export.valley_line.gap` est nul.
         """
-        return fold_lines(self.folds, c.export.valley_line.gap)
+        return fold_lines(self.folds, c.export.valley_line.gap, self.fold_angles)
 
     def mountain_marks(self) -> list[Edge]:
         """Retourne les lignes des plis montagne, de `export.mountain_line`."""
-        return fold_lines(self.mountain_folds, c.export.mountain_line.gap)
+        gap = c.export.mountain_line.gap
+        return fold_lines(self.mountain_folds, gap, self.mountain_angles)
 
     def mapped(self, change: "ShapeMap") -> "Piece":
         """Retourne le patron dont toutes les formes sont changées par `change`."""
@@ -121,7 +158,17 @@ class Piece:
             return shape.mirror(plane).moved(shift)
 
         flipped = self.mapped(flip)
-        return replace(flipped, folds=flipped.mountain_folds, mountain_folds=flipped.folds)
+        return flipped.swapped()
+
+    def swapped(self) -> "Piece":
+        """Retourne le patron dont les plis vallée et montagne sont échangés."""
+        return replace(
+            self,
+            folds=self.mountain_folds,
+            mountain_folds=self.folds,
+            fold_angles=self.mountain_angles,
+            mountain_angles=self.fold_angles,
+        )
 
     def rotated(self, angle: float) -> "Piece":
         """Retourne le patron pivoté de `angle` degrés, recalé dans l'angle (0, 0)."""

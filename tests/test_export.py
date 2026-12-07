@@ -38,11 +38,13 @@ from kijuma.nest import (
     EXPORT_RESOLUTION,
     Piece,
     Placement,
-    double_fold,
     end_line,
+    fold_line_count,
+    fold_lines,
     hex_color,
     line_style,
     nest,
+    parallel_folds,
     used_length,
 )
 from kijuma.pieces import (
@@ -282,11 +284,11 @@ def test_svg_has_cuts_and_folds(placements: list[Placement], tmp_path: Path) -> 
     assert layers["Montagne"]
 
 
-def test_double_fold_is_two_parallel_lines_around_the_fold() -> None:
-    """Un pli est tracé par deux lignes parallèles, écartées de `export.valley_line.gap`."""
+def test_parallel_folds_are_lines_around_the_fold() -> None:
+    """Un pli est tracé par des lignes parallèles, écartées de `export.valley_line.gap`."""
     fold = Edge.make_line((10, 5, 0), (40, 25, 0))
     gap = c.export.valley_line.gap
-    first, second = double_fold(fold, gap)
+    first, second = parallel_folds(fold, gap, 2)
     assert first.length == pytest.approx(fold.length)
     assert second.length == pytest.approx(fold.length)
     assert first.tangent_at(0.5).dot(second.tangent_at(0.5)) == pytest.approx(1)
@@ -296,6 +298,38 @@ def test_double_fold_is_two_parallel_lines_around_the_fold() -> None:
     assert first.distance_to(middle) == pytest.approx(half)
     assert second.distance_to(middle) == pytest.approx(half)
     assert (first.center() - second.center()).length == pytest.approx(gap)
+    # Avec 3 lignes, celle du milieu est sur le pli ; avec 1, c'est le pli
+    lines = parallel_folds(fold, gap, 3)
+    assert lines[1].distance_to(middle) == pytest.approx(0)
+    assert (lines[0].center() - lines[2].center()).length == pytest.approx(2 * gap)
+    assert len(parallel_folds(fold, gap, 1)) == 1
+
+
+@pytest.mark.parametrize(
+    ("angle", "count"),
+    [(0, 1), (45, 1), (45.5, 2), (90, 2), (90.5, 3), (135, 3), (135.5, 4), (180, 4)],
+)
+def test_a_fold_has_a_line_every_45_degrees(angle: float, count: int) -> None:
+    """Un trait pour 45° ou moins, puis un de plus tous les 45°, jusqu'à 4 à 180°."""
+    assert fold_line_count(angle) == count
+    fold = Edge.make_line((0, 0, 0), (10, 0, 0))
+    assert len(fold_lines([fold], 1, [angle])) == count
+
+
+def test_a_fold_beyond_180_degrees_is_refused() -> None:
+    """Un pli de plus de 180° n'a pas de trait : il est refusé."""
+    with pytest.raises(ValueError, match="180"):
+        fold_line_count(181)
+
+
+def test_fold_marks_follow_the_angle_of_each_fold() -> None:
+    """Chaque pli a ses traits : d'après son angle, sans angle 2 traits."""
+    folds = [Edge.make_line((0, y, 0), (10, y, 0)) for y in (0, 5, 10)]
+    piece = Piece("p", Face.make_rect(10, 10), [], folds, fold_angles=[30, 100])
+    assert len(piece.valley_marks()) == 1 + 3 + 2
+    swapped = piece.swapped()
+    assert not swapped.valley_marks()
+    assert len(swapped.mountain_marks()) == 1 + 3 + 2
 
 
 def test_svg_draws_each_fold_once_when_single(
@@ -316,16 +350,24 @@ def test_svg_draws_each_fold_once_when_single(
     assert len(layers["Montagne"]) == mountains
 
 
-def test_svg_draws_each_fold_twice(placements: list[Placement], tmp_path: Path) -> None:
-    """Le calque de pliage a deux traits par pli."""
+def test_svg_draws_a_line_every_45_degrees_of_each_fold(
+    placements: list[Placement],
+    tmp_path: Path,
+) -> None:
+    """Le calque de pliage a, pour chaque pli, un trait par tranche de 45° de son angle."""
     path = tmp_path / "kijuma.svg"
     export_svg(placements, str(path), SHEET)
     root = ET.parse(path).getroot()  # noqa: S314
     layers = svg_layers(root)
-    valleys = sum(len(p.placed().folds) for p in placements)
-    mountains = sum(len(p.placed().mountain_folds) for p in placements)
-    assert len(layers["Vallee"]) == 2 * valleys
-    assert len(layers["Montagne"]) == 2 * mountains
+    valleys = sum(len(p.placed().valley_marks()) for p in placements)
+    mountains = sum(len(p.placed().mountain_marks()) for p in placements)
+    assert len(layers["Vallee"]) == valleys > sum(len(p.piece.folds) for p in placements)
+    assert len(layers["Montagne"]) == mountains
+    # Un pli de 100° (le cale-pied) a 3 traits
+    angles = [a for p in placements for a in p.piece.fold_angles + p.piece.mountain_angles]
+    assert fold_line_count(100) == 3
+    assert angles
+    assert all(0 < a <= 180 for a in angles)
 
 
 def test_svg_lines_use_the_configured_dashes(
@@ -1246,3 +1288,10 @@ def test_calibration_piece_has_a_valley_and_a_mountain_fold() -> None:
     piece = calibration_piece()
     assert len(piece.folds) == len(piece.mountain_folds) == 1
     assert piece.folds[0].center().X < piece.mountain_folds[0].center().X
+
+
+def test_calibration_board_folds_use_the_angle_of_the_board() -> None:
+    """Les plis de la platine de test, de 20°, n'ont qu'un trait chacun."""
+    board = calibration_piece()
+    assert c.accessories.test_board.fold_angle <= 45
+    assert len(board.valley_marks()) == len(board.mountain_marks()) == 1
