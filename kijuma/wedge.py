@@ -19,7 +19,7 @@ def wedge_hinge_z() -> float:
     return -u.base_half + c.merit_profile.wedge.inset
 
 
-def fold_plane(center: tuple[float, float], angle: float) -> Plane:
+def fold_plane(center: tuple[float, float], angle: float, *, down: bool = False) -> Plane:
     """
     Retourne le plan moyen d'un rabat plié vers l'arrière, autour de l'axe `center`.
 
@@ -28,10 +28,14 @@ def fold_plane(center: tuple[float, float], angle: float) -> Plane:
     à 180° il le longe vers le bas. L'axe x du plan est le long du rabat, y est horizontal,
     vers la droite, et son origine est à la fin du pli, sur le plan moyen du rabat : c'est
     de là que est mesurée sa longueur, ce qui reste valable de 0° à 180°.
+
+    Avec `down`, le rabat part du pli vers le bas : à 0° il prolonge le panneau vers le
+    bas, et à 180° il le longe vers le haut.
     """
     # `outward` est la normale extérieure du rabat
-    along = 0, sin(angle), cos(angle)
-    outward = 0, -cos(angle), sin(angle)
+    sign = -1 if down else 1
+    along = 0, sin(angle), sign * cos(angle)
+    outward = 0, -cos(angle), sign * sin(angle)
     reach = c.construction.bend.radius + c.materials.cardboard.thickness / 2
     origin = 0, center[0] + reach * outward[1], center[1] + reach * outward[2]
     return Plane(origin, x_dir=along, z_dir=tuple(-n for n in outward))

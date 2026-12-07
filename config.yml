@@ -139,6 +139,13 @@ merit_profile:
     angle: 100 # angle du pli
     notch_position: 40 # distance du centre de l'encoche au pli du cale-pied, sur son axe
 
+  # Rabat (fenêtre en haut du panneau arrière, dont le rabat se plie vers le haut)
+  flap:
+    width: 30 # largeur, centrée sur l'axe du présentoir
+    height: 25 # hauteur du rabat
+    angle: 180 # angle du pli : à 180°, le rabat se couche sur le panneau, vers le haut
+    y: 90 # écart du pli (le haut de la fenêtre) au rivet, vers le haut
+
   # Cadrans
   dials:
     group_label: "Cadrans"
@@ -173,7 +180,7 @@ merit_profile:
   # Texte gravé sur la face extérieure du panneau arrière, en haut du présentoir
   back_text:
     size: 3
-    y: 85 # écart du milieu du texte au rivet, vers le haut
+    y: 35 # écart du milieu du texte au rivet, vers le haut (sous la fenêtre du rabat)
     template: "{{description}}\n{{title}} v{{version}}\n{{url}}\n{{date}}"
     date_format: "%d/%m/%Y"
     spacing: 5 # écart entre deux lignes

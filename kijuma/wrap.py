@@ -9,6 +9,7 @@ from build123d import *
 from . import config as c
 from . import utils as u
 from .card import card_ears
+from .flap import TEXT_MARGIN, window_bottom
 from .layout import tab_line_start, top_arc_radius
 from .text import text_strokes
 
@@ -248,6 +249,20 @@ def back_strokes() -> list[Wire]:
         message = (
             "Le texte du dos est trop grand : il dépasse du haut du panneau arrière, "
             "réduisez `merit_profile.back_text.y` ou sa taille"
+        )
+        raise ValueError(message)
+
+    # Et rester sous la fenêtre du rabat, qui le couperait
+    flap = c.merit_profile.flap
+    bottom = window_bottom() - TEXT_MARGIN
+    if any(
+        abs(v.X) < flap.width / 2 + TEXT_MARGIN and bottom < v.Y
+        for stroke in strokes
+        for v in stroke.vertices()
+    ):
+        message = (
+            "Le texte du dos touche la fenêtre du rabat : "
+            "baissez `merit_profile.back_text.y` ou réduisez sa taille"
         )
         raise ValueError(message)
     return strokes

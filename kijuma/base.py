@@ -10,6 +10,7 @@ from build123d import *
 
 from . import config as c
 from . import utils as u
+from .flap import fold_flap
 from .foot import fold_foot
 from .front import front_cutter, round_front
 from .layout import back_panel_z, panel_gap
@@ -82,6 +83,7 @@ def base_sheet() -> tuple[Part, BuildSheet]:
             round_tips(sheet)
             fold_wedge(sheet)
             fold_foot(sheet)
+            fold_flap(sheet)
         thicken()
 
     return builder.part, sheet

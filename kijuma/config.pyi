@@ -83,6 +83,12 @@ class _MeritProfileWedge:
     angle: float
     notch_position: float
 
+class _MeritProfileFlap:
+    width: float
+    height: float
+    angle: float
+    y: float
+
 class _MeritProfileDials:
     group_label: str
     travel: float
@@ -250,6 +256,7 @@ class _MeritProfile:
     display_stand: _MeritProfileDisplayStand
     foot: _MeritProfileFoot
     wedge: _MeritProfileWedge
+    flap: _MeritProfileFlap
     dials: _MeritProfileDials
     backdrop: _MeritProfileBackdrop
     strip: _MeritProfileStrip
