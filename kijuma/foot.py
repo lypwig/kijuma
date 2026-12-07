@@ -1,6 +1,6 @@
 """Le pied du présentoir : un rabat du panneau arrière, qui entre dans le cale-pied."""
 
-from math import atan2, cos, degrees, hypot, radians, sin, sqrt
+from math import acos, atan2, cos, degrees, hypot, radians, sin, sqrt, tan
 from typing import NamedTuple, cast
 
 from build123d import *
@@ -20,6 +20,15 @@ MAX_STEP = 10.0  # plus grand pas de la recherche, en mm et en °
 EDGE_MARGIN = 15  # mm, matière entre le haut de la fenêtre du pied et le bord du carton
 NOTCH_MARGIN = 3  # mm, matière minimale entre l'encoche et le bord du cale-pied
 NOTCH_ROUND = 0.45  # part de la largeur de l'encoche que peut prendre le rayon de ses coins
+
+
+class WindowCorner(NamedTuple):
+    """Un coin arrondi du bout de la fenêtre, dans le plan du panneau arrière."""
+
+    vertex: tuple[float, float]  # le coin, avant son arrondi
+    center: tuple[float, float]  # le centre de l'arrondi
+    start: tuple[float, float]  # où l'arrondi quitte le côté de la fenêtre
+    end: tuple[float, float]  # où l'arrondi quitte le bout de la fenêtre
 
 
 class Junction(NamedTuple):
@@ -251,43 +260,106 @@ def foot_length() -> float:
     return max(x for x, _ in [*body, *tab])
 
 
+def window_point(across: float, along: float) -> tuple[float, float]:
+    """
+    Retourne le point de la fenêtre du pied dans le plan du panneau arrière.
+
+    `across` est la distance à l'axe du pied, vers la droite du pied, et `along` la hauteur
+    au-dessus du pli, le long du pied. Le point est depuis le rivet.
+    """
+    x, y = foot_position()
+    side, up = foot_axes()
+    return (
+        x + across * side[0] + along * up[0],
+        y + across * side[1] + along * up[1],
+    )
+
+
+def window_end_height(across: float) -> float:
+    """
+    Retourne la hauteur du bout de la fenêtre du pied, au point `across` de l'axe du pied.
+
+    Le bout suit le bord du bout du tenon, qui est en biais : c'est la droite qui le porte.
+    Elle passe par les 2 coins du bout du tenon, qui touchent donc la fenêtre.
+    """
+    foot, junc = c.merit_profile.foot, junction()
+    along, side = junc.line
+    # Le milieu du bord du bout du tenon, dans le plan du pied, et la droite qui le porte
+    centre = junc.reach + foot.tab_depth / 2 * side, -foot.tab_depth / 2 * along
+    return foot_allowance() + centre[0] + (across - centre[1]) * along / side
+
+
 def window_height() -> float:
-    """Retourne la hauteur de la fenêtre du pied : sa longueur et ce que le pli consomme."""
-    return foot_length() + foot_allowance()
+    """Retourne la hauteur de la fenêtre du pied, de son pli à son coin le plus haut."""
+    half = c.merit_profile.foot.width / 2
+    return max(window_end_height(-half), window_end_height(half))
+
+
+def window_corners() -> list[WindowCorner]:
+    """
+    Retourne les 2 coins du bout de la fenêtre du pied, arrondis du rayon des gros arrondis.
+
+    Le bout est le bord du tenon prolongé jusqu'aux côtés de la fenêtre : il n'est pas à
+    angle droit avec eux. Les coins sont à des hauteurs différentes, et d'angles différents.
+    """
+    radius, half = c.construction.fillet.large, c.merit_profile.foot.width / 2
+    ends = [window_point(a, window_end_height(a)) for a in (-half, half)]
+    _, up = foot_axes()
+    corners = []
+    for index, vertex in enumerate(ends):
+        other = ends[1 - index]
+        # Les 2 bords du coin, du coin vers l'intérieur : le côté, puis le bout
+        down = -up[0], -up[1]
+        length = hypot(other[0] - vertex[0], other[1] - vertex[1])
+        end = (other[0] - vertex[0]) / length, (other[1] - vertex[1]) / length
+        cosine = down[0] * end[0] + down[1] * end[1]
+        half_angle = acos(cosine) / 2
+        reach = radius / tan(half_angle)  # du coin au raccord de l'arrondi
+        bisector = down[0] + end[0], down[1] + end[1]
+        norm = hypot(*bisector)
+        away = radius / sin(half_angle) / norm
+        corners.append(
+            WindowCorner(
+                vertex,
+                (vertex[0] + bisector[0] * away, vertex[1] + bisector[1] * away),
+                (vertex[0] + down[0] * reach, vertex[1] + down[1] * reach),
+                (vertex[0] + end[0] * reach, vertex[1] + end[1] * reach),
+            ),
+        )
+    return corners
+
+
+def arc_reach(corner: WindowCorner) -> float:
+    """
+    Retourne la distance du rivet au point le plus éloigné de l'arrondi d'un coin.
+
+    C'est le point de l'arc le plus loin du rivet, ou l'une de ses extrémités.
+    """
+    radius = c.construction.fillet.large
+    cx, cy = corner.center
+    first = (corner.start[0] - cx) / radius, (corner.start[1] - cy) / radius
+    last = (corner.end[0] - cx) / radius, (corner.end[1] - cy) / radius
+    distance = hypot(cx, cy)
+    outward = cx / distance, cy / distance
+
+    def cross(a: tuple[float, float], b: tuple[float, float]) -> float:
+        return a[0] * b[1] - a[1] * b[0]
+
+    # Le point de l'arc le plus loin du rivet est dans la direction du centre : s'il est
+    # entre les 2 extrémités, c'est lui
+    turn = cross(first, last)
+    if cross(first, outward) * turn >= 0 <= cross(outward, last) * turn:
+        return distance + radius
+    return max(hypot(*corner.start), hypot(*corner.end))
 
 
 def window_reach() -> float:
     """
     Retourne la distance du rivet au point le plus éloigné de la fenêtre du pied.
 
-    Ce point est sur l'un des 2 coins arrondis du haut de la fenêtre : c'est le point de
-    son arc le plus loin du rivet, ou l'une des extrémités de l'arc.
+    Ce point est sur l'un des 2 coins arrondis du bout de la fenêtre.
     """
-    foot, radius = c.merit_profile.foot, c.construction.fillet.large
-    x, y = foot_position()
-    along, up = foot_axes()
-    reach = 0.0
-    for side in (-1, 1):
-        edge = side * along[0], side * along[1]
-        center = (
-            x + edge[0] * (foot.width / 2 - radius) + up[0] * (window_height() - radius),
-            y + edge[1] * (foot.width / 2 - radius) + up[1] * (window_height() - radius),
-        )
-        distance = hypot(*center)
-        outward = center[0] / distance, center[1] / distance
-        if (
-            outward[0] * edge[0] + outward[1] * edge[1]
-            >= 0
-            <= (outward[0] * up[0] + outward[1] * up[1])
-        ):
-            reach = max(reach, distance + radius)
-        else:
-            ends = [
-                (center[0] + radius * edge[0], center[1] + radius * edge[1]),
-                (center[0] + radius * up[0], center[1] + radius * up[1]),
-            ]
-            reach = max(reach, *(hypot(*end) for end in ends))
-    return reach
+    return max(arc_reach(corner) for corner in window_corners())
 
 
 def window_limit() -> float:
@@ -313,36 +385,29 @@ def check_window() -> None:
 
 def cut_foot(sheet: BuildSheet) -> None:
     """
-    Découpe le pied dans le panneau arrière : un rectangle dont le bas est le pli.
+    Découpe le pied dans le panneau arrière : une fenêtre dont le bas est le pli.
 
     Le pied est le milieu de son pli, à `foot.x` à gauche et `foot.y` sous le rivet. La
     découpe est un peu plus longue que lui, car le pli en consomme une partie à plat. Son
-    haut ne doit pas sortir du diamètre des cadrans, sinon le trou se verrait depuis la face
-    avant.
+    bout suit celui du tenon, en biais, et son haut ne doit pas sortir du diamètre des
+    cadrans, sinon le trou se verrait depuis la face avant.
     """
     check_window()
-    foot, pose = c.merit_profile.foot, foot_pose()
-    x, y = foot_position()
-    height = window_height()
-    with BuildSketch(mode=Mode.PRIVATE) as window, Locations((x, y)):
-        Rectangle(
-            foot.width,
-            height,
-            rotation=pose.rotation,
-            align=(Align.CENTER, Align.MIN),
-        )
+    half = c.merit_profile.foot.width / 2
+    points = [
+        window_point(-half, 0),
+        window_point(half, 0),
+        window_point(half, window_end_height(half)),
+        window_point(-half, window_end_height(-half)),
+    ]
+    with BuildSketch(mode=Mode.PRIVATE) as window:
+        Polygon(*points, align=None)
     z = back_panel_z(sheet)
     u.sketch_on(sheet, Plane((0, 0, z)), window.sketch, Mode.SUBTRACT)
 
     # Congés des 2 coins du bout de la découpe
-    along, up = foot_axes()
-    for side in (-1, 1):
-        point = (
-            x + along[0] * side * foot.width / 2 + up[0] * height,
-            y + along[1] * side * foot.width / 2 + up[1] * height,
-            z,
-        )
-        vertex = sheet.vertices().sort_by_distance(point)[0]
+    for corner in window_corners():
+        vertex = sheet.vertices().sort_by_distance((*corner.vertex, z))[0]
         fillet([vertex], c.construction.fillet.large)
 
 

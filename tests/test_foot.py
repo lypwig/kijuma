@@ -1,6 +1,6 @@
 """Vérifie le pied et le cale-pied du présentoir, et les découpes du panneau arrière."""
 
-from math import atan2, cos, degrees, hypot, radians, sin, sqrt, tan
+from math import atan2, cos, degrees, hypot, pi, radians, sin, sqrt, tan
 from typing import cast
 
 import pytest
@@ -12,7 +12,7 @@ from kijuma import utils as u
 from kijuma.base import base
 from kijuma.foot import (
     EDGE_MARGIN,
-    foot_axes,
+    foot_allowance,
     foot_length,
     foot_plane,
     foot_points,
@@ -21,6 +21,8 @@ from kijuma.foot import (
     junction,
     notch_length,
     notch_round,
+    window_corners,
+    window_end_height,
     window_height,
     window_limit,
     window_reach,
@@ -355,32 +357,40 @@ def test_foot_pose_puts_the_tab_at_the_notch_position(
 
 def test_foot_window_stays_within_the_dials() -> None:
     """Le haut de la fenêtre du pied est dans le diamètre des cadrans, loin du bord."""
-    foot, radius = c.merit_profile.foot, c.construction.fillet.large
-    x, y = foot_position()
+    radius = c.construction.fillet.large
     assert window_reach() <= u.dial_radius
     assert window_reach() <= top_arc_radius() - EDGE_MARGIN
     assert window_reach() <= window_limit()
 
-    # Le point le plus loin du rivet, cherché sur les arcs des 2 coins du haut de la fenêtre
-    along, up = foot_axes()
+    # Le point le plus loin du rivet, cherché sur les arcs des 2 coins du bout
     farthest = 0.0
-    for side in (-1, 1):
-        center = (
-            x
-            + side * along[0] * (foot.width / 2 - radius)
-            + up[0] * (window_height() - radius),
-            y
-            + side * along[1] * (foot.width / 2 - radius)
-            + up[1] * (window_height() - radius),
-        )
-        for step in range(91):
-            t = radians(step)
-            point = (
-                center[0] + radius * (cos(t) * side * along[0] + sin(t) * up[0]),
-                center[1] + radius * (cos(t) * side * along[1] + sin(t) * up[1]),
-            )
-            farthest = max(farthest, hypot(*point))
+    for corner in window_corners():
+        cx, cy = corner.center
+        first = atan2(corner.start[1] - cy, corner.start[0] - cx)
+        last = atan2(corner.end[1] - cy, corner.end[0] - cx)
+        sweep = (last - first + pi) % (2 * pi) - pi
+        for step in range(101):
+            t = first + sweep * step / 100
+            farthest = max(farthest, hypot(cx + radius * cos(t), cy + radius * sin(t)))
     assert window_reach() == pytest.approx(farthest, abs=0.01)
+
+
+def test_foot_window_end_follows_the_tab_edge() -> None:
+    """Le bout de la fenêtre est parallèle au bord du bout du tenon, et le touche."""
+    half = c.merit_profile.foot.width / 2
+    along, across = junction().line
+    # Le bout est en biais, parallèle à la droite de croisement : pas à angle droit
+    slope = (window_end_height(half) - window_end_height(-half)) / (2 * half)
+    assert abs(slope) > 0.1
+    assert slope == pytest.approx(along / across, abs=1e-9)
+    # Les 2 coins arrondis sont à des hauteurs différentes
+    low, high = window_corners()
+    assert abs(low.vertex[0] - high.vertex[0]) + abs(low.vertex[1] - high.vertex[1]) > 1
+    # Il passe par les 2 coins du bout du tenon, plus ce que le pli consomme
+    _, tab = foot_points()
+    for x, across in tab[2:]:
+        assert window_end_height(across) == pytest.approx(x + foot_allowance(), abs=1e-6)
+    assert window_height() >= foot_length() + foot_allowance() - 1e-6
 
 
 def test_foot_window_beyond_the_dials_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -401,7 +411,7 @@ def test_foot_window_too_close_to_the_card_edge_is_refused(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Un arc de carton trop mince au-dessus de la fenêtre du pied est refusé."""
-    monkeypatch.setattr(foot_module, "EDGE_MARGIN", 20)
+    monkeypatch.setattr(foot_module, "EDGE_MARGIN", 30)
     with pytest.raises(ValueError, match="bord"):
         base()
 
