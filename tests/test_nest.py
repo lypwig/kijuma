@@ -1,10 +1,12 @@
 """Vérifie les outils de calcul du rangement des pièces."""
 
+from dataclasses import replace
 from functools import partial
 
 import numpy as np
 import pytest
-from build123d import Face, Location
+from build123d import Edge, Face, Location, Plane, Wire
+from build123d.topology import Shape
 
 from kijuma import config as c
 from kijuma.nest import (
@@ -67,6 +69,58 @@ def square(size: float) -> Piece:
     """Retourne le patron d'un carré de côté `size`, sans pliage."""
     outline = Face.make_rect(size, size).moved(Location((size / 2, size / 2, 0)))
     return Piece(f"Carré {size:g}", outline, [outline.outer_wire()], [])
+
+
+def full_piece() -> Piece:
+    """Retourne un patron dont chaque liste de formes a un trait, à (1, 1) - (2, 1)."""
+    line = Edge.make_line((1, 1), (2, 1))
+    wire = Wire([line])
+    outline = Face.make_rect(10, 4).moved(
+        Location((5, 2, 0)),
+    )  # pas un carré : tourné, il change
+    return replace(
+        Piece("Rectangle", outline, [outline.outer_wire()], []),
+        folds=[line],
+        mountain_folds=[line],
+        engravings=[wire],
+        back=[wire],
+    )
+
+
+def piece_shapes(piece: Piece) -> list[Shape]:
+    """Retourne toutes les formes d'un patron, chaque liste étant à part."""
+    return [
+        piece.outline,
+        *piece.cuts,
+        *piece.folds,
+        *piece.mountain_folds,
+        *piece.engravings,
+        *piece.back,
+    ]
+
+
+def test_piece_moves_every_one_of_its_shapes() -> None:
+    """Déplacer, pivoter ou refléter un patron change toutes ses formes, sans oubli."""
+    piece = full_piece()
+    for changed in (
+        piece.moved(Location((5, 0, 0))),
+        piece.rotated(90),
+        piece.reflected(Plane.YZ, Location((20, 0, 0))),
+    ):
+        for before, after in zip(piece_shapes(piece), piece_shapes(changed), strict=True):
+            assert after.bounding_box().center() != before.bounding_box().center()
+
+
+def test_piece_reflection_swaps_valley_and_mountain_folds() -> None:
+    """Le miroir échange les plis vallée et montagne, sans toucher les autres formes."""
+    piece = replace(
+        square(10),
+        folds=[Edge.make_line((0, 0), (1, 0))],
+        mountain_folds=[Edge.make_line((0, 5), (1, 5))],
+    )
+    flipped = piece.mirrored(10)
+    assert pytest.approx(5) == flipped.folds[0].center().Y
+    assert pytest.approx(0) == flipped.mountain_folds[0].center().Y
 
 
 def test_nest_opens_a_new_sheet_when_pieces_do_not_fit() -> None:

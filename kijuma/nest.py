@@ -3,8 +3,10 @@
 import logging
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field, replace
+from functools import reduce
 from itertools import pairwise
 from math import ceil, hypot
+from typing import Protocol
 
 import numpy as np
 import numpy.typing as npt
@@ -39,6 +41,14 @@ def fold_lines(folds: list[Edge], gap: float) -> list[Edge]:
     return [line for fold in folds for line in double_fold(fold, gap)]
 
 
+class ShapeMap(Protocol):
+    """Un changement de forme qui garde le type de la forme : un déplacement, un miroir."""
+
+    def __call__[T: Shape](self, shape: T, /) -> T:
+        """Retourne la forme changée."""
+        ...
+
+
 @dataclass
 class Piece:
     """Le patron à plat d'une pièce : son contour de découpe et ses lignes de pliage."""
@@ -67,21 +77,25 @@ class Piece:
         """Retourne les lignes des plis montagne, de `export.mountain_line`."""
         return fold_lines(self.mountain_folds, c.export.mountain_line.gap)
 
-    def moved(self, location: Location) -> "Piece":
-        """Retourne le patron déplacé."""
-        cuts = [cut.moved(location) for cut in self.cuts]
-        folds = [fold.moved(location) for fold in self.folds]
-        mountains = [fold.moved(location) for fold in self.mountain_folds]
-        engravings = [engraving.moved(location) for engraving in self.engravings]
+    def mapped(self, change: "ShapeMap") -> "Piece":
+        """Retourne le patron dont toutes les formes sont changées par `change`."""
         return replace(
             self,
-            outline=self.outline.moved(location),
-            cuts=cuts,
-            folds=folds,
-            mountain_folds=mountains,
-            engravings=engravings,
-            back=[engraving.moved(location) for engraving in self.back],
+            outline=change(self.outline),
+            cuts=[change(cut) for cut in self.cuts],
+            folds=[change(fold) for fold in self.folds],
+            mountain_folds=[change(fold) for fold in self.mountain_folds],
+            engravings=[change(engraving) for engraving in self.engravings],
+            back=[change(engraving) for engraving in self.back],
         )
+
+    def moved(self, location: Location) -> "Piece":
+        """Retourne le patron déplacé."""
+
+        def move[T: Shape](shape: T) -> T:
+            return shape.moved(location)
+
+        return self.mapped(move)
 
     def mirrored(self, length: float) -> "Piece":
         """
@@ -106,21 +120,24 @@ class Piece:
         def flip[T: Shape](shape: T) -> T:
             return shape.mirror(plane).moved(shift)
 
-        return replace(
-            self,
-            outline=flip(self.outline),
-            cuts=[flip(cut) for cut in self.cuts],
-            folds=[flip(fold) for fold in self.mountain_folds],
-            mountain_folds=[flip(fold) for fold in self.folds],
-            engravings=[flip(engraving) for engraving in self.engravings],
-            back=[flip(engraving) for engraving in self.back],
-        )
+        flipped = self.mapped(flip)
+        return replace(flipped, folds=flipped.mountain_folds, mountain_folds=flipped.folds)
 
     def rotated(self, angle: float) -> "Piece":
         """Retourne le patron pivoté de `angle` degrés, recalé dans l'angle (0, 0)."""
-        turned = self.moved(Rotation(0, 0, angle))
-        box = turned.outline.bounding_box()
-        return turned.moved(Location((-box.min.X, -box.min.Y, 0)))
+        moves = turn_moves(self.outline, angle)
+
+        def turn[T: Shape](shape: T) -> T:
+            return reduce(lambda placed, move: placed.moved(move), moves, shape)
+
+        return self.mapped(turn)
+
+
+def turn_moves(outline: Face, angle: float) -> list[Location]:
+    """Retourne les déplacements qui pivotent le contour, puis le recalent en (0, 0)."""
+    rotation = Rotation(0, 0, angle)
+    box = outline.moved(rotation).bounding_box()
+    return [rotation, Location((-box.min.X, -box.min.Y, 0))]
 
 
 @dataclass
@@ -309,9 +326,11 @@ def stamp(taken: Grid, mask: Grid, row: int, column: int) -> None:
 
 def turned_outline(piece: Piece, angle: float) -> Face:
     """Retourne la surface du patron pivoté de `angle` degrés, recalée en (0, 0)."""
-    turned = piece.outline.moved(Rotation(0, 0, angle))
-    box = turned.bounding_box()
-    return turned.moved(Location((-box.min.X, -box.min.Y, 0)))
+    return reduce(
+        lambda face, move: face.moved(move),
+        turn_moves(piece.outline, angle),
+        piece.outline,
+    )
 
 
 Rasters = dict[tuple[int, float], Grid]  # grille d'un patron (par `id`) et d'un angle
