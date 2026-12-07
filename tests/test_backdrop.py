@@ -98,7 +98,7 @@ def test_backdrop_hides_the_foot_window(outline: Face) -> None:
 def test_slot_receives_the_wall_of_the_right_tab() -> None:
     """La fente est centrée sur le mur du tenon droit, plus longue et plus large que lui."""
     slot, strip = backdrop_slot(), strips()[0]
-    play = c.merit_profile.strip.notch_size
+    play = c.merit_profile.strip.notch_play
     assert slot.length == pytest.approx(strip.width + 2 * play)
     assert slot.width == pytest.approx(c.materials.cardboard.thickness + 2 * play)
     assert slot.angle == pytest.approx(strip.angle)

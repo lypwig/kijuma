@@ -52,7 +52,7 @@ def test_label_is_centered_on_slots(paper: Solid) -> None:
     # En hauteur, il est centré sur les fentes verticales
     assert (
         pytest.approx(
-            -c.merit_profile.display_stand.width / 2 + c.merit_profile.proposal_slots.y,
+            -c.merit_profile.proposal_slots.y,
         )
         == center.Z
     )
@@ -126,7 +126,7 @@ def test_other_proposals_lie_flat_on_the_floor_left_of_the_display() -> None:
         group = floor_proposal("B", rank, right)
         assert group.label == f"{c.accessories.proposal_sheets.group_label} B"
         # On mesure le papier : les traits des fentes gravés dessus dépassent de ses bords,
-        # car `proposal_slots.spacing` peut être plus grand que la hauteur de la feuille
+        # car `proposal_slots.gap` écarte les fentes du bord de la feuille
         box = max(group.solids(), key=lambda s: s.volume).bounding_box()
         # À plat : posé sur le sol, aussi épais que le papier, et à gauche du présentoir
         assert pytest.approx(floor, abs=TOLERANCE) == box.min.Z

@@ -106,8 +106,9 @@ def test_pdf_draws_cuts_folds_and_engravings_with_their_style() -> None:
     text = build_pdf([square_sheet("a")]).decode("cp1252")
     for name in ("cut", "valley", "mountain", "engrave"):
         assert stroke_style(line_style(name)) in text
-    for line in (c.export.valley_line, c.export.mountain_line):
-        assert f"[{' '.join(number(d) for d in parse_dashes(line.dashes))}] 0 d" in text
+    for name in ("valley", "mountain"):
+        dashes = line_style(name)[2]
+        assert f"[{' '.join(number(d) for d in parse_dashes(dashes))}] 0 d" in text
 
 
 def test_pdf_draws_two_lines_per_fold_unless_single(

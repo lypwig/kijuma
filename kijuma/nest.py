@@ -376,10 +376,12 @@ def line_style(name: str) -> tuple[float, str, str]:
     Retourne l'épaisseur, la couleur et les pointillés d'une ligne de l'export.
 
     `name` est `cut`, `valley`, `mountain`, `engrave` ou `end` :
-    `export.cut_line.thickness`, etc.
+    `export.cut_line.color`, etc. L'épaisseur est celle de `export.lines.thickness`, et les
+    pointillés, ceux de `export.lines.dashes` si le trait n'a pas les siens.
     """
     line = getattr(c.export, f"{name}_line")
-    return line.thickness, hex_color(line.color), line.dashes
+    dashes: str = getattr(line, "dashes", c.export.lines.dashes)
+    return c.export.lines.thickness, hex_color(line.color), dashes
 
 
 def sheet_size(material: str) -> tuple[float, float]:

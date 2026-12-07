@@ -37,6 +37,7 @@ from kijuma.nest import (
     double_fold,
     end_line,
     hex_color,
+    line_style,
     nest,
     used_length,
 )
@@ -329,11 +330,9 @@ def test_svg_lines_use_the_configured_dashes(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Chaque type de calque a les pointillés de la config, continu s'ils sont vides."""
-    monkeypatch.setattr(c.export.valley_line, "thickness", 0.5)
-    monkeypatch.setattr(c.export.valley_line, "dashes", "2 1.5")
-    monkeypatch.setattr(c.export.mountain_line, "thickness", 0.5)
+    monkeypatch.setattr(c.export.lines, "thickness", 0.5)
+    monkeypatch.setattr(c.export.valley_line, "dashes", "2 1.5", raising=False)
     monkeypatch.setattr(c.export.mountain_line, "dashes", "5 1")
-    monkeypatch.setattr(c.export.cut_line, "thickness", 0.5)
     path = tmp_path / "kijuma.svg"
     export_svg(placements, str(path), SHEET)
     root = ET.parse(path).getroot()  # noqa: S314
@@ -344,6 +343,19 @@ def test_svg_lines_use_the_configured_dashes(
     assert dashes["Vallee"] == {"2 1.5"}
     assert dashes["Montagne"] == {"5 1"}
     assert dashes["Decoupe"] == {None}
+
+
+def test_lines_without_their_own_dashes_take_the_default_ones(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`export.lines.dashes` est celui des traits qui ne définissent pas `dashes`."""
+    monkeypatch.setattr(c.export.lines, "dashes", "3 1")
+    assert line_style("cut")[2] == "3 1"
+    assert line_style("engrave")[2] == "3 1"
+    # `mountain_line` a ses propres pointillés
+    assert line_style("mountain")[2] == c.export.mountain_line.dashes
+    monkeypatch.setattr(c.export.mountain_line, "dashes", "5 1")
+    assert line_style("mountain")[2] == "5 1"
 
 
 def test_svg_has_the_size_of_the_sheet(placements: list[Placement], tmp_path: Path) -> None:
@@ -811,9 +823,9 @@ def test_back_text_is_engraved_on_the_back_panel_of_the_pattern() -> None:
     upright = outline.size.Y > outline.size.X
     sizes = (box.size.X, box.size.Y) if upright else (box.size.Y, box.size.X)
     assert pytest.approx((text.size.X, text.size.Y), abs=1e-3) == sizes
-    # Il est centré sur l'axe du présentoir, à `back_text.height` au-dessus du rivet, dont
+    # Il est centré sur l'axe du présentoir, à `back_text.y` au-dessus du rivet, dont
     # l'arc du haut est à `top_arc_radius` du dessus du patron
-    height, radius = c.merit_profile.back_text.height, top_arc_radius()
+    height, radius = c.merit_profile.back_text.y, top_arc_radius()
     # Le dépliage pose le panneau dans un sens qui dépend de la forme : debout, ou tourné
     # d'un quart de tour vers la gauche, le haut du présentoir étant alors à gauche
     along = (lambda v: v.X) if upright else (lambda v: v.Y)
@@ -988,7 +1000,8 @@ def test_wrap_slits_are_cut_lines_on_the_wrap() -> None:
     boxes = [w.bounding_box() for w in slits]
     assert all(piece.outline.is_inside(b.center()) for b in boxes)
     assert (boxes[0].center() - boxes[1].center()).length == pytest.approx(
-        c.merit_profile.proposal_slots.spacing
+        c.accessories.proposal_sheets.height
+        + 2 * c.merit_profile.proposal_slots.gap
         - (
             c.merit_profile.proposal_slots.arc_width / 2
             - c.merit_profile.proposal_slots.arc_offset

@@ -1,12 +1,12 @@
 # Types des valeurs de `config.yml`, générés par `uv run poe stub`
 
 class _ViewerAnimation:
-    dial_duration: int
+    dial_duration: float
     step_pause: float
-    final_pause: int
-    end_pause: int
+    final_pause: float
+    end_pause: float
     votes: tuple[int, ...]
-    booklet_pages_travel_angle: int
+    booklet_pages_travel_angle: float
 
 class _ViewerUi:
     theme: str
@@ -23,30 +23,30 @@ class _AssemblyEngraving:
     color: str
 
 class _AssemblyPositions:
-    x_gap: int
-    y_gap: int
+    x_gap: float
+    y_gap: float
 
 class _MaterialsCardboard:
-    thickness: int
+    thickness: float
     label: str
     color: str
 
 class _MaterialsPaper:
-    grammage: int
+    grammage: float
     label: str
     color: str
 
 class _MaterialsColoredPaper:
     labels: tuple[str, ...]
     colors: tuple[str, ...]
-    sizes: tuple[dict[str, int], ...]
+    sizes: tuple[dict[str, float], ...]
 
 class _MaterialsRivets:
     label: str
     color: str
-    diam: int
-    head_diam: int
-    head_thickness: int
+    diam: float
+    head_diam: float
+    head_thickness: float
 
 class _ConstructionFillet:
     large: float
@@ -58,88 +58,88 @@ class _ConstructionBend:
 class _MeritProfileGeneral:
     group_label: str
     amount: int
-    rivet_length: int
+    rivet_length: float
 
 class _MeritProfileDisplayStand:
     group_label: str
-    width: int
-    window_margin: int
+    width: float
+    window_margin: float
 
 class _MeritProfileFoot:
-    width: int
-    tab_width: int
-    tab_depth: int
-    x: int
-    y: int
+    width: float
+    tab_width: float
+    tab_depth: float
+    x: float
+    y: float
 
 class _MeritProfileWedge:
-    width: int
-    height: int
-    inset: int
-    angle: int
-    notch_position: int
+    width: float
+    height: float
+    inset: float
+    angle: float
+    notch_position: float
 
 class _MeritProfileDials:
     group_label: str
-    travel: int
-    diameter: int
-    disc_diameter: int
-    cut_angle: int
-    tab_height: int
-    smiley_size: int
-    outer_angle: int
-    window_width: int
-    window_angle: int
-    window_margin: int
+    travel: float
+    diameter: float
+    disc_diameter: float
+    cut_angle: float
+    tab_height: float
+    smiley_size: float
+    outer_angle: float
+    window_width: float
+    window_angle: float
+    window_margin: float
 
 class _MeritProfileBackdrop:
     group_label: str
-    slot_margin: int
+    slot_margin: float
 
 class _MeritProfileStrip:
-    right_width: int
+    right_width: float
     stop: float
-    barb: int
-    overhang: int
-    notch_size: int
-    corner_window: int
-    corner_play: int
-    corner_gap: int
+    barb: float
+    overhang: float
+    notch_play: float
+    corner_window: float
+    corner_play: float
+    corner_gap: float
 
 class _MeritProfileBackText:
-    size: int
-    height: int
+    size: float
+    y: float
     template: str
     date_format: str
-    spacing: int
+    spacing: float
 
 class _MeritProfileProposalSlots:
-    spacing: int
-    y: int
-    width: int
-    arc_width: int
-    arc_offset: int
+    gap: float
+    y: float
+    width: float
+    arc_width: float
+    arc_offset: float
 
 class _MeritProfileDipstickSlots:
-    diameter: int
-    tail: int
+    diameter: float
+    tail: float
 
 class _BookletGeneral:
     group_label: str
     amount: int
-    width: int
-    height: int
+    width: float
+    height: float
     rivet_inset: float
-    rivet_length: int
+    rivet_length: float
 
 class _BookletCover:
     group_label: str
-    notch_rib: int
+    notch_rib: float
 
 class _BookletPages:
     group_label: str
-    smiley_size: int
-    smiley_gap: int
+    smiley_size: float
+    smiley_gap: float
 
 class _BookletTabs:
     height: float
@@ -153,8 +153,8 @@ class _AccessoriesDipsticks:
     floor_group_label: str
     participants: tuple[int, ...]
     ear_length: float
-    bottom_depth: int
-    notch_width: int
+    bottom_depth: float
+    notch_width: float
     tick_length: float
     digit_size: float
     digit_gap: float
@@ -164,71 +164,66 @@ class _AccessoriesProposalSheets:
     group_label: str
     floor_group_label: str
     propositions: tuple[str, ...]
-    width: int
+    width: float
     height: float
-    text_size: int
-    corner_size: int
+    text_size: float
+    corner_size: float
 
 class _AccessoriesTestBoard:
     group_label: str
     amount: int
-    width: int
-    height: int
-    margin: int
-    fold_gap: int
-    fold_angle: int
-    zigzag_step: int
-    zigzag_amplitude: int
+    width: float
+    height: float
+    margin: float
+    fold_gap: float
+    fold_angle: float
+    zigzag_step: float
+    zigzag_amplitude: float
 
 class _ExportCardboardSheet:
     enable: bool
-    width: int
-    height: int
+    width: float
+    height: float
     mirror: bool
 
 class _ExportPaperSheet:
     enable: bool
-    width: int
-    height: int
+    width: float
+    height: float
     by_color: bool
     double_sided: bool
 
 class _ExportPdf:
     enable: bool
     line_thickness: float
-    label_size: int
+    label_size: float
 
 class _ExportNesting:
-    margin: int
-    gap: int
+    margin: float
+    gap: float
+
+class _ExportLines:
+    thickness: float
+    dashes: str
 
 class _ExportCutLine:
-    thickness: float
     color: str
-    dashes: str
 
 class _ExportValleyLine:
-    thickness: float
     color: str
-    dashes: str
-    gap: int
+    gap: float
 
 class _ExportMountainLine:
-    thickness: float
     color: str
     dashes: str
-    gap: int
+    gap: float
 
 class _ExportEngraveLine:
-    thickness: float
     color: str
-    dashes: str
 
 class _ExportEndLine:
-    thickness: float
     color: str
-    dashes: str
-    min_free: int
+    min_free: float
 
 class _Viewer:
     animation: _ViewerAnimation
@@ -279,6 +274,7 @@ class _Export:
     paper_sheet: _ExportPaperSheet
     pdf: _ExportPdf
     nesting: _ExportNesting
+    lines: _ExportLines
     cut_line: _ExportCutLine
     valley_line: _ExportValleyLine
     mountain_line: _ExportMountainLine

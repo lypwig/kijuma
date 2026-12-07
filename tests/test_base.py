@@ -395,22 +395,24 @@ def test_wrap_circular_slit_follows_the_bottom_of_the_dipstick(body: Solid) -> N
 def test_wrap_horizontal_slits_have_their_own_width() -> None:
     """Chaque fente horizontale a sa largeur, centrée sur le rivet."""
     slots = c.merit_profile.proposal_slots
-    middle = -c.merit_profile.display_stand.width / 2 + slots.y
+    middle = -slots.y
+    edge = c.accessories.proposal_sheets.height / 2 + slots.gap
     for slit, side in zip(wrap_slits(), (-1, 1), strict=True):
         box = slit.bounding_box()
         assert pytest.approx(slots.width, abs=TOLERANCE) == box.size.X
         assert pytest.approx(0, abs=TOLERANCE) == box.center().X
         # Le trait est à la moitié de l'écart du milieu, et l'arc va vers le centre
-        edge = middle + side * slots.spacing / 2
+        line = middle + side * edge
         bulge = slots.arc_width / 2 - slots.arc_offset
         assert pytest.approx(bulge, abs=TOLERANCE) == box.size.Y
-        assert (box.max.Y if side > 0 else box.min.Y) == pytest.approx(edge, abs=TOLERANCE)
+        assert (box.max.Y if side > 0 else box.min.Y) == pytest.approx(line, abs=TOLERANCE)
 
 
 def test_wrap_horizontal_slits_have_a_shifted_arc_and_no_fillet() -> None:
     """Chaque fente est 2 traits, 2 congés et un arc dont le centre est décalé."""
     slots = c.merit_profile.proposal_slots
-    middle = -c.merit_profile.display_stand.width / 2 + slots.y
+    middle = -slots.y
+    edge = c.accessories.proposal_sheets.height / 2 + slots.gap
     for slit, side in zip(wrap_slits(), (-1, 1), strict=True):
         circles = [e for e in slit.edges() if e.geom_type == GeomType.CIRCLE]
         (arc,) = [e for e in circles if e.radius == pytest.approx(slots.arc_width / 2)]
@@ -426,13 +428,13 @@ def test_wrap_horizontal_slits_have_a_shifted_arc_and_no_fillet() -> None:
         center = arc.arc_center
         assert pytest.approx(0, abs=TOLERANCE) == center.X
         assert pytest.approx(
-            middle + side * (slots.spacing / 2 + slots.arc_offset),
+            middle + side * (edge + slots.arc_offset),
             abs=0.01,
         ) == (center.Y)
         # Et l'arc dépasse du trait vers le centre du libellé
         box = arc.bounding_box()
         assert (box.min.Y if side > 0 else box.max.Y) == pytest.approx(
-            middle + side * (slots.spacing / 2 + slots.arc_offset - slots.arc_width / 2),
+            middle + side * (edge + slots.arc_offset - slots.arc_width / 2),
             abs=TOLERANCE,
         )
 
@@ -604,9 +606,9 @@ def test_back_text_can_have_several_lines(monkeypatch: pytest.MonkeyPatch) -> No
     box = Compound(back_strokes()).bounding_box()
     # Les lignes se suivent vers le bas : 2 lignes sont moins hautes que 4
     assert box.size.Y + c.merit_profile.back_text.spacing < one.size.Y
-    # Elles restent centrées sur l'axe, à `back_text.height` au-dessus de l'axe des cadrans
+    # Elles restent centrées sur l'axe, à `back_text.y` au-dessus de l'axe des cadrans
     assert pytest.approx(0, abs=TOLERANCE) == box.center().X
-    assert pytest.approx(c.merit_profile.back_text.height, abs=TOLERANCE) == box.center().Y
+    assert pytest.approx(c.merit_profile.back_text.y, abs=TOLERANCE) == box.center().Y
 
 
 def test_back_text_must_fit_under_the_top_arc(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -615,7 +617,7 @@ def test_back_text_must_fit_under_the_top_arc(monkeypatch: pytest.MonkeyPatch) -
     with pytest.raises(ValueError, match="trop grand"):
         back_strokes()
     monkeypatch.undo()
-    monkeypatch.setattr(c.merit_profile.back_text, "height", top_arc_radius())
+    monkeypatch.setattr(c.merit_profile.back_text, "y", top_arc_radius())
     with pytest.raises(ValueError, match="trop grand"):
         back_strokes()
 
@@ -643,14 +645,14 @@ def test_back_text_is_engraved_on_the_outer_face_of_the_back_panel() -> None:
         assert vertex.Z > 0
     box = text.bounding_box()
     assert pytest.approx(0, abs=TOLERANCE) == box.center().X
-    assert pytest.approx(c.merit_profile.back_text.height, abs=TOLERANCE) == box.center().Z
+    assert pytest.approx(c.merit_profile.back_text.y, abs=TOLERANCE) == box.center().Z
     assert hypot(box.max.X, box.max.Z) < top_arc_radius()
 
 
 def test_corner_marks_frame_the_proposal_sheet() -> None:
     """Les 2 coins du haut de la feuille sont des L arrondis, de `corner_size` de côté."""
     sheet = c.accessories.proposal_sheets
-    middle = -c.merit_profile.display_stand.width / 2 + c.merit_profile.proposal_slots.y
+    middle = -c.merit_profile.proposal_slots.y
     marks = wrap_corner_marks()
     assert len(marks) == 2  # noqa: PLR2004
     corners = set()
@@ -1186,6 +1188,6 @@ def test_notch_play_clears_the_square_corners_of_the_tab(
     # Le même jeu sur la longueur et sur la largeur, juste assez pour ne pas toucher
     assert play == pytest.approx(corner * notch_round(junc.thickness))
 
-    # `strip.notch_size` n'y change rien : il ne règle que les fenêtres des tenons
-    monkeypatch.setattr(c.merit_profile.strip, "notch_size", 0.3)
+    # `strip.notch_play` n'y change rien : il ne règle que les fenêtres des tenons
+    monkeypatch.setattr(c.merit_profile.strip, "notch_play", 0.3)
     assert junction() == junc

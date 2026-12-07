@@ -53,7 +53,7 @@ def label_location() -> Location:
         (
             0,
             0,
-            -u.base_half + c.merit_profile.proposal_slots.y,
+            -c.merit_profile.proposal_slots.y,
         ),
     )
 

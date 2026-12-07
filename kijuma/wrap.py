@@ -22,6 +22,16 @@ def wrap_slot_arc() -> Edge:
     )
 
 
+def slot_edge() -> float:
+    """
+    Retourne la distance du milieu des fentes horizontales à chacune d'elles.
+
+    C'est la moitié de la hauteur de la feuille de proposition, plus le jeu
+    `merit_profile.proposal_slots.gap` entre son bord et la fente.
+    """
+    return c.accessories.proposal_sheets.height / 2 + c.merit_profile.proposal_slots.gap
+
+
 def wrap_slot_horizontal(side: int) -> Wire:
     """
     Retourne le trait de la fente horizontale du côté `side` (-1 bas, 1 haut) du libellé.
@@ -36,7 +46,7 @@ def wrap_slot_horizontal(side: int) -> Wire:
     """
     slots = c.merit_profile.proposal_slots
     radius = slots.arc_width / 2
-    y = -u.base_half + slots.y + side * slots.spacing / 2
+    y = -slots.y + side * slot_edge()
     reach = slots.width / 2
     if slots.arc_offset >= radius:
         message = (
@@ -177,7 +187,7 @@ def wrap_corner_marks() -> list[Wire]:
             f"rayon des gros arrondis, construction.fillet.large ({radius:.4g})"
         )
         raise ValueError(message)
-    middle = -u.base_half + c.merit_profile.proposal_slots.y
+    middle = -c.merit_profile.proposal_slots.y
     marks = []
     for sx in (-1, 1):
         for sy in (1,):
@@ -235,11 +245,11 @@ def back_strokes() -> list[Wire]:
     Retourne les traits du texte du dos, tel qu'on le lit de l'extérieur, derrière.
 
     Le texte est horizontal, centré sur l'axe du présentoir, et son milieu est à
-    `merit_profile.back_text.height` au-dessus de l'axe des cadrans. Il est donné dans le
+    `merit_profile.back_text.y` au-dessus du rivet. Il est donné dans le
     repère de la face arrière : x vers la droite et y vers le haut, vus de derrière.
     """
     size, spacing = c.merit_profile.back_text.size, c.merit_profile.back_text.spacing
-    shift = Location((0, c.merit_profile.back_text.height, 0))
+    shift = Location((0, c.merit_profile.back_text.y, 0))
     strokes = [stroke.moved(shift) for stroke in text_strokes(back_text(), size, spacing)]
 
     # Il doit tenir dans le panneau arrière, sous l'arc du haut
@@ -247,7 +257,7 @@ def back_strokes() -> list[Wire]:
     if any(hypot(v.X, v.Y) > limit for stroke in strokes for v in stroke.vertices()):
         message = (
             "Le texte du dos est trop grand : il dépasse du haut du panneau arrière, "
-            "réduisez `merit_profile.back_text.height` ou sa taille"
+            "réduisez `merit_profile.back_text.y` ou sa taille"
         )
         raise ValueError(message)
     return strokes

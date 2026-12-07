@@ -191,12 +191,22 @@ def reload_config_file() -> bool:
     return True
 
 
-def type_of(value: object) -> str:
-    """Retourne le type, écrit pour le stub, d'une valeur de la config."""
+COUNTS = {"amount", "participants", "votes", "digit_step_from"}  # valeurs entières
+
+
+def type_of(value: object, key: str = "") -> str:
+    """
+    Retourne le type, écrit pour le stub, d'une valeur de la config.
+
+    Les nombres sont tous des `float` : `10` et `10.0` ne changent pas le type. Seuls les
+    décomptes, dont la clé est dans `COUNTS`, restent des `int`.
+    """
     if isinstance(value, tuple):
-        return f"tuple[{type_of(value[0]) if value else 'str'}, ...]"
+        return f"tuple[{type_of(value[0], key) if value else 'str'}, ...]"
     if isinstance(value, dict):
-        return f"dict[str, {type_of(next(iter(value.values())))}]"
+        return f"dict[str, {type_of(next(iter(value.values())), key)}]"
+    if isinstance(value, int | float) and not isinstance(value, bool):
+        return "int" if key in COUNTS and isinstance(value, int) else "float"
     return type(value).__name__
 
 
@@ -212,7 +222,9 @@ def stub_text() -> str:
         group = option.path[:-1]
         for depth in range(1, len(group) + 1):  # la section, puis le groupe
             groups.setdefault(group[:depth], [])
-        groups[group].append(f"    {option.path[-1]}: {type_of(option.value)}")
+        groups[group].append(
+            f"    {option.path[-1]}: {type_of(option.value, option.path[-1])}",
+        )
     for path in groups:
         if len(path) > 1:  # le groupe est un attribut de sa section
             groups[path[:-1]].append(f"    {path[-1]}: {class_name(path)}")

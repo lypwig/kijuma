@@ -65,8 +65,8 @@ materials:
 
   # Papier de couleur : un par mention des cadrans, dans l'ordre
   colored_paper:
-    labels: ["Excellent", "Bien", "Passable", "Mauvais", "À rejeter"] # labels
-    colors: ["061", "8c4", "fe1", "f80", "d11"] # couleurs
+    labels: ["Excellent", "Bien", "Passable", "Mauvais", "À rejeter"]
+    colors: ["061", "8c4", "fe1", "f80", "d11"]
     sizes: # taille de la feuille de chaque couleur, avec `export.paper_sheet.by_color`
       - { width: 297, height: 210 } # Excellent
       - { width: 297, height: 210 } # Bien
@@ -104,7 +104,7 @@ merit_profile:
   # Paramètres globaux
   general:
     group_label: "Profil de mérite"
-    amount: 2 # nombre de profils de mérite exportés (présentoir et cadrans)
+    amount: 1 # nombre de profils de mérite exportés (présentoir et cadrans)
     rivet_length: 5 # espace entre les 2 têtes du rivet
 
   # Présentoir (pièce principale du profil de mérite)
@@ -159,7 +159,7 @@ merit_profile:
     stop: 2.5 # largeur des butées des tenons, de part et d'autre du bec
     barb: 1 # élargissement du bec dans la fenêtre, puis rétrécissement derrière
     overhang: 1 # dépassement du bec derrière le panneau arrière
-    notch_size: 0 # jeu horizontal entre les tenons et leur fenêtre, et dans la fente du fond
+    notch_play: 0 # jeu horizontal entre les tenons et leur fenêtre, et dans la fente du fond
     corner_window: 15 # largeur des tenons du bas, à droite et à gauche
     corner_play: 1 # jeu entre les tenons du bas et le diamètre extérieur des cadrans
     corner_gap: 12 # écart entre les tenons du bas et la découpe oblique
@@ -167,22 +167,22 @@ merit_profile:
   # Texte gravé sur la face extérieure du panneau arrière, en haut du présentoir
   back_text:
     size: 3
-    height: 85 # hauteur du milieu du texte, au-dessus de l'axe des cadrans
+    y: 85 # écart du milieu du texte au rivet, vers le haut
     template: "{{description}}\n{{title}} v{{version}}\n{{url}}\n{{date}}"
     date_format: "%d/%m/%Y"
     spacing: 5 # écart entre deux lignes
 
   # Fentes horizontales (permettant de maintenir la feuille de proposition)
   proposal_slots:
-    spacing: 54 # écart entre les fentes horizontales, haute et basse
-    y: 47 # hauteur du milieu entre les fentes en partant du bas
+    gap: 0.75 # jeu entre le bord de la feuille de proposition et chaque fente, haute et basse
+    y: 58 # écart du milieu entre les fentes au rivet, vers le bas
     width: 60 # largeur des fentes, indépendante de celle des feuilles de proposition
     arc_width: 30 # largeur de l'arc de cercle au milieu de chaque fente, vers le centre
     arc_offset: 10 # décalage du centre de l'arc vers l'extérieur
 
   # Fente circulaire (permettant de maintenir la jauge)
   dipstick_slots:
-    diameter: 50
+    diameter: 50 # diamètre de l'arc de cercle
     tail: 10 # longueur des traits horizontaux qui prolongent l'arc
 
 # ==============
@@ -193,7 +193,7 @@ booklet:
   # Paramètres globaux
   general:
     group_label: "Livret"
-    amount: 2 # nombre de livrets exportés
+    amount: 1 # nombre de livrets exportés
     width: 90
     height: 75
     rivet_inset: 7.5 # distance du rivet au coin haut gauche
@@ -250,7 +250,7 @@ accessories:
   # Platines de test
   test_board:
     group_label: "Platine de test"
-    amount: 3 # nombre de platines de test (toujours exportées sur la 1ère feuille)
+    amount: 1 # nombre de platines de test (toujours exportées sur la 1ère feuille)
     width: 50
     height: 30
     margin: 2 # marge entre les gravures et le bord
@@ -290,35 +290,32 @@ export:
     margin: 10 # marge entre les pièces et le bord de la feuille
     gap: 4 # écart minimal entre deux pièces
 
+  # Épaisseur et pointillés de tous les traits : découpe, plis, gravure et fin du rangement.
+  # Un type de trait qui définit `dashes` (comme `mountain_line`) a ses propres pointillés
+  lines:
+    thickness: 0.001
+    dashes: "" # pointillés svg par défaut (ex. "2 3" ; "" = trait continu)
+
   # Trait de découpe
   cut_line:
-    thickness: 0.001
     color: "f00"
-    dashes: "" # pointillés svg (ex. "2 3" ; "" = trait continu)
 
   # Trait de pli vallée
   valley_line:
-    thickness: 0.001
     color: "0ff"
-    dashes: ""
     gap: 1 # écart entre les 2 lignes parallèles (0 pour une seule ligne)
 
   # Trait de pli montagne
   mountain_line:
-    thickness: 0.001
     color: "00f"
     dashes: ".1 5"
     gap: 1
 
   # Trait de gravure
   engrave_line:
-    thickness: 0.001
     color: "0f0"
-    dashes: ""
 
   # Ligne de fin du rangement
   end_line:
-    thickness: 0.001
     color: "000"
-    dashes: ""
     min_free: 5 # % de feuille libre à partir duquel tracer la ligne
