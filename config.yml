@@ -228,13 +228,13 @@ accessories:
   dipsticks:
     group_label: "Jauge"
     floor_group_label: "Jauges" # groupe des jauges au sol
-    participants: [5, 10, 11, 12] # nombre de participants mentionnés sur les jauges
+    participants: [5, 20, 21, 40] # nombre de participants mentionnés sur les jauges
     ear_length: 2.5 # avancée des excroissances de part et d'autre de la jauge
-    bottom_depth: 5 # distance entre le centre du rivet et le bas de la jauge
+    bottom_depth: 8 # distance entre le centre du rivet et le bas de la jauge
     notch_width: 10 # largeur de l'encoche en bas de la jauge
-    tick_length: 1.5 # longueur des petits traits
-    digit_size: 3.5 # hauteur des chiffres
-    digit_gap: 1.5 # distance entre le bout intérieur des traits et les chiffres
+    tick_length: 2 # longueur des petits traits
+    digit_size: 5 # hauteur des chiffres
+    digit_gap: 2 # distance entre le bout intérieur des traits et les chiffres
     digit_step_from: 21 # nombre de participants dès lequel un chiffre sur 2 est gravé
 
   # Feuilles de proposition
@@ -251,7 +251,7 @@ accessories:
   test_board:
     group_label: "Platine de test"
     amount: 1 # nombre de platines de test (toujours exportées sur la 1ère feuille)
-    width: 50
+    width: 60
     height: 30
     margin: 2 # marge entre les gravures et le bord
     fold_gap: 10 # écart entre les 2 traits de pliage : un pli vallée et un pli montagne
