@@ -13,7 +13,7 @@ from kijuma.foot import foot_axes, foot_position, window_height
 from kijuma.pieces import backdrop_pieces
 from kijuma.strips import back_window_level, strips
 
-TOLERANCE = 0.01  # mm
+from .helpers import TOLERANCE
 
 
 @pytest.fixture(scope="module")
@@ -32,7 +32,7 @@ def test_backdrop_is_a_half_disc_with_a_hole_and_a_slot(outline: Face) -> None:
     assert -c.merit_profile.backdrop.slot_margin - c.materials.rivets.diam < box.min.Y
     assert pi * u.tab_base_radius**2 / 2 < outline.area < 0.65 * pi * u.tab_base_radius**2
     lengths = sorted(w.length for w in outline.inner_wires())
-    assert len(lengths) == 2  # noqa: PLR2004 - le rivet, et la fente
+    assert len(lengths) == 2
     assert pytest.approx(pi * c.materials.rivets.diam, abs=TOLERANCE) == lengths[0]
 
 
@@ -69,7 +69,7 @@ def test_bottom_edges_are_tangent_to_the_ring_around_the_rivet(outline: Face) ->
     joints = [
         v for v in wire.vertices() if hypot(v.X, v.Y) == pytest.approx(ring, abs=TOLERANCE)
     ]
-    assert len(joints) == 2  # noqa: PLR2004 - un à gauche, un à droite
+    assert len(joints) == 2
     for joint in joints:
         first, second = (e for e in wire.edges() if e.distance_to(joint) < TOLERANCE)
         point = Vector(joint.X, joint.Y, 0)

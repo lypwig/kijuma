@@ -30,7 +30,8 @@ from kijuma.booklet import (
     width as booklet_width,
 )
 
-TOLERANCE = 0.01  # mm
+from .helpers import TOLERANCE
+
 EYE_MIN_HEIGHT = 0.4  # mm, hauteur minimale de l'œil d'un smiley
 PAGE_FACES = ("avant", "arrière")  # un feuillet a deux faces, et un arc par face
 FLAT = 0.99  # composante minimale de la normale d'une face parallèle au plan XZ
@@ -245,7 +246,7 @@ def test_fold_is_bent_like_the_base(cover: Shape) -> None:
         if e.geom_type == GeomType.CIRCLE
         and e.radius == pytest.approx(c.construction.bend.radius, abs=TOLERANCE)
     ]
-    assert len(arcs) == 4  # noqa: PLR2004 - 2 plis, vus de chaque bout de la couverture
+    assert len(arcs) == 4
     assert {round(a.arc_center.Z, 3) for a in arcs} == {round(fold_height(), 3)}
     assert spine_width() > 0
     box = cover.bounding_box()
@@ -302,7 +303,7 @@ def test_notches_are_only_arcs_down_to_the_fold(cover: Shape) -> None:
         e
         for e in cover.edges()
         if e.geom_type == GeomType.LINE
-        and abs(e.tangent_at(0.5).Z) > 0.5  # noqa: PLR2004 - plutôt vertical que horizontal
+        and abs(e.tangent_at(0.5).Z) > 0.5
         and e.center().X < box.min.X + 1
         and fold_height() < e.center().Z < tabs_top()
     ]
@@ -570,7 +571,7 @@ def test_smileys_are_engraved_on_the_front_of_their_page() -> None:
             == mark.bounding_box().max.Y
         )
         assert pytest.approx(0, abs=TOLERANCE) == mark.bounding_box().size.Y
-        assert len(mark.wires()) == 3  # noqa: PLR2004 - 2 yeux, 1 bouche
+        assert len(mark.wires()) == 3
 
 
 def test_each_smiley_is_on_the_tab_seen_through_its_notch(engraving: Shape) -> None:
@@ -578,7 +579,7 @@ def test_each_smiley_is_on_the_tab_seen_through_its_notch(engraving: Shape) -> N
     left = center_x() - booklet_width() / 2
     for rank in range(len(c.materials.colored_paper.labels)):
         wires = smiley_wires(engraving, rank)
-        assert len(wires) == 3  # noqa: PLR2004 - 2 yeux, 1 bouche
+        assert len(wires) == 3
         box = Compound(wires).bounding_box()
         assert left + c.booklet.pages.smiley_gap - TOLERANCE <= box.min.X
         assert (

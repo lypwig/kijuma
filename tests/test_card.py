@@ -117,7 +117,7 @@ def test_card_bottom_is_straight_with_a_triangular_notch() -> None:
         and abs(e.start_point().X - e.end_point().X) < TOLERANCE
         and abs(e.center().X) > half + 8
     ]
-    assert len(sides) == 2  # noqa: PLR2004
+    assert len(sides) == 2
     for side in sides:
         assert pytest.approx(reach, abs=TOLERANCE) == abs(side.center().X)
 
@@ -234,7 +234,7 @@ def test_long_line_is_interrupted_where_it_passes_over_a_digit(
     pieces = [
         t for t in card_ticks() if abs(tilt_of(t) - long_angles()[0]) < ANGLE_TOLERANCE
     ]
-    assert len(pieces) == 2  # noqa: PLR2004
+    assert len(pieces) == 2
     # Le vide entre les morceaux englobe le chiffre, avec le jeu autour
     first = Compound(digit_groups()[0])
     assert (
@@ -353,7 +353,7 @@ def test_card_of_a_given_count_leaves_the_default_untouched() -> None:
     few, many = card(5), card(40)
     assert len(many.children[1].wires()) > len(few.children[1].wires())
     with participants(7):
-        assert card_module.PARTICIPANTS_AMOUNT == 7  # noqa: PLR2004
+        assert card_module.PARTICIPANTS_AMOUNT == 7
     assert before == card_module.PARTICIPANTS_AMOUNT
 
 

@@ -9,7 +9,7 @@ from kijuma import config as c
 from kijuma import utils as u
 from kijuma.dial import dial, dial_angle, dial_sheet
 
-TOLERANCE = 0.01  # mm
+from .helpers import TOLERANCE
 
 
 def test_dial_angle_follows_the_rank() -> None:
@@ -38,7 +38,7 @@ def test_dial_has_only_the_rivet_hole_and_the_window(index: int) -> None:
     flat, _ = unfold(sheet.sheet_local, sheet_parameters=sheet.sheet_parameters)
     (face,) = flat.faces()
     holes = face.inner_wires()
-    assert len(holes) == 2  # noqa: PLR2004
+    assert len(holes) == 2
     assert any(
         h.length == pytest.approx(pi * c.materials.rivets.diam, abs=TOLERANCE)
         for h in holes

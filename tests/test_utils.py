@@ -58,7 +58,7 @@ def test_engrave_gives_lines_the_engraving_style() -> None:
     plane = Plane.XZ.offset(1)
     line = Wire([Edge.make_line((0, 0), (2, 0))])
     engraving = u.engrave([line, line.moved(Location((0, 1, 0)))], plane)
-    assert len(engraving.wires()) == 2  # noqa: PLR2004
+    assert len(engraving.wires()) == 2
     assert not engraving.solids()
     box = engraving.bounding_box()
     # Le plan XZ a sa normale vers -Y : les lignes sont à y = -1

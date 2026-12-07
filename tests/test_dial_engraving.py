@@ -121,7 +121,7 @@ def test_arc_is_centered_on_the_rivet_at_the_base_of_the_tabs(rank: int) -> None
     )
     angles = [(degrees(atan2(z, x)) - 180) % 360 for x, z in points]
     assert pytest.approx(rank * u.tab_step_angle - foot, abs=0.1) == min(angles)
-    assert max(angles) > 179  # noqa: PLR2004
+    assert max(angles) > 179
 
 
 def test_smileys_follow_their_dial_and_rest_on_its_front_face() -> None:

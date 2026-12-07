@@ -28,4 +28,4 @@ Les tests [Pytest](https://docs.pytest.org/) permettent de vérifier la non-inte
 
 ## Stubs
 
-Le typage de la config (`config.pyi`) se régénère avec `uv run poe stub` quand `config.yml` change.
+Le typage de la config (`config.pyi`) se régénère avec `uv run poe stub` quand `config.yml` change ; `uv run poe check` le régénère aussi avant de vérifier les types.

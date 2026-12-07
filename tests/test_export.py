@@ -652,7 +652,7 @@ def test_cover_is_one_strip_with_two_folds() -> None:
     assert pytest.approx(2 * flap + 2 * bend_length() + spine_width()) == box.size.Y
     # Les plis de la couverture sont des plis montagne
     assert not piece.folds
-    assert len(piece.mountain_folds) == 2  # noqa: PLR2004
+    assert len(piece.mountain_folds) == 2
     # Chaque pli est sur toute la largeur, au milieu d'un pli de la couverture
     for fold in piece.mountain_folds:
         assert fold.length == pytest.approx(booklet_width())
@@ -660,7 +660,7 @@ def test_cover_is_one_strip_with_two_folds() -> None:
     gap = first.center().Y - second.center().Y
     assert gap == pytest.approx(bend_length() + spine_width())
     # Les deux trous de rivet sont à découper
-    assert len(piece.cuts) == 3  # noqa: PLR2004
+    assert len(piece.cuts) == 3
     assert not piece.engravings
 
 
@@ -680,7 +680,7 @@ def test_paper_pieces_have_the_booklet_pages() -> None:
         c.materials.colored_paper.labels,
     )
     for page in pages:
-        assert len(page.cuts) == 2  # le contour et le trou du rivet  # noqa: PLR2004
+        assert len(page.cuts) == 2  # le contour et le trou du rivet
 
 
 def test_flat_placement_brings_the_sketch_onto_the_flat_pattern() -> None:
@@ -763,7 +763,7 @@ def test_booklets_amount_defaults_to_the_config() -> None:
     """Sans nombre donné, le livret est exporté `booklet.general.amount` fois."""
     with patch.object(c.booklet.general, "amount", 2):
         covers = labelled(flat_pieces(), c.booklet.cover.group_label)
-    assert len(covers) == 2  # noqa: PLR2004
+    assert len(covers) == 2
 
 
 def test_zero_booklets_exports_none() -> None:
@@ -945,7 +945,7 @@ def test_calibration_pieces_follow_their_amount() -> None:
     """Il y a `test_pieces` platines, ou le nombre demandé, numérotées."""
     assert len(calibration_pieces()) == c.accessories.test_board.amount
     labels = [p.label for p in calibration_pieces(3)]
-    assert len(set(labels)) == 3  # noqa: PLR2004
+    assert len(set(labels)) == 3
     assert not calibration_pieces(0)
 
 
@@ -996,7 +996,7 @@ def test_wrap_slits_are_cut_lines_on_the_wrap() -> None:
 
     # La fente circulaire les précède : l'arc et ses 2 queues arrondies, sans épaisseur
     arc = piece.cuts[-3]
-    assert len(arc.edges()) == 7  # noqa: PLR2004
+    assert len(arc.edges()) == 7
     assert not arc.is_closed
     assert piece.outline.is_inside(arc.bounding_box().center())
 
@@ -1020,7 +1020,7 @@ def test_wrap_corner_marks_are_engraved_on_the_wrap() -> None:
     marks = [
         w
         for w in piece.engravings
-        if len(w.edges()) == 3  # noqa: PLR2004 - 2 côtés et un congé
+        if len(w.edges()) == 3
         and w.length
         == pytest.approx(
             2 * (c.accessories.proposal_sheets.corner_size - c.construction.fillet.large)
@@ -1028,7 +1028,7 @@ def test_wrap_corner_marks_are_engraved_on_the_wrap() -> None:
             abs=0.01,
         )
     ]
-    assert len(marks) == 2  # noqa: PLR2004
+    assert len(marks) == 2
     assert all(piece.outline.is_inside(w.bounding_box().center()) for w in marks)
 
 
@@ -1214,7 +1214,7 @@ def test_merit_profiles_amount_defaults_to_the_config() -> None:
             if p.label.startswith(c.merit_profile.display_stand.group_label)
         ]
         dials = [p for p in dial_pieces() if p.color == c.materials.colored_paper.labels[0]]
-    assert len(stands) == len(dials) == 2  # noqa: PLR2004
+    assert len(stands) == len(dials) == 2
 
 
 def test_zero_merit_profiles_exports_neither_stand_nor_dials() -> None:

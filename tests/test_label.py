@@ -68,7 +68,7 @@ def test_label_rests_against_wrap(paper: Solid) -> None:
     behind = Pos(0, 50, 0) * Box(1000, 100, 1000)
     assert not paper.intersect(base() & behind)
     tabs = paper.intersect(base()).solids()
-    assert len(tabs) == 2  # noqa: PLR2004
+    assert len(tabs) == 2
     assert all(t.center().Z < paper.center().Z for t in tabs)
 
 

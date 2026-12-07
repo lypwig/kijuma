@@ -4,9 +4,11 @@ from collections.abc import Callable, Generator
 from pathlib import Path
 
 import pytest
+from build123d import Solid
 
 from kijuma import config as c
 from kijuma import options
+from kijuma.base import base
 from kijuma.export import export
 
 
@@ -42,3 +44,9 @@ def export_to() -> Callable[..., None]:
         export(folder)
 
     return run
+
+
+@pytest.fixture(scope="module")
+def body() -> Solid:
+    """Retourne le corps du présentoir, construit une fois avec la configuration."""
+    return max(base().solids(), key=lambda s: s.volume)
