@@ -7,7 +7,7 @@ import webbrowser
 from collections.abc import Sequence
 from importlib.metadata import version
 from pathlib import Path
-from typing import Any
+from typing import Protocol
 
 from .options import CONFIG, use_config_file
 
@@ -28,10 +28,39 @@ def port_open(port: int, host: str = VIEWER_HOST) -> bool:
         return False
 
 
+class ViewerBrowser(Protocol):
+    """Le navigateur connecté au viewer : ce dont `Viewer` a besoin."""
+
+    def close(self) -> None:
+        """Ferme la connexion du navigateur."""
+        ...
+
+
+class ViewerState(Protocol):
+    """L'état du serveur du viewer : le navigateur connecté, s'il y en a un."""
+
+    @property
+    def browser(self) -> ViewerBrowser | None:
+        """Le navigateur connecté, ou `None`."""
+        ...
+
+
+class ViewerServer(Protocol):
+    """Le serveur du viewer, lancé dans un thread."""
+
+    def serve_forever(self) -> None:
+        """Sert jusqu'à `shutdown`."""
+        ...
+
+    def shutdown(self) -> None:
+        """Arrête le serveur."""
+        ...
+
+
 class Viewer:
     """Un OCP Viewer lancé dans un thread, dont on sait quand un navigateur s'y connecte."""
 
-    def __init__(self, state: Any, server: Any) -> None:  # noqa: ANN401
+    def __init__(self, state: ViewerState, server: ViewerServer) -> None:
         """Démarre `server`, dont `state` retient le navigateur connecté."""
         self.state = state
         self.server = server

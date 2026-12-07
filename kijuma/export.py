@@ -24,11 +24,7 @@ logger = logging.getLogger(__name__)
 
 
 CARDBOARD_FILE = "carton.svg"
-
-
 PAPER_FILE = "papier.svg"
-
-
 PDF_FILE = "apercu.pdf"
 
 

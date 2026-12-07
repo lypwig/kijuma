@@ -6,7 +6,7 @@ from dataclasses import dataclass, field, replace
 from functools import reduce
 from itertools import pairwise
 from math import ceil, hypot
-from typing import Protocol
+from typing import Literal, Protocol
 
 import numpy as np
 import numpy.typing as npt
@@ -423,7 +423,10 @@ def hex_color(color: str) -> str:
     return f"#{red:02x}{green:02x}{blue:02x}"
 
 
-def line_style(name: str) -> tuple[float, str, str]:
+LineName = Literal["cut", "valley", "mountain", "engrave", "end"]  # les types de trait
+
+
+def line_style(name: LineName) -> tuple[float, str, str]:
     """
     Retourne l'épaisseur, la couleur et les pointillés d'une ligne de l'export.
 
@@ -431,14 +434,24 @@ def line_style(name: str) -> tuple[float, str, str]:
     `export.cut_line.color`, etc. L'épaisseur est celle de `export.lines.thickness`, et les
     pointillés, ceux de `export.lines.dashes` si le trait n'a pas les siens.
     """
-    line = getattr(c.export, f"{name}_line")
+    match name:
+        case "cut":
+            line = c.export.cut_line
+        case "valley":
+            line = c.export.valley_line
+        case "mountain":
+            line = c.export.mountain_line
+        case "engrave":
+            line = c.export.engrave_line
+        case "end":
+            line = c.export.end_line
     dashes: str = getattr(line, "dashes", c.export.lines.dashes)
     return c.export.lines.thickness, hex_color(line.color), dashes
 
 
-def sheet_size(material: str) -> tuple[float, float]:
+def sheet_size(material: Literal["cardboard", "paper"]) -> tuple[float, float]:
     """Retourne la largeur et la hauteur de la feuille `cardboard` ou `paper`."""
-    sheet = getattr(c.export, f"{material}_sheet")
+    sheet = c.export.cardboard_sheet if material == "cardboard" else c.export.paper_sheet
     return sheet.width, sheet.height
 
 
