@@ -598,8 +598,8 @@ def test_main_writes_one_file_per_sheet(
     export_to: Callable[..., None],
 ) -> None:
     """Quand les pièces ne tiennent pas sur une feuille, chaque feuille a son SVG."""
-    monkeypatch.setattr(c.export.paper_sheet, "width", SMALL_SHEET[0])
-    monkeypatch.setattr(c.export.paper_sheet, "height", SMALL_SHEET[1])
+    monkeypatch.setattr(c.materials.paper, "width", SMALL_SHEET[0])
+    monkeypatch.setattr(c.materials.paper, "height", SMALL_SHEET[1])
     export_to(
         tmp_path,
         export_cardboard_sheet_enable=False,
@@ -615,7 +615,7 @@ def test_export_paper_size_overrides_the_sheet(
     tmp_path: Path,
     export_to: Callable[..., None],
 ) -> None:
-    """Avec `export_paper_sheet_*`, la feuille de papier a cette taille."""
+    """Avec `materials_paper_*`, la feuille de papier a cette taille."""
     config = {
         "export_cardboard_sheet_enable": False,
         "export_pdf_enable": False,
@@ -623,8 +623,8 @@ def test_export_paper_size_overrides_the_sheet(
     }
     export_to(
         tmp_path,
-        export_paper_sheet_width=SMALL_SHEET[0],
-        export_paper_sheet_height=SMALL_SHEET[1],
+        materials_paper_width=SMALL_SHEET[0],
+        materials_paper_height=SMALL_SHEET[1],
         **config,
     )
     small = len(list(tmp_path.iterdir()))
@@ -975,8 +975,8 @@ def test_export_test_pieces_set_the_number_of_copies(
         tmp_path,
         accessories_test_board_amount=2,
         booklet_general_amount=0,
-        export_cardboard_sheet_width=1000,
-        export_cardboard_sheet_height=700,
+        materials_cardboard_width=1000,
+        materials_cardboard_height=700,
     )
     for name, pieces in (
         (CARDBOARD_FILE, [*flat_pieces(0), *calibration_pieces(2)]),
@@ -1085,8 +1085,8 @@ def test_color_sheets_have_their_own_size(
     sizes = tuple({"width": 650 + 10 * i, "height": 480 + i} for i in range(len(labels)))
     monkeypatch.setattr(c.export.paper_sheet, "by_color", True)
     monkeypatch.setattr(c.materials.colored_paper, "sizes", sizes)
-    monkeypatch.setattr(c.export.paper_sheet, "width", 700)
-    monkeypatch.setattr(c.export.paper_sheet, "height", 500)
+    monkeypatch.setattr(c.materials.paper, "width", 700)
+    monkeypatch.setattr(c.materials.paper, "height", 500)
     expected = {
         f"papier-{label.lower().replace(' ', '-')}": (size["width"], size["height"])
         for label, size in zip(labels, sizes, strict=True)

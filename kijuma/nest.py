@@ -451,7 +451,7 @@ def line_style(name: LineName) -> tuple[float, str, str]:
 
 def sheet_size(material: Literal["cardboard", "paper"]) -> tuple[float, float]:
     """Retourne la largeur et la hauteur de la feuille `cardboard` ou `paper`."""
-    sheet = c.export.cardboard_sheet if material == "cardboard" else c.export.paper_sheet
+    sheet = c.materials.cardboard if material == "cardboard" else c.materials.paper
     return sheet.width, sheet.height
 
 

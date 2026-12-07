@@ -54,12 +54,16 @@ materials:
   # Carton
   cardboard:
     thickness: 1
+    width: 650 # largeur de la feuille de carton
+    height: 500 # hauteur de la feuille de carton
     label: "Carton"
     color: "bbb"
 
   # Papier
   paper:
     grammage: 270 # en g/m²
+    width: 700 # largeur de la feuille de papier
+    height: 500 # hauteur de la feuille de papier
     label: "Papier"
     color: "ffd"
 
@@ -267,15 +271,11 @@ export:
   # Feuille de carton
   cardboard_sheet:
     enable: true
-    width: 650
-    height: 500
     mirror: false # imprimé en miroir, pour découper verso vers le haut
 
   # Feuille de papier
   paper_sheet:
     enable: true
-    width: 700
-    height: 500
     by_color: true # une feuille par couleur (cadrans et feuillets)
     double_sided: true # jauges gravées recto et verso (2 par feuille), feuille retournée haut-bas
 

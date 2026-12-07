@@ -28,11 +28,15 @@ class _AssemblyPositions:
 
 class _MaterialsCardboard:
     thickness: float
+    width: float
+    height: float
     label: str
     color: str
 
 class _MaterialsPaper:
     grammage: float
+    width: float
+    height: float
     label: str
     color: str
 
@@ -182,14 +186,10 @@ class _AccessoriesTestBoard:
 
 class _ExportCardboardSheet:
     enable: bool
-    width: float
-    height: float
     mirror: bool
 
 class _ExportPaperSheet:
     enable: bool
-    width: float
-    height: float
     by_color: bool
     double_sided: bool
 

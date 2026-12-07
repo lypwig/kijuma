@@ -219,8 +219,8 @@ def export_paper(  # noqa: PLR0913, PLR0917
     Les platines de test sont sur la première feuille seulement. Avec
     `export.paper_sheet.by_color`, chaque couleur de cadran a ses feuilles, avec les pages
     du livret de cette couleur, dans un fichier à son nom, de la taille de
-    `materials.colored_paper.sizes` : les autres pièces sont à part, sur
-    `export.paper_sheet`.
+    `materials.colored_paper.sizes` : les autres pièces sont à part, sur la feuille de
+    `materials.paper`.
 
     Avec `export.paper_sheet.double_sided`, les jauges sont 2 par papier. Les feuilles de ce
     papier sont `-recto`, avec la gravure du recto et les découpes, et `-verso`, avec la
