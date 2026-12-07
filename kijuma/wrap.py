@@ -22,6 +22,11 @@ def wrap_slot_arc() -> Edge:
     )
 
 
+def slots_middle() -> float:
+    """Retourne la hauteur du milieu des fentes horizontales sur le rabat, sous le rivet."""
+    return -c.merit_profile.proposal_slots.y
+
+
 def slot_edge() -> float:
     """
     Retourne la distance du milieu des fentes horizontales à chacune d'elles.
@@ -46,7 +51,7 @@ def wrap_slot_horizontal(side: int) -> Wire:
     """
     slots = c.merit_profile.proposal_slots
     radius = slots.arc_width / 2
-    y = -slots.y + side * slot_edge()
+    y = slots_middle() + side * slot_edge()
     reach = slots.width / 2
     if slots.arc_offset >= radius:
         message = (
@@ -78,17 +83,10 @@ def wrap_slot_horizontal(side: int) -> Wire:
         # Le congé : tangent au trait en (sign * half, 0), puis à l'arc en `touch`
         corner = Vector(sign * half, -fillet)
         touch = center + (corner - center) * (radius / (radius + fillet))
-        bisector = (
-            Vector(0, fillet) + (center - corner) * (fillet / (radius + fillet))
-        ) / 2
-        middle = corner + bisector.normalized() * fillet
-        fillet_edge = Edge.make_three_point_arc(
-            point(sign * half, 0),
-            point(middle.X, middle.Y),
-            point(touch.X, touch.Y),
-        )
+        sides = [(sign * half, 0), (touch.X, touch.Y)]
+        start, end = (point(*p) for p in sides)
         arc_ends.append(touch)
-        edges.append(fillet_edge)
+        edges.append(u.arc_around(point(corner.X, corner.Y), start, end))
     left, right = arc_ends
     edges.insert(
         2,
@@ -136,19 +134,12 @@ def wrap_arc_slit() -> Wire:
             raise ValueError(message)
 
         # Le congé tourne vers l'extérieur : son centre est à `radius` du bas et du trait
-        center = Vector(end.X + sign * radius, bottom + radius, 0)
-        mid = center + Vector(-sign, -1, 0) * (radius * sqrt(0.5))
+        center = (end.X + sign * radius, bottom + radius)
+        top, low = (end.X, bottom + radius), (end.X + sign * radius, bottom)
         edges += [
-            Edge.make_line(end, Vector(end.X, bottom + radius, 0)),
-            Edge.make_three_point_arc(
-                (end.X, bottom + radius),
-                (mid.X, mid.Y),
-                (end.X + sign * radius, bottom),
-            ),
-            Edge.make_line(
-                (end.X + sign * radius, bottom),
-                (sign * reach, bottom),
-            ),
+            Edge.make_line(end, top),
+            u.arc_around(center, top, low),
+            Edge.make_line(low, (sign * reach, bottom)),
         ]
     return Wire(edges)
 
@@ -187,19 +178,18 @@ def wrap_corner_marks() -> list[Wire]:
             f"rayon des gros arrondis, construction.fillet.large ({radius:.4g})"
         )
         raise ValueError(message)
-    middle = -c.merit_profile.proposal_slots.y
+    middle = slots_middle()
     marks = []
     for sx in (-1, 1):
         for sy in (1,):
             # Le coin de la feuille, et le centre de son arrondi
             x, y = sx * sheet.width / 2, middle + sy * sheet.height / 2
             cx, cy = x - sx * radius, y - sy * radius
-            middle_arc = (cx + sx * radius * sqrt(0.5), cy + sy * radius * sqrt(0.5))
             marks.append(
                 Wire(
                     [
                         Edge.make_line((x - sx * size, y), (cx, y)),
-                        Edge.make_three_point_arc((cx, y), middle_arc, (x, cy)),
+                        u.arc_around((cx, cy), (cx, y), (x, cy)),
                         Edge.make_line((x, cy), (x, y - sy * size)),
                     ],
                 ),

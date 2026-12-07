@@ -99,6 +99,22 @@ def polar_point(radius: float, angle: float) -> tuple[float, float]:
     return radius * cos(radians(angle)), radius * sin(radians(angle))
 
 
+def arc_around(
+    center: tuple[float, float],
+    start: tuple[float, float],
+    end: tuple[float, float],
+) -> Edge:
+    """
+    Retourne l'arc de cercle de centre `center`, de `start` à `end` (moins d'un demi-tour).
+
+    Les 2 points sont sur le cercle : l'arc passe par le milieu de leur écart angulaire.
+    """
+    first = Vector(start) - Vector(center)
+    last = Vector(end) - Vector(center)
+    middle = Vector(center) + (first + last).normalized() * first.length
+    return Edge.make_three_point_arc(start, (middle.X, middle.Y), end)
+
+
 def point_vertices(vertices: Itr[Vertex], points: Itr[tuple[float, float]]) -> list[Vertex]:
     """Retourne les sommets situés aux points (x, y) donnés."""
     points = list(points)

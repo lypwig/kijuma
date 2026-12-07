@@ -5,6 +5,7 @@ from build123d import *
 from . import config as c
 from . import utils as u
 from .text import text_strokes
+from .wrap import slots_middle
 
 
 def label_outline() -> Face:
@@ -49,13 +50,7 @@ def label_location() -> Location:
     Il est plaqué contre la face avant du rabat, qui est à y = 0, et centré sur le rivet
     en largeur, et à mi-hauteur entre les fentes horizontales.
     """
-    return Location(
-        (
-            0,
-            0,
-            -c.merit_profile.proposal_slots.y,
-        ),
-    )
+    return Location((0, 0, slots_middle()))
 
 
 def proposal(text: str | None = None) -> Compound:

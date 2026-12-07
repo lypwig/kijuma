@@ -1,7 +1,7 @@
 """Vérifie les fonctions utilitaires : points polaires, pièces peintes, projet."""
 
 import tomllib
-from math import hypot
+from math import hypot, sqrt
 from pathlib import Path
 
 import pytest
@@ -109,3 +109,13 @@ def test_rgb_rejects_an_invalid_color() -> None:
     """Une couleur invalide est refusée avec un message."""
     with pytest.raises(ValueError, match="couleur invalide"):
         u.rgb("zzz")
+
+
+def test_arc_around_is_a_circle_arc_through_the_middle_of_its_ends() -> None:
+    """L'arc a le rayon voulu et passe par le milieu de l'écart angulaire de ses bouts."""
+    arc = u.arc_around((1, 2), (1, 5), (4, 2))
+    assert arc.radius == pytest.approx(3)
+    assert pytest.approx(1) == arc.arc_center.X
+    assert pytest.approx(2) == arc.arc_center.Y
+    middle = arc.position_at(0.5)
+    assert pytest.approx((1 + 3 * sqrt(0.5), 2 + 3 * sqrt(0.5))) == (middle.X, middle.Y)
