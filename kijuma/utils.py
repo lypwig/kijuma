@@ -14,14 +14,6 @@ from PIL import ImageColor
 
 from . import config as c
 
-if len(c.materials.colored_paper.labels) != len(c.materials.colored_paper.colors):
-    msg = (
-        f"materials_colored_paper_labels ({len(c.materials.colored_paper.labels)}) et "
-        f"materials_colored_paper_colors ({len(c.materials.colored_paper.colors)}) "
-        "doivent avoir la même taille"
-    )
-    raise ValueError(msg)
-
 TOLERANCE = 0.1  # distance maximale pour retrouver un sommet par sa position
 FLAT_REACH = 0.75 * c.materials.cardboard.thickness  # écart maximal à la face de référence
 FLAT_NORMAL = 0.99  # composante minimale de la normale d'une face parallèle à un plan

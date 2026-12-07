@@ -1,7 +1,5 @@
 """Vérifie les fonctions utilitaires : points polaires, pièces peintes, projet."""
 
-import subprocess
-import sys
 import tomllib
 from math import hypot
 from pathlib import Path
@@ -111,23 +109,3 @@ def test_rgb_rejects_an_invalid_color() -> None:
     """Une couleur invalide est refusée avec un message."""
     with pytest.raises(ValueError, match="couleur invalide"):
         u.rgb("zzz")
-
-
-def test_dials_labels_and_colors_must_have_the_same_size() -> None:
-    """Des labels et des couleurs de cadrans en nombres différents sont refusés."""
-    code = (
-        "from kijuma import options\n"
-        "options.set_overrides({'materials_colored_paper_labels': ('A',)})\n"
-        "import kijuma.utils"
-    )
-    result = subprocess.run(  # noqa: S603
-        [sys.executable, "-c", code],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert result.returncode != 0
-    assert (
-        "materials_colored_paper_labels (1) et materials_colored_paper_colors (5)"
-        in result.stderr
-    )

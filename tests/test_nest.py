@@ -82,6 +82,14 @@ def test_nest_rejects_a_piece_larger_than_the_sheet() -> None:
         nest([square(80)], sheet=(60, 60), step=90)
 
 
+def test_nest_reads_the_config_at_each_call(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Sans `margin` ni `gap` donnés, la config est lue à l'appel, pas à l'import."""
+    assert len(nest_pieces([square(10)], sheet=(60, 60), step=90)) == 1
+    monkeypatch.setattr(c.export.nesting, "margin", 40)
+    with pytest.raises(ValueError, match="ne tient pas"):
+        nest_pieces([square(10)], sheet=(60, 60), step=90)
+
+
 def placed_square(size: float) -> Placement:
     """Retourne le carré de côté `size`, rangé dans l'angle (0, 0) de la feuille."""
     return Placement(square(size), (0, 0))

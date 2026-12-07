@@ -17,6 +17,7 @@ from .nest import (
 from .pdf import write_pdf
 from .pieces import calibration_pieces, flat_pieces, paper_pieces
 from .svg import export_svg
+from .wrap import wrap_corner_marks, wrap_cuts
 
 logger = logging.getLogger(__name__)
 
@@ -30,12 +31,19 @@ PAPER_FILE = "papier.svg"
 PDF_FILE = "apercu.pdf"
 
 
+LOG_HANDLER = logging.StreamHandler()
+LOG_HANDLER.setFormatter(logging.Formatter("%(asctime)s %(message)s", "%H:%M:%S"))
+
+
 def setup_logging() -> None:
-    """Affiche les messages de ce module, mais pas ceux, très bavards, de build123d."""
-    handler = logging.StreamHandler()
-    handler.setFormatter(logging.Formatter("%(asctime)s %(message)s", "%H:%M:%S"))
+    """
+    Affiche les messages de ce module, mais pas ceux, très bavards, de build123d.
+
+    Peut être appelée plusieurs fois : le même afficheur n'est ajouté qu'une fois.
+    """
     package = logging.getLogger(__package__)
-    package.addHandler(handler)
+    if LOG_HANDLER not in package.handlers:
+        package.addHandler(LOG_HANDLER)
     package.setLevel(logging.INFO)
 
 
@@ -142,10 +150,8 @@ def export_cardboard(
         used = used_length(placements)
         area = sum(p.piece.outline.area for p in placements)
         logger.info("%d pièces, longueur utilisée %.0f mm", len(placements), used)
-        logger.info(
-            "Taux d'utilisation : %.0f %%",
-            100 * area / (used * size[1]),
-        )
+        if used:
+            logger.info("Taux d'utilisation : %.0f %%", 100 * area / (used * size[1]))
     return written
 
 
@@ -210,8 +216,9 @@ def check_config() -> set[str]:
     """
     Vérifie la config et retourne ce qui est exporté : `cardboard`, `paper` et `pdf`.
 
-    Lève ValueError s'il n'y a ni carton ni papier exporté, s'il n'y a pas une taille de
-    feuille de couleur par couleur, ou si un nombre d'exemplaires est négatif.
+    Lève ValueError s'il n'y a ni carton ni papier exporté, s'il n'y a pas une couleur et
+    une taille de feuille par mention, si un nombre d'exemplaires est négatif, ou si les
+    fentes et les traits gravés du présentoir ne tiennent pas avec leurs réglages.
     """
     exported = {
         sheet
@@ -228,7 +235,14 @@ def check_config() -> set[str]:
             "ou le papier (export.paper_sheet.enable)"
         )
         raise ValueError(msg)
-    if len(c.materials.colored_paper.sizes) != len(c.materials.colored_paper.labels):
+    labels, colors = c.materials.colored_paper.labels, c.materials.colored_paper.colors
+    if len(labels) != len(colors):
+        msg = (
+            f"materials.colored_paper.labels ({len(labels)}) et .colors ({len(colors)}) "
+            "doivent avoir la même taille"
+        )
+        raise ValueError(msg)
+    if len(c.materials.colored_paper.sizes) != len(labels):
         msg = (
             "materials.colored_paper.sizes doit avoir une taille par couleur "
             "(materials.colored_paper.labels)"
@@ -243,6 +257,9 @@ def check_config() -> set[str]:
         if amount < 0:
             msg = f"{name} ne peut pas être négatif"
             raise ValueError(msg)
+    # Les fentes et les coins gravés lèvent ValueError quand leurs réglages sont incohérents
+    wrap_cuts()
+    wrap_corner_marks()
     return exported
 
 

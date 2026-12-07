@@ -181,13 +181,12 @@ def main(argv: Sequence[str] | None = None) -> None:
     except ValueError as error:
         parser.error(str(error))
     if args.command == "export":
-        from .export import check_config, export  # noqa: PLC0415
+        from .export import export  # noqa: PLC0415
 
         try:
-            check_config()
+            export(Path(args.folder))  # qui vérifie la config d'abord
         except ValueError as error:
             parser.error(f"config : {error}")
-        export(Path(args.folder))
         return
     if args.command == "config":
         try:
@@ -196,6 +195,12 @@ def main(argv: Sequence[str] | None = None) -> None:
             parser.error(f"{error.strerror} : {args.file}")
         print(f"Config écrite dans {args.file}")
         return
+    from .export import check_config  # noqa: PLC0415
+
+    try:
+        check_config()
+    except ValueError as error:
+        parser.error(f"config : {error}")
     show(args.port, open_browser=args.open)
 
 

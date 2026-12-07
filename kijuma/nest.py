@@ -392,9 +392,9 @@ def sheet_size(material: str) -> tuple[float, float]:
 
 def nest(  # noqa: PLR0913, PLR0917
     pieces: list[Piece],
-    sheet: tuple[float, float] = sheet_size("cardboard"),
-    gap: float = c.export.nesting.gap,
-    margin: float = c.export.nesting.margin,
+    sheet: tuple[float, float] | None = None,
+    gap: float | None = None,
+    margin: float | None = None,
     step: float = EXPORT_ROTATION_STEP,
     first_sheet: Sequence[Piece] = (),
 ) -> list[list[Placement]]:
@@ -410,7 +410,13 @@ def nest(  # noqa: PLR0913, PLR0917
     sur la première feuille, et nulle part ailleurs : dans les trous laissés par les autres
     patrons, sinon avant eux. Lève ValueError si un patron ne tient pas même sur une
     feuille vide.
+
+    Sans `sheet`, `gap` ni `margin`, ce sont ceux de la config, lus à chaque appel : la
+    feuille de carton, `export.nesting.gap` et `export.nesting.margin`.
     """
+    sheet = sheet or sheet_size("cardboard")
+    gap = c.export.nesting.gap if gap is None else gap
+    margin = c.export.nesting.margin if margin is None else margin
     resolution = EXPORT_RESOLUTION
     shape = ceil(sheet[1] / resolution), ceil(sheet[0] / resolution)
     reach, border = ceil(gap / resolution) + 1, ceil(margin / resolution)

@@ -1,5 +1,6 @@
 """Vérifie le rangement des patrons sur la feuille et l'export SVG."""
 
+import logging
 import re
 from collections.abc import Callable
 from itertools import combinations, pairwise
@@ -20,11 +21,13 @@ from kijuma.booklet import width as booklet_width
 from kijuma.dial import dial_angle, dial_sheet, engraving_marks
 from kijuma.export import (
     CARDBOARD_FILE,
+    LOG_HANDLER,
     PAPER_FILE,
     PDF_FILE,
     check_config,
     export_cardboard,
     export_paper,
+    setup_logging,
     sheet_path,
 )
 from kijuma.flat import flat_piece, flat_placement, inverted
@@ -1090,6 +1093,40 @@ def test_color_sheets_have_their_own_size(
     expected["papier"] = (700, 500)
     for sheet in export_paper(tmp_path / PAPER_FILE):
         assert sheet.size == expected[sheet.name]
+
+
+def test_setup_logging_adds_its_handler_once() -> None:
+    """Appelée deux fois, la mise en place des logs n'ajoute pas deux afficheurs."""
+    package = logging.getLogger("kijuma")
+    before = list(package.handlers)
+    try:
+        setup_logging()
+        setup_logging()
+        assert package.handlers.count(LOG_HANDLER) == 1
+    finally:
+        package.handlers[:] = before
+
+
+def test_check_config_wants_as_many_colors_as_labels(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Des labels et des couleurs de cadrans en nombres différents sont refusés."""
+    monkeypatch.setattr(c.materials.colored_paper, "labels", ("A",))
+    with pytest.raises(ValueError, match="même taille"):
+        check_config()
+
+
+def test_check_config_checks_the_slits_and_the_corner_marks(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Des fentes ou des coins gravés qui ne tiennent pas sont refusés dès la config."""
+    monkeypatch.setattr(c.merit_profile.proposal_slots, "arc_offset", 100)
+    with pytest.raises(ValueError, match="arc_offset"):
+        check_config()
+    monkeypatch.undo()
+    monkeypatch.setattr(c.accessories.proposal_sheets, "corner_size", 1)
+    with pytest.raises(ValueError, match="corner_size"):
+        check_config()
 
 
 def test_check_config_wants_one_color_sheet_size_per_color(

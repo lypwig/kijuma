@@ -88,6 +88,22 @@ def test_export_refuses_an_invalid_config(
     assert not (tmp_path / "sortie").exists()
 
 
+def test_show_refuses_an_invalid_config(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`kijuma show` vérifie la config comme `kijuma export`, avant de lancer le viewer."""
+    shown: list[int] = []
+    monkeypatch.setattr(cli, "show", lambda *_, **__: shown.append(1))
+    file = tmp_path / "kijuma.yml"
+    file.write_text("materials:\n  colored_paper:\n    labels: [A]\n")
+    with pytest.raises(SystemExit):
+        cli.main(["--config", str(file), "show"])
+    assert "même taille" in capsys.readouterr().err
+    assert not shown
+
+
 def test_commands_have_no_config_options(capsys: pytest.CaptureFixture[str]) -> None:
     """La config se change dans un fichier : il n'y a pas d'option par valeur."""
     for argv in (["--base-size=90", "show"], ["show", "--base-size=90"], ["export", "--x"]):
