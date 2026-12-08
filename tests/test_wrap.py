@@ -442,9 +442,7 @@ def test_back_text_gathers_the_project_values_and_the_date() -> None:
     """Le texte du dos suit le gabarit : description, nom, version, date, adresse."""
     version = u.project_info().version
     expected = f"Kit de jugement majoritaire\nKijuma v{version}\n"
-    assert (
-        back_text(date(2026, 12, 1)) == expected + "codeberg.org/lipwig/kijuma\n01/12/2026"
-    )
+    assert back_text(date(2026, 12, 1)) == expected + "github.com/lypwig/kijuma\n01/12/2026"
 
 
 def test_back_text_follows_the_template(monkeypatch: pytest.MonkeyPatch) -> None:

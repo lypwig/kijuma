@@ -139,7 +139,7 @@ def test_show_waits_for_the_browser_before_the_first_run(
         assert not viewer.browser.is_set()
         events.append(module)
 
-    def start(port: int) -> FakeViewer:
+    def start(port: int, _host: str) -> FakeViewer:
         events.append(f"viewer {port}")
         return viewer
 
@@ -160,7 +160,7 @@ def test_show_does_not_open_the_browser_without_the_open_option(
 ) -> None:
     """Sans `--open`, le viewer est lancé et attendu, mais le navigateur reste fermé."""
     events: list[str] = []
-    monkeypatch.setattr(cli, "start_viewer", lambda _: FakeViewer(events))
+    monkeypatch.setattr(cli, "start_viewer", lambda *_: FakeViewer(events))
     monkeypatch.setattr(cli.webbrowser, "open", events.append)
     monkeypatch.setattr("kijuma.watcher.watch_module", lambda *_: events.append("watch"))
     cli.main(["show"])
@@ -172,7 +172,7 @@ def test_show_reuses_a_running_viewer_without_waiting(
 ) -> None:
     """Un viewer déjà lancé n'est ni rouvert ni arrêté, et son navigateur est déjà là."""
     events: list[str] = []
-    monkeypatch.setattr(cli, "start_viewer", lambda _: None)
+    monkeypatch.setattr(cli, "start_viewer", lambda *_: None)
     monkeypatch.setattr(cli.webbrowser, "open", events.append)
     monkeypatch.setattr(
         "kijuma.watcher.watch_module",
@@ -189,8 +189,8 @@ def test_show_stops_the_viewer_on_ctrl_c(monkeypatch: pytest.MonkeyPatch) -> Non
     def interrupt(*_: object) -> None:
         raise KeyboardInterrupt
 
-    monkeypatch.setattr(cli, "start_viewer", lambda _: FakeViewer(events))
-    monkeypatch.setattr(cli.webbrowser, "open", lambda _: True)
+    monkeypatch.setattr(cli, "start_viewer", lambda *_: FakeViewer(events))
+    monkeypatch.setattr(cli.webbrowser, "open", lambda *_: True)
     monkeypatch.setattr("kijuma.watcher.watch_module", interrupt)
     cli.main(["show"])
     assert events == ["terminate"]
@@ -353,10 +353,35 @@ def test_show_uses_the_config_file_and_watches_it(
     file = tmp_path / "kijuma.conf"
     file.write_text("materials:\n  rivets:\n    diam: 7\n")
     seen: list[tuple[Path, ...]] = []
-    monkeypatch.setattr(cli, "start_viewer", lambda _: None)
+    monkeypatch.setattr(cli, "start_viewer", lambda *_: None)
     monkeypatch.setattr(
         "kijuma.watcher.watch_module",
         lambda *_: seen.append(watcher.config_files()),
     )
     cli.main(["--config", str(file), "show"])
     assert seen == [(options.CONFIG, file)]
+
+
+def test_viewer_listens_on_all_interfaces_when_asked() -> None:
+    """Avec `0.0.0.0`, le viewer écoute et reste joignable en local."""
+    port = free_port()
+    viewer = cli.start_viewer(port, "0.0.0.0")  # noqa: S104
+    assert viewer is not None
+    try:
+        assert cli.port_open(port, "0.0.0.0")  # noqa: S104
+        assert cli.port_open(port)
+    finally:
+        viewer.terminate()
+
+
+def test_show_forwards_its_host_and_port(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`kijuma show --host 0.0.0.0 --port N` passe l'adresse et le port au viewer."""
+    calls: list[tuple[int, str, bool]] = []
+    monkeypatch.setattr(
+        cli,
+        "show",
+        lambda port, host, *, open_browser: calls.append((port, host, open_browser)),
+    )
+    cli.main(["show", "--host", "0.0.0.0", "--port", "4040"])  # noqa: S104
+    cli.main(["show"])
+    assert calls == [(4040, "0.0.0.0", False), (cli.VIEWER_PORT, cli.VIEWER_HOST, False)]  # noqa: S104

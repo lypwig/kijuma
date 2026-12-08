@@ -59,7 +59,7 @@ Ensuite, installez à l'aide des rivets :
 
 Via git et uv :
 
-    git clone https://codeberg.org/lipwig/kijuma.git
+    git clone https://github.com/lypwig/kijuma.git
     cd kijuma
     uv sync
 
@@ -100,6 +100,7 @@ Si vous ne voyez rien, vous devez peut-être accepter l'exécution de canvas sur
 Options CLI (`kijuma show --help`) :
 
 - `--port` port du viewer (défaut : 3939)
+- `--host` adresse d'écoute du viewer (défaut : 127.0.0.1) ; `--host 0.0.0.0` l'ouvre à toutes les interfaces, pour travailler depuis un conteneur Docker (publier aussi le port : `docker run -p 3939:3939 ...`), puis ouvrir `http://localhost:3939/viewer` sur l'hôte
 - `--open` : ouvre le navigateur web par défaut avec l'url du viewer
 
 ### Export

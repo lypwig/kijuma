@@ -13,6 +13,7 @@ from .options import CONFIG, use_config_file
 
 VIEWER_HOST = "127.0.0.1"
 VIEWER_PORT = 3939  # port par défaut d'OCP Viewer
+ANY_HOST = ("0.0.0.0", "::", "")  # noqa: S104 (adresses qui écoutent sur toutes les interfaces)
 BROWSER_TIMEOUT = 30  # temps laissé au navigateur pour se connecter, en secondes
 BROWSER_POLL = 0.2  # délai entre deux vérifications du navigateur connecté, en secondes
 CONFIG_FILE = "kijuma.yml"  # fichier écrit par `kijuma config`, par défaut
@@ -20,9 +21,12 @@ MODULE = "kijuma.main"  # module qui construit le modèle et l'envoie au viewer
 
 
 def port_open(port: int, host: str = VIEWER_HOST) -> bool:
-    """Retourne si quelque chose écoute sur ce port."""
+    """Retourne si quelque chose écoute sur ce port (en local pour 0.0.0.0)."""
     try:
-        with socket.create_connection((host, port), timeout=0.5):
+        with socket.create_connection(
+            (VIEWER_HOST if host in ANY_HOST else host, port),
+            0.5,
+        ):
             return True
     except OSError:
         return False
@@ -90,21 +94,27 @@ class Viewer:
             self.state.browser.close()
 
 
-def start_viewer(port: int = VIEWER_PORT) -> Viewer | None:
+def start_viewer(port: int = VIEWER_PORT, host: str = VIEWER_HOST) -> Viewer | None:
     """
     Lance OCP Viewer dans ce processus, ou retourne `None` si un viewer écoute déjà.
 
-    Lève OSError si le port ne peut pas être pris.
+    Il écoute sur `host` : `0.0.0.0` l'ouvre à toutes les interfaces, par exemple pour s'y
+    connecter depuis l'hôte d'un conteneur. Lève OSError si le port ne peut pas être pris.
     """
-    if port_open(port):
+    if port_open(port, host):
         return None
     from ocp_viewer.server import create_server  # noqa: PLC0415
 
-    state, server = create_server({"host": VIEWER_HOST, "port": port})
+    state, server = create_server({"host": host, "port": port})
     return Viewer(state, server)
 
 
-def show(port: int = VIEWER_PORT, *, open_browser: bool = False) -> None:
+def show(
+    port: int = VIEWER_PORT,
+    host: str = VIEWER_HOST,
+    *,
+    open_browser: bool = False,
+) -> None:
     """
     Lance le viewer, puis met à jour la vue à chaque modification du code.
 
@@ -119,8 +129,8 @@ def show(port: int = VIEWER_PORT, *, open_browser: bool = False) -> None:
         raise SystemExit(msg) from None
     from .watcher import watch_module  # noqa: PLC0415
 
-    viewer = start_viewer(port)
-    url = f"http://{VIEWER_HOST}:{port}/viewer"
+    viewer = start_viewer(port, host)
+    url = f"http://{'localhost' if host in ANY_HOST else host}:{port}/viewer"
     print(f"Viewer sur {url}")
     ocp_viewer.set_port(port)
     try:
@@ -171,6 +181,12 @@ def build_parser() -> argparse.ArgumentParser:
         type=int,
         default=VIEWER_PORT,
         help=f"port du viewer (défaut : {VIEWER_PORT})",
+    )
+    show_parser.add_argument(
+        "--host",
+        default=VIEWER_HOST,
+        help=f"adresse d'écoute du viewer (défaut : {VIEWER_HOST}) ; 0.0.0.0 l'ouvre à "
+        "toutes les interfaces, pour s'y connecter depuis l'hôte d'un conteneur",
     )
     show_parser.add_argument(
         "--open",
@@ -228,7 +244,7 @@ def command_show(parser: argparse.ArgumentParser, args: argparse.Namespace) -> N
         check_config()
     except ValueError as error:
         parser.error(f"config : {error}")
-    show(args.port, open_browser=args.open)
+    show(args.port, args.host, open_browser=args.open)
 
 
 def main(argv: Sequence[str] | None = None) -> None:

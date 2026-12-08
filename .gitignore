@@ -1,10 +1,18 @@
-/docs
+/ressources
 /export
-notes.md
+/perso
+TODO.md
 
-.ruff_cache
-git.diff
+# zed
+/.Trash-0
 
 # Python
 __pycache__/
 .venv
+
+# Tools
+.ruff_cache
+
+# agents
+/AGENTS.md
+/.devcontainer

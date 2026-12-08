@@ -33,7 +33,7 @@ dev = [
 ]
 
 [project.urls]
-Homepage = "https://codeberg.org/lipwig/kijuma"
+Homepage = "https://github.com/lypwig/kijuma"
 
 [tool.ruff]
 line-length = 92
@@ -55,6 +55,7 @@ addopts = "-n auto --dist loadfile"
 [tool.basedpyright]
 typeCheckingMode = "standard"
 reportWildcardImportFromLibrary = false
+exclude = ["ressources", "**/__pycache__", "**/.*"]
 venvPath = "."
 venv = ".venv"
 
