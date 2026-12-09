@@ -165,23 +165,10 @@ def merit_profile() -> Compound:
         children=[backdrop_part],
     )
 
-    # La 1ère jauge et la 1ère proposition sont sur le rabat, les autres à plat au sol, à
-    # gauche du présentoir : d'abord les jauges, puis les propositions, plus loin
-    first_count, *other_counts = card_counts()
-    first, *others = proposal_texts()
-    right = -u.base_right
-    floor = []
-    if other_counts:
-        right -= c.assembly.positions.x_gap
-        floor += [floor_card(count, rank, right) for rank, count in enumerate(other_counts)]
-        right -= card_width()
-    right -= c.assembly.positions.x_gap
-    floor += [floor_proposal(text, rank, right) for rank, text in enumerate(others)]
-
-    # La platine de test est posée à plat, à gauche des libellés
-    if others:
-        right -= c.accessories.proposal_sheets.width + c.assembly.positions.x_gap
-    floor.append(floor_test_board(right))
+    # La 1ère jauge et la 1ère proposition sont sur le rabat, les autres sont au sol, avec
+    # les accessoires
+    first_count, *_ = card_counts()
+    first, *_ = proposal_texts()
     return Compound(
         label=c.merit_profile.general.group_label,
         children=[
