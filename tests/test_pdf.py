@@ -124,16 +124,17 @@ def test_pdf_draws_two_lines_per_fold_unless_single(
     assert double == single + 2
 
 
-def test_pdf_has_a_line_where_the_placement_ends() -> None:
-    """Une ligne verticale, sur toute la largeur, est tracée à la fin des pièces."""
+def test_pdf_has_a_rectangle_around_the_pieces() -> None:
+    """Le rectangle de fin suit la bounding box des pièces, à `gap` de chaque côté."""
     text = build_pdf([square_sheet("a", (60, 40))]).decode("cp1252")
     assert stroke_style(line_style("end")) in text
-    # Le carré de test finit à 10 mm : la ligne est à l'écart de là, et dans les marges
-    x = number(10 + c.export.nesting.gap)
-    assert (
-        f"{x} {number(c.export.nesting.margin)} m "
-        f"{x} {number(40 - c.export.nesting.margin)} l S" in text
-    )
+    # Le carré de test va de 0 à 10 mm : le rectangle en est à l'écart de `gap`
+    gap = c.export.nesting.gap
+    zero, far = number(0), number(10 + gap)
+    assert f"{zero} {zero} m {far} {zero} l S" in text
+    assert f"{far} {zero} m {far} {far} l S" in text
+    assert f"{far} {far} m {zero} {far} l S" in text
+    assert f"{zero} {far} m {zero} {zero} l S" in text
 
 
 def test_pdf_has_no_end_line_when_the_sheet_is_nearly_full() -> None:

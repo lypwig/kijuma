@@ -10,7 +10,7 @@ from build123d.topology import Shape
 from PIL import ImageColor
 
 from . import config as c
-from .nest import Piece, Sheet, end_line, hex_color, line_style
+from .nest import Piece, Sheet, end_lines, hex_color, line_style
 
 logger = logging.getLogger(__name__)
 
@@ -101,13 +101,11 @@ def page_content(sheet: Sheet) -> bytes:
     for placement in sheet.placements:
         commands += piece_commands(placement.placed())
 
-    # La ligne verticale où le rangement s'arrête
-    if ends := end_line(sheet.placements, sheet.size):
-        (x0, y0), (x1, y1) = ends
-        commands += [
-            stroke_style(line_style("end")),
-            f"{number(x0)} {number(y0)} m {number(x1)} {number(y1)} l S",
-        ]
+    # Le rectangle qui entoure les patrons découpés
+    if lines := end_lines(sheet.placements, sheet.size):
+        commands.append(stroke_style(line_style("end")))
+        for (x0, y0), (x1, y1) in lines:
+            commands.append(f"{number(x0)} {number(y0)} m {number(x1)} {number(y1)} l S")
 
     # Le nom est dans la marge de la feuille, là où il ne gêne aucun patron
     red, green, blue = (channel / 255 for channel in ImageColor.getrgb(LABEL_COLOR)[:3])

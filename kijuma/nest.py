@@ -218,26 +218,37 @@ def used_length(placements: Iterable[Placement]) -> float:
     )
 
 
-def end_line(
+def end_lines(
     placements: Iterable[Placement],
     size: tuple[float, float],
-) -> tuple[Point, Point] | None:
+) -> list[tuple[Point, Point]] | None:
     """
-    Retourne les bouts de la ligne verticale où s'arrête le rangement, en mm, ou `None`.
+    Retourne le rectangle qui entoure les patrons découpés, en mm, ou `None`.
 
-    Elle est à `export.nesting.gap` du dernier patron, comme les patrons entre eux, et va
-    d'une marge `export.nesting.margin` du bas à une marge du haut de la feuille de taille
-    `size`. Elle n'est pas tracée s'il reste moins de `export.end_line.min_free` % de la
-    longueur.
+    C'est leur bounding box, avec une marge `export.nesting.gap` de chaque côté, comme
+    l'écart entre patrons entre eux, sans dépasser la feuille de taille `size`. Il n'est
+    pas tracé s'il reste moins de `export.end_line.min_free` % de la longueur libre à sa
+    droite.
     """
-    placements = list(placements)
-    if not any(p.piece.cuts for p in placements):
-        return None  # une feuille sans découpe, comme un verso, n'a pas de fin de rangement
+    cut = [p for p in placements if p.piece.cuts]
+    if not cut:
+        return None  # une feuille sans découpe, comme un verso, n'a pas de rectangle de fin
     length, width = size
-    x = used_length(placements) + c.export.nesting.gap
-    if length - x < length * c.export.end_line.min_free / 100:
+    gap = c.export.nesting.gap
+    boxes = [(p.position, p.piece.outline.bounding_box()) for p in cut]
+    # Le patron est calé dans l'angle (0, 0) : sa place décale simplement son coin opposé
+    left = max(min(x for (x, _), _ in boxes) - gap, 0)
+    bottom = max(min(y for (_, y), _ in boxes) - gap, 0)
+    right = min(max(x + box.max.X for (x, _), box in boxes) + gap, length)
+    top = min(max(y + box.max.Y for (_, y), box in boxes) + gap, width)
+    if length - right < length * c.export.end_line.min_free / 100:
         return None
-    return (x, c.export.nesting.margin), (x, width - c.export.nesting.margin)
+    return [
+        ((left, bottom), (right, bottom)),
+        ((right, bottom), (right, top)),
+        ((right, top), (left, top)),
+        ((left, top), (left, bottom)),
+    ]
 
 
 @dataclass

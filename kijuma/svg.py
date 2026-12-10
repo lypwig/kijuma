@@ -8,7 +8,7 @@ from build123d import *
 from .nest import (
     Piece,
     Placement,
-    end_line,
+    end_lines,
     line_style,
 )
 
@@ -90,8 +90,8 @@ def export_svg(
     Le groupe d'une pièce, à la racine du SVG et portant son label, contient ses calques
     Decoupe, Vallee, Montagne et Gravure, nommés `label/calque`. Leurs pointillés viennent
     de la config. Chaque pli est tracé par une ou deux lignes (`Piece.valley_marks`). Un
-    dernier groupe, `Fin`, est la ligne verticale où le rangement s'arrête, à l'écart et
-    dans les marges de la config, sauf s'il reste trop peu de feuille.
+    dernier groupe, `Fin`, est le rectangle qui entoure les patrons découpés, à l'écart de
+    `export.nesting.gap`, sauf s'il reste trop peu de feuille.
 
     Avec `mirror`, toute la feuille est retournée en miroir, d'avant en arrière : le carton
     se pose verso vers le haut, sans que les pièces sortent de la feuille.
@@ -118,8 +118,8 @@ def export_svg(
         svg.add_shape(piece.valley_marks(), f"{group}/Vallee")
         svg.add_shape(piece.mountain_marks(), f"{group}/Montagne")
         svg.add_shape(piece.engravings, f"{group}/Gravure")
-    if ends := end_line(placements, sheet):
-        line = Edge.make_line(*ends)
+    for start, end in end_lines(placements, sheet) or []:
+        line = Edge.make_line(start, end)
         if mirror:
             line = line.mirror(Plane.YZ).moved(Location((length, 0, 0)))
         svg.add_shape(line, f"{END_GROUP}/{END_GROUP}")

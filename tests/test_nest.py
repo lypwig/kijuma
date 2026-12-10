@@ -14,7 +14,7 @@ from kijuma.nest import (
     Placement,
     Spectrum,
     convolve,
-    end_line,
+    end_lines,
     fast_length,
     rasterize,
 )
@@ -173,24 +173,28 @@ def placed_square(size: float) -> Placement:
     return Placement(square(size), (0, 0))
 
 
-def test_end_line_is_a_gap_after_the_last_piece_within_the_margins() -> None:
-    """La ligne de fin est à `gap` des pièces, de marge à marge sur la largeur."""
-    ends = end_line([placed_square(10)], (100, 50))
-    assert ends == (
-        (10 + c.export.nesting.gap, c.export.nesting.margin),
-        (10 + c.export.nesting.gap, 50 - c.export.nesting.margin),
-    )
+def test_end_lines_form_a_rectangle_around_the_pieces() -> None:
+    """Le rectangle de fin suit la bounding box des pièces, à `gap` de chaque côté."""
+    gap = c.export.nesting.gap
+    x = 10 + gap
+    lines = end_lines([placed_square(10)], (100, 50))
+    assert lines == [
+        ((0, 0), (x, 0)),
+        ((x, 0), (x, x)),
+        ((x, x), (0, x)),
+        ((0, x), (0, 0)),
+    ]
 
 
-def test_end_line_is_dropped_when_little_sheet_is_left() -> None:
-    """Sans la part de feuille libre minimale, il n'y a pas de ligne de fin."""
+def test_end_lines_are_dropped_when_little_sheet_is_left() -> None:
+    """Sans la part de feuille libre minimale, il n'y a pas de rectangle de fin."""
     length = 100
     free = c.export.end_line.min_free / 100 * length
-    # Juste assez libre : la ligne est là
+    # Juste assez libre : le rectangle est là
     enough = length - free - c.export.nesting.gap
-    assert end_line([placed_square(enough)], (length, 50))
-    # Un peu moins : elle disparaît
-    assert end_line([placed_square(enough + 1)], (length, 50)) is None
+    assert end_lines([placed_square(enough)], (length, 50))
+    # Un peu moins : il disparaît
+    assert end_lines([placed_square(enough + 1)], (length, 50)) is None
 
 
 def text_bar(length: float, width: float) -> Piece:

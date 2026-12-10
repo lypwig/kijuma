@@ -298,7 +298,7 @@ export:
 
   # Rangement
   nesting:
-    margin: 10 # marge entre les pièces et le bord de la feuille
+    margin: 5 # marge entre les pièces et le bord de la feuille
     gap: 4 # écart minimal entre deux pièces
 
   # Épaisseur et pointillés de tous les traits : découpe, plis, gravure et fin du rangement.

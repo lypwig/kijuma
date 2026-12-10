@@ -38,7 +38,8 @@ from kijuma.nest import (
     EXPORT_RESOLUTION,
     Piece,
     Placement,
-    end_line,
+    Point,
+    end_lines,
     fold_line_count,
     fold_lines,
     hex_color,
@@ -147,22 +148,39 @@ def test_svg_has_a_group_per_piece(placements: list[Placement], tmp_path: Path) 
         assert group.get("transform") == "scale(1,-1)"
 
 
-def test_svg_has_a_line_where_the_placement_ends(
+def line_ends(line: ET.Element) -> tuple[Point, Point]:
+    """Retourne les 2 bouts d'une balise `line` SVG, en mm."""
+    return (
+        (float(line.get("x1", "")), float(line.get("y1", ""))),
+        (float(line.get("x2", "")), float(line.get("y2", ""))),
+    )
+
+
+def test_svg_has_a_rectangle_where_the_placement_ends(
     placements: list[Placement],
     tmp_path: Path,
 ) -> None:
-    """Un groupe `Fin` a une ligne verticale à l'écart des pièces, dans les marges."""
+    """Le groupe `Fin` a le rectangle qui entoure les pièces, à `gap` de chaque côté."""
     path = tmp_path / "kijuma.svg"
     export_svg(placements, str(path), SHEET)
     root = ET.parse(path).getroot()  # noqa: S314
     (end,) = (g for g in root if g.get("id") == "Fin")
     (layer,) = end
-    (line,) = layer
-    x = used_length(placements) + c.export.nesting.gap
-    assert float(line.get("x1", "")) == pytest.approx(x, abs=TOLERANCE)
-    assert float(line.get("x2", "")) == pytest.approx(x, abs=TOLERANCE)
-    ends = {float(line.get("y1", "")), float(line.get("y2", ""))}
-    assert ends == {c.export.nesting.margin, SHEET[1] - c.export.nesting.margin}
+    box = Compound(children=placed_outlines(placements)).bounding_box()
+    gap = c.export.nesting.gap
+    left, bottom = max(box.min.X - gap, 0), max(box.min.Y - gap, 0)
+    right = min(box.max.X + gap, SHEET[0])
+    top = min(box.max.Y + gap, SHEET[1])
+    expected = [
+        ((left, bottom), (right, bottom)),
+        ((right, bottom), (right, top)),
+        ((right, top), (left, top)),
+        ((left, top), (left, bottom)),
+    ]
+    assert len(layer) == len(expected)
+    for want, got in zip(expected, layer, strict=True):
+        for (wx, wy), (gx, gy) in zip(want, line_ends(got), strict=True):
+            assert (wx, wy) == pytest.approx((gx, gy), abs=TOLERANCE)
     red, green, blue = ImageColor.getrgb(hex_color(c.export.end_line.color))[:3]
     assert layer.get("stroke") == f"rgb({red},{green},{blue})"
 
@@ -212,7 +230,8 @@ def test_svg_mirror_flips_cuts_folds_engravings_and_the_end_line(
         """Retourne les abscisses des lignes de fin et des tracés, par type de calque."""
         root = ET.parse(path).getroot()  # noqa: S314
         (end,) = (g for g in root if g.get("id") == "Fin")
-        result = {"Fin": [float(end[0][0].get("x1", ""))]}
+        (layer,) = end
+        result = {"Fin": [x for line in layer for x, _ in line_ends(line)]}
         for kind, layers in svg_layers(root).items():
             if kind == "Fin":
                 continue
@@ -231,7 +250,8 @@ def test_svg_mirror_flips_cuts_folds_engravings_and_the_end_line(
         return result
 
     before, after = abscissas(straight), abscissas(flipped)
-    assert after["Fin"][0] == pytest.approx(SHEET[0] - before["Fin"][0], abs=TOLERANCE)
+    mirrored = sorted(SHEET[0] - x for x in before["Fin"])
+    assert sorted(after["Fin"]) == pytest.approx(mirrored, abs=TOLERANCE)
     # La feuille retournée : les plis vallée y sont des plis montagne, et inversement
     for kind, other in (
         ("Decoupe", "Decoupe"),
@@ -261,9 +281,10 @@ def test_cardboard_is_mirrored_only_when_configured(
         (sheet,) = export_cardboard(tmp_path / f"{mirror}.svg", size)
         root = ET.parse(tmp_path / f"{mirror}.svg").getroot()  # noqa: S314
         (end,) = (g for g in root if g.get("id") == "Fin")
-        ends.append(float(end[0][0].get("x1", "")))
+        (layer,) = end
+        ends.append(sorted({x for line in layer for x, _ in line_ends(line)}))
         assert sheet.size == size
-    assert ends[1] == pytest.approx(size[0] - ends[0], abs=TOLERANCE)
+    assert ends[1] == pytest.approx(sorted(size[0] - x for x in ends[0]), abs=TOLERANCE)
 
 
 def test_svg_group_ids_stay_unique_for_copies() -> None:
@@ -595,8 +616,8 @@ def test_double_sided_paper_exports_a_verso_sheet_aligned_with_the_recto(
         assert box.max.X <= outline.max.X + TOLERANCE
         assert recto.size[1] - box.max.Y >= outline.min.Y - TOLERANCE
         assert recto.size[1] - box.min.Y <= outline.max.Y + TOLERANCE
-    # Sans découpe, la feuille n'a pas de ligne de fin de rangement
-    assert end_line(verso.placements, verso.size) is None
+    # Sans découpe, la feuille n'a pas de rectangle de fin de rangement
+    assert end_lines(verso.placements, verso.size) is None
     verso_svg = ET.parse(tmp_path / "papier-verso.svg").getroot()  # noqa: S314
     assert not svg_layers(verso_svg).get("Decoupe")
 
