@@ -22,7 +22,6 @@ Point = tuple[float, float]
 Grid = npt.NDArray[np.bool_]  # vrai là où la grille est occupée
 Floats = npt.NDArray[np.float64]
 EXPORT_ROTATION_STEP = 15  # pas des rotations essayées pour ranger chaque pièce, en degrés
-QUARTER_TURNS = [0.0, 90.0, 180.0, 270.0]  # rotations des pièces gravées, en degrés
 EXPORT_RESOLUTION = 1  # taille des pixels de la grille de rangement
 FOLD_STEP = 45  # angle d'un pli par trait de pliage, en degrés
 MAX_FOLD_ANGLE = 180  # angle au-delà duquel un pli est refusé
@@ -461,13 +460,8 @@ def find_piece_spot(
     border: int,
     rasters: Rasters | None = None,
 ) -> Spot | None:
-    """
-    Retourne la meilleure place du patron sur la grille `taken`, ou `None`.
-
-    Une pièce gravée n'est tournée que par quarts de tour, pour que ses textes restent
-    lisibles, à l'endroit ou couchés.
-    """
-    angles = QUARTER_TURNS if piece.engravings else np.arange(0, 360, step)
+    """Retourne la meilleure place du patron sur la grille `taken`, ou `None`."""
+    angles = np.arange(0, 360, step)
 
     # Quel que soit son angle, le patron tient dans un carré de côté sa diagonale
     size = piece.outline.bounding_box().size
@@ -528,10 +522,9 @@ def nest(  # noqa: PLR0913, PLR0917
     il tient, dans l'orientation et à la place libre qui la raccourcissent le moins. Une
     nouvelle feuille est ouverte quand il ne tient sur aucune autre. L'espace est une
     grille de pixels : les patrons sont épaissis de `gap` pour garder cet écart avec leurs
-    voisins. Ils ne sont que pivotés, jamais retournés, et ceux qui portent des
-    gravures ne le sont que par quarts de tour. Les patrons de `first_sheet` sont rangés
-    sur la première feuille, et nulle part ailleurs : dans les trous laissés par les autres
-    patrons, sinon avant eux. Lève ValueError si un patron ne tient pas même sur une
+    voisins. Ils ne sont que pivotés, jamais retournés. Les patrons de `first_sheet` sont
+    rangés sur la première feuille, et nulle part ailleurs : dans les trous laissés par les
+    autres patrons, sinon avant eux. Lève ValueError si un patron ne tient pas même sur une
     feuille vide.
 
     Sans `sheet`, `gap` ni `margin`, ce sont ceux de la config, lus à chaque appel : la

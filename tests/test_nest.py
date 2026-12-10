@@ -5,7 +5,7 @@ from functools import partial
 
 import numpy as np
 import pytest
-from build123d import Edge, Face, Location, Plane, Wire
+from build123d import Edge, Face, Location, Plane, Rotation, Wire
 from build123d.topology import Shape
 
 from kijuma import config as c
@@ -197,23 +197,22 @@ def test_end_lines_are_dropped_when_little_sheet_is_left() -> None:
     assert end_lines([placed_square(enough + 1)], (length, 50)) is None
 
 
-def text_bar(length: float, width: float) -> Piece:
-    """Retourne le patron d'une barre `length` x `width`, avec un texte gravé."""
-    outline = Face.make_rect(length, width).moved(Location((length / 2, width / 2, 0)))
+def text_bar(length: float, width: float, tilt: float = 0) -> Piece:
+    """Retourne le patron d'une barre `length` x `width`, pivotée de `tilt`, texte gravé."""
+    outline = Face.make_rect(length, width).moved(
+        Location((length / 2, width / 2, 0)) * Rotation(0, 0, tilt),
+    )
     text = outline.outer_wire()
     return Piece("Barre", outline, [outline.outer_wire()], [], [text])
 
 
-def test_nest_turns_an_engraved_piece_by_quarter_turns_to_save_length() -> None:
-    """Un patron gravé est couché ou debout, selon ce qui raccourcit le plus la feuille."""
-    # Debout, il est deux fois moins long : il est tourné d'un quart de tour
-    narrow = nest([text_bar(40, 20)], sheet=(60, 60), step=45)
-    size = narrow[0][0].piece.outline.bounding_box().size
-    assert (round(size.X), round(size.Y)) == (20, 40)
-    # Déjà debout, il reste comme il est
-    upright = nest([text_bar(20, 40)], sheet=(60, 60), step=45)
-    size = upright[0][0].piece.outline.bounding_box().size
-    assert (round(size.X), round(size.Y)) == (20, 40)
+def test_nest_turns_an_engraved_piece_at_any_angle_to_save_length() -> None:
+    """Un patron gravé n'est pas limité aux quarts de tour : il se redresse si besoin."""
+    # Inclinée de 45°, elle reste en diagonale à chaque quart de tour (35 x 35) : seul un
+    # angle à 45° la redresse, debout (10 x 40), bien plus court
+    tilted = nest([text_bar(40, 10, tilt=45)], sheet=(60, 60), step=45)
+    size = tilted[0][0].piece.outline.bounding_box().size
+    assert (round(size.X), round(size.Y)) == (10, 40)
 
 
 def test_nest_fits_an_engraved_piece_only_turned() -> None:
