@@ -1,0 +1,37 @@
+{
+  "name": "${localWorkspaceFolderBasename}",
+  "image": "ghcr.io/astral-sh/uv:python3.12-bookworm-slim",
+  "features": {
+    "ghcr.io/rocker-org/devcontainer-features/apt-packages:1": {
+      "packages": "git,ca-certificates,libgl1,libx11-6,libexpat1,zlib1g,librsvg2-bin,poppler-utils,fonts-dejavu-core"
+    },
+    "ghcr.io/anthropics/devcontainer-features/claude-code:1.0": {}
+  },
+  "containerUser": "root",
+  "remoteUser": "root",
+  "containerEnv": {
+    "UV_LINK_MODE": "copy",
+    "UV_PYTHON_DOWNLOADS": "never",
+    "CLAUDE_CONFIG_DIR": "/root/.claude",
+    "DISABLE_AUTOUPDATER": "1",
+    "MPLCONFIGDIR": "/root/.cache/matplotlib"
+  },
+  "postCreateCommand": ["uv", "sync"],
+  "appPort": ["127.0.0.1:3939:3939"],
+  "runArgs": [
+    // "--memory=8g", "--memory-swap=8g", "--cpus=6", "--pids-limit=1024",
+    "--cap-drop=ALL", "--security-opt=no-new-privileges",
+    // "--restart=unless-stopped",
+    "--read-only",
+    "--tmpfs=/tmp", "--tmpfs=/run", "--tmpfs=/var/tmp",
+    "--tmpfs=/root/.config/zed", "--tmpfs=/root/.local/state",
+    "--mount=type=volume,source=uv-cache,target=/root/.cache",
+    "--mount=type=volume,source=claude-code-config,target=/root/.claude",
+    "--mount=type=volume,source=zed-server,target=/root/.zed_server",
+    "--mount=type=volume,source=zed-data,target=/root/.local/share/zed",
+    "--tmpfs=${containerWorkspaceFolder}/perso",
+    "--tmpfs=${containerWorkspaceFolder}/.git/hooks",
+    "--mount=type=bind,source=${localWorkspaceFolder}/../.gitconfig,target=/root/.gitconfig,readonly",
+    "--mount=type=bind,source=${localWorkspaceFolder}/.devcontainer,target=${containerWorkspaceFolder}/.devcontainer,readonly"
+  ]
+}
